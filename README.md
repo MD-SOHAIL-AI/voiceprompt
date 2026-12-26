@@ -111,7 +111,7 @@ npm run tauri -- dev
 
 Native development also requires Node 24, Rust stable, Microsoft C++ Build Tools with a Windows SDK, and the Microsoft WebView2 Runtime. `Start VoicePrompt.bat` opens a staged or installed native build. The previous Qt source interface is available with `python VoicePrompt.pyw --legacy-qt` for recovery. See [desktop development](desktop/README.md).
 
-The normal runtime dependencies are in `requirements.txt`. `requirements-noise.txt` enables optional RNNoise; keep it disabled unless it improves your recognition results. The lock file records the tested Windows build environment.
+The normal runtime dependencies are in `requirements.txt`. `python scripts/fetch_rnnoise.py` adds the optional RNNoise library to a source checkout; keep it disabled unless it improves your recognition results. The lock file records the tested Windows build environment.
 
 ## Structure
 

@@ -37,6 +37,7 @@ dist/
 !packaging/VoicePrompt.spec
 !packaging/Engine.spec
 .tools/
+voiceprompt/native/
 release/
 *.pfx
 *.p12

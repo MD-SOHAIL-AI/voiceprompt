@@ -18,11 +18,8 @@ for distribution in ('faster-whisper', 'ctranslate2', 'moonshine-voice', 'sherpa
     datas += copy_metadata(distribution)
 
 # Only use pyrnnoise's native DLL, never its audio/plotting Python imports.
-from importlib.util import find_spec
-noise = find_spec('pyrnnoise')
-if noise:
-    for library in Path(noise.origin).parent.rglob('*.dll'):
-        binaries.append((str(library), 'pyrnnoise'))
+for library in (root / 'voiceprompt/native/rnnoise').glob('*.dll'):
+    binaries.append((str(library), 'pyrnnoise'))
 
 a = Analysis([str(root / 'VoicePrompt.pyw')], pathex=[str(root)],
     binaries=binaries, datas=datas,

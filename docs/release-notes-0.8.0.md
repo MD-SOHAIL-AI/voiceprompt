@@ -31,7 +31,8 @@ you choose another one.
 - A speech worker that stops while the app is idle is replaced when you next
   record, instead of failing that recording.
 - The Models page says when a RAM figure leaves out graphics memory.
-- The filelock library, which had published security problems, is updated.
+- Building the app no longer needs 16 audio and plotting packages, and the
+  filelock and Vite versions with published security problems are updated.
 - An online model list that is older than the one in the app no longer reads as
   unavailable, and one unsupported entry no longer hides the whole list.
 

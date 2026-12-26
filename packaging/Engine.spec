@@ -1,5 +1,4 @@
 from pathlib import Path
-from importlib.util import find_spec
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 root = Path(SPECPATH).parent
@@ -16,9 +15,7 @@ for distribution in ('faster-whisper', 'ctranslate2', 'moonshine-voice', 'sherpa
                      'transcribe-cpp', 'transcribe-cpp-native',
                      'huggingface-hub', 'keyring', 'numpy', 'soxr'):
     datas += copy_metadata(distribution)
-noise = find_spec('pyrnnoise')
-if noise:
-    binaries += [(str(path), 'pyrnnoise') for path in Path(noise.origin).parent.rglob('*.dll')]
+binaries += [(str(path), 'pyrnnoise') for path in (root / 'voiceprompt/native/rnnoise').glob('*.dll')]
 a = Analysis([str(root / 'voiceprompt/engine_entry.py')], pathex=[str(root)], binaries=binaries, datas=datas,
     hiddenimports=['voiceprompt.desktop_sidecar', 'voiceprompt.backend_process', 'voiceprompt.smoke',
         'voiceprompt.transcriber', 'voiceprompt.parakeet', 'voiceprompt.nemotron', 'voiceprompt.cohere',

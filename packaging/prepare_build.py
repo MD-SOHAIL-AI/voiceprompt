@@ -2,22 +2,17 @@
 import importlib.metadata as metadata
 import json
 import shutil
+import sys
 from pathlib import Path
-
-from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 BUILD.mkdir(exist_ok=True)
-image = Image.new("RGBA", (256, 256))
-draw = ImageDraw.Draw(image)
-draw.rounded_rectangle((4, 4, 252, 252), radius=56, fill="#172A20")
-for x, height in zip((62, 95, 128, 161, 194), (56, 112, 160, 96, 44)):
-    draw.rounded_rectangle((x - 5, 128 - height // 2, x + 5, 128 + height // 2), radius=5, fill="#8BD0AF")
-image.save(BUILD / "VoicePrompt.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-native_icons = ROOT / 'desktop/src-tauri/icons'
-native_icons.mkdir(parents=True, exist_ok=True)
-shutil.copy2(BUILD / 'VoicePrompt.ico', native_icons / 'icon.ico')
+shutil.copy2(ROOT / "desktop/src-tauri/icons/icon.ico", BUILD / "VoicePrompt.ico")
+sys.path.insert(0, str(ROOT / "scripts"))
+from fetch_rnnoise import fetch  # noqa: E402
+
+noise = fetch()
 
 licenses = BUILD / "licenses"
 if licenses.resolve().parent != BUILD.resolve() or licenses.name != "licenses":
@@ -46,5 +41,8 @@ for distribution in metadata.distributions():
     inventory.append({"name": name, "version": distribution.version,
                       "license": distribution.metadata.get("License-Expression") or distribution.metadata.get("License", "See package notices"),
                       "files": texts})
+(licenses / "pyrnnoise").mkdir(exist_ok=True)
+shutil.copy2(noise / "LICENSE", licenses / "pyrnnoise/LICENSE")
+inventory.append({"name": "pyrnnoise (native library only)", "version": "0.4.5", "license": "Apache-2.0; RNNoise BSD-3-Clause", "files": ["LICENSE"]})
 (licenses / "inventory.json").write_text(json.dumps(inventory, indent=2), encoding="utf-8")
 print(f"Prepared icon and notices for {len(inventory)} installed distributions.")

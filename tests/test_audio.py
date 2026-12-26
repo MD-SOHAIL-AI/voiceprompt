@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import unittest
 import importlib.util
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 
-from voiceprompt.audio import AudioProcessor, RNNoise
+from voiceprompt.audio import NATIVE, AudioProcessor, RNNoise
 
 
 class AudioTests(unittest.TestCase):
@@ -26,11 +27,11 @@ class AudioTests(unittest.TestCase):
         self.assertEqual(len(processor.process(np.empty(0), final=True)), 0)
 
     def test_missing_noise_dependency_has_actionable_error(self):
-        with patch("voiceprompt.audio.importlib.util.find_spec", return_value=None):
-            with self.assertRaisesRegex(RuntimeError, "requirements-noise"):
+        with patch("voiceprompt.audio.importlib.util.find_spec", return_value=None), patch("voiceprompt.audio.NATIVE", Path("missing")):
+            with self.assertRaisesRegex(RuntimeError, "fetch_rnnoise"):
                 RNNoise()
 
-    @unittest.skipUnless(importlib.util.find_spec("pyrnnoise"), "Optional RNNoise is not installed")
+    @unittest.skipUnless(NATIVE.is_dir() or importlib.util.find_spec("pyrnnoise"), "Optional RNNoise is not installed")
     def test_native_noise_pipeline_flushes_tail_without_changing_duration(self):
         audio = np.random.default_rng(7).normal(0, 0.02, 48000 + 333).astype(np.float32)
         processor = AudioProcessor(48000, True)

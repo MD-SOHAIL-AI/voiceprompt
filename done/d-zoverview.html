@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><style>@font-face{font-family:Overpass;src:url(f/overpass.woff2);font-weight:100 900}
+*{box-sizing:border-box;margin:0}body{background:#14171b}section{width:1080px;padding:26px 22px 30px;background:#14171b;display:grid;grid-template-columns:1fr 1fr;gap:26px 20px;font-family:Overpass;color:#fff}
+.t img{display:block;width:100%;border-radius:10px}h2{font-weight:800;font-size:34px;line-height:1;margin:14px 0 0 4px;letter-spacing:-.02em}h2 b{color:#ffc43a;font-weight:800;margin-right:12px}</style>
+<section data-shot="all-12-themes"></section><script>
+document.querySelector("section").innerHTML=["rift","deck","aurora","tide","ember","eclipse","vinyl","monsoon","kolam","bloom","ink","metro"].map((x,i)=>`<div class=t><img src="out/t-${String(i+1).padStart(2,"0")}-${x}.png"><h2><b>${i+1}</b>${x[0].toUpperCase()+x.slice(1)}</h2></div>`).join("")</script>

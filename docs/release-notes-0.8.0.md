@@ -32,7 +32,8 @@ you choose another one.
   record, instead of failing that recording.
 - The Models page says when a RAM figure leaves out graphics memory.
 - Building the app no longer needs 16 audio and plotting packages, and the
-  filelock and Vite versions with published security problems are updated.
+  filelock, Vite, serde_json, url, cookie and rustix versions with published
+  security problems are updated.
 - An online model list that is older than the one in the app no longer reads as
   unavailable, and one unsupported entry no longer hides the whole list.
 

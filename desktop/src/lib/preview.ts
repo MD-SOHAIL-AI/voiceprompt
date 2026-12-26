@@ -291,7 +291,7 @@ if (
       expires: null,
       dismissed: false,
       revision: 0,
-      presented_revision: 0,
+      presented_revision: -1,
       kind: "alarm",
     },
     {
@@ -305,7 +305,7 @@ if (
       expires: now() + 8100,
       dismissed: false,
       revision: 0,
-      presented_revision: 0,
+      presented_revision: -1,
       kind: "contest",
       contest: planner.contests[0],
     },
@@ -320,7 +320,7 @@ if (
       expires: null,
       dismissed: false,
       revision: 0,
-      presented_revision: 0,
+      presented_revision: -1,
       kind: "task",
     },
   ];

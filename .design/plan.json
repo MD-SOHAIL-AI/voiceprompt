@@ -341,7 +341,17 @@
   "h": 56,
   "scale": 2,
   "bg": "#7d8794",
-  "wait": 700
+  "wait": 700,
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "dark",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
  },
  {
   "name": "island-rec",

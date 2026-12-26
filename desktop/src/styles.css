@@ -1182,6 +1182,10 @@ summary {
   line-height: 0.95;
   letter-spacing: -0.045em;
 }
+.timer-digits .clock,
+.island-digits .clock {
+  margin-left: -0.05em;
+}
 .timer-digits .clock i,
 .island-digits .clock i {
   width: 0.735em;

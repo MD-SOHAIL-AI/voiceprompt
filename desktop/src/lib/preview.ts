@@ -123,6 +123,99 @@ const value: Bootstrap = {
   ],
 };
 const state = new URLSearchParams(location.search).get("state");
+if (new URLSearchParams(location.search).has("full")) fillSamples();
+/** A lived-in week, for design review and release pictures. */
+function fillSamples() {
+  const hour = 3600,
+    day = 24 * hour;
+  const said = (text: string, ago: number, seconds: number) => ({
+    id: id(),
+    text,
+    created_at: new Date((now() - ago) * 1000).toISOString(),
+    duration_seconds: seconds,
+    source: "whisper",
+  });
+  value.history.push(
+    said("Can you check why the build failed on the second try?", 1900, 5),
+    said(
+      "The table needs one row per student, with the marks from both tests and a column for the average.",
+      4100,
+      9,
+    ),
+    said("Running ten minutes late, start without me.", day, 3),
+    said(
+      "First point: the sensor reads every thirty seconds. Second point: it only sends when the value moves by more than two degrees, which is what keeps the battery alive for a month.",
+      day + 2 * hour,
+      17,
+    ),
+    said("Book the seminar hall for Thursday at four.", 3 * day, 4),
+  );
+  const task = (title: string, notes = "", due?: number, done = false) => ({
+    id: id(),
+    title,
+    notes,
+    due: due === undefined ? null : now() + due,
+    done,
+  });
+  planner.tasks.push(
+    task("Send the project report", "Add the test results first", 5 * hour),
+    task("Return library books", "", -2 * hour),
+    task("Solve two graph problems", "", undefined, true),
+    task("Charge the headset", "", undefined, true),
+  );
+  planner.alarms.push(
+    {
+      ...planner.alarms[0],
+      id: "sample-morning",
+      title: "Wake up",
+      due: now() + 14 * hour,
+      weekdays: [0, 1, 2, 3, 4],
+    },
+    {
+      ...planner.alarms[0],
+      id: "sample-off",
+      title: "Lab session",
+      due: now() + 2 * day,
+      enabled: false,
+    },
+  );
+  const contest = (
+    platform: "codeforces" | "leetcode" | "codechef",
+    name: string,
+    start: number,
+    hours: number,
+  ) => ({
+    ...planner.contests[0],
+    id: id(),
+    platform,
+    name,
+    start: now() + start,
+    end: now() + start + hours * hour,
+  });
+  planner.contests.push(
+    contest("codechef", "CodeChef Starters", day + 3 * hour, 2),
+    contest("leetcode", "LeetCode Weekly Contest", day + 9 * hour, 1.5),
+    contest("codeforces", "Educational Codeforces Round", 3 * day, 2),
+  );
+  value.runtime.today = { words: 1284, recordings: 23, seconds: 512 };
+}
+if (state === "transcribing") {
+  value.runtime.status = "transcribing";
+  value.runtime.working = value.runtime.deferReminders = true;
+  value.runtime.elapsedSeconds = 14;
+  value.runtime.detail = "Turning your speech into text.";
+}
+if (state === "failed") {
+  value.runtime.status = "error";
+  value.runtime.failedAudio = true;
+  value.runtime.error =
+    "RuntimeError: The speech model stopped before it finished. Your recording is kept.";
+}
+if (state === "sleeping") {
+  value.runtime.status = "idle";
+  value.runtime.ready = false;
+  value.runtime.latestText = "";
+}
 const sampleModels = bundledModels.models.map((model) => ({
   ...model,
   installed: model.id === "whisper-base-en",
@@ -165,7 +258,10 @@ if (state === "recording") {
   value.runtime.elapsedSeconds = 14;
   value.runtime.insertionStatus = "copy";
 }
-if (new URLSearchParams(location.search).get("surface") === "island") {
+if (
+  new URLSearchParams(location.search).get("surface") === "island" &&
+  !new URLSearchParams(location.search).has("quiet")
+) {
   planner.timer = {
     id: "active",
     session: "preview-focus",

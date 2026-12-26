@@ -1,6 +1,7 @@
 [
  {
   "name": "dictation",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "Dictation"
@@ -9,6 +10,7 @@
  },
  {
   "name": "history",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "History"
@@ -17,6 +19,7 @@
  },
  {
   "name": "tasks",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "Tasks"
@@ -25,6 +28,7 @@
  },
  {
   "name": "focus-timer",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "Focus timer"
@@ -33,6 +37,7 @@
  },
  {
   "name": "alarms",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "Alarms"
@@ -41,6 +46,7 @@
  },
  {
   "name": "contests",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "Contests"
@@ -48,56 +54,420 @@
   ]
  },
  {
-  "name": "settings",
+  "name": "focus-running",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Focus timer"
+   },
+   {
+    "click": "Start focus session"
+   },
+   {
+    "wait": 1500
+   }
+  ]
+ },
+ {
+  "name": "settings-voice",
+  "url": "?preview=1&full",
   "steps": [
    {
     "nav": "Settings"
+   },
+   {
+    "click": "Voice",
+    "role": "tab"
+   }
+  ]
+ },
+ {
+  "name": "settings-models",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Models",
+    "role": "tab"
+   }
+  ]
+ },
+ {
+  "name": "settings-text",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Text",
+    "role": "tab"
+   }
+  ]
+ },
+ {
+  "name": "settings-look",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Look",
+    "role": "tab"
+   }
+  ]
+ },
+ {
+  "name": "settings-reminders",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Reminders",
+    "role": "tab"
+   }
+  ]
+ },
+ {
+  "name": "settings-app",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "App",
+    "role": "tab"
+   }
+  ]
+ },
+ {
+  "name": "settings-voice-dirty",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Voice",
+    "role": "tab"
+   },
+   {
+    "click": "Reduce background noise",
+    "role": "checkbox",
+    "exact": false
    }
   ]
  },
  {
   "name": "recording",
-  "url": "?preview=1&state=recording"
+  "url": "?preview=1&full&state=recording"
+ },
+ {
+  "name": "transcribing",
+  "url": "?preview=1&full&state=transcribing"
+ },
+ {
+  "name": "failed",
+  "url": "?preview=1&full&state=failed"
+ },
+ {
+  "name": "sleeping",
+  "url": "?preview=1&state=sleeping"
+ },
+ {
+  "name": "delivery",
+  "url": "?preview=1&full&state=delivery"
  },
  {
   "name": "onboarding",
   "url": "?preview=1&state=onboarding"
  },
  {
-  "name": "delivery",
-  "url": "?preview=1&state=delivery"
+  "name": "onboarding-model",
+  "url": "?preview=1&state=onboarding",
+  "steps": [
+   {
+    "click": "Choose|model",
+    "exact": false
+   }
+  ]
  },
  {
-  "name": "island-compact",
-  "url": "?preview=1&surface=island",
-  "w": 360,
-  "h": 120,
+  "name": "small",
+  "url": "?preview=1&full",
+  "w": 800,
+  "h": 560
+ },
+ {
+  "name": "alarm-dialog",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Alarms"
+   },
+   {
+    "click": "Add alarm"
+   }
+  ]
+ },
+ {
+  "name": "light-dictation",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Dictation"
+   }
+  ],
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "light-tasks",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Tasks"
+   }
+  ],
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "settings-models-light",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Models",
+    "role": "tab"
+   }
+  ],
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "settings-models-small",
+  "url": "?preview=1&full",
+  "steps": [
+   {
+    "nav": "Settings"
+   },
+   {
+    "click": "Models",
+    "role": "tab"
+   }
+  ],
+  "w": 800,
+  "h": 560
+ },
+ {
+  "name": "light-recording",
+  "url": "?preview=1&full&state=recording",
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "ocean",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "sand",
+  "url": "?preview=1&full",
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "sand",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "forest",
+  "url": "?preview=1&full&state=recording",
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "dark",
+    "palette": "forest",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "island-ready",
+  "url": "?preview=1&full&surface=island&quiet",
+  "w": 172,
+  "h": 56,
   "scale": 2,
-  "bg": "#888",
+  "bg": "#7d8794",
+  "wait": 700
+ },
+ {
+  "name": "island-rec",
+  "url": "?preview=1&full&surface=island&state=recording",
+  "w": 280,
+  "h": 62,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-busy",
+  "url": "?preview=1&full&surface=island&state=transcribing",
+  "w": 172,
+  "h": 56,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-delivery",
+  "url": "?preview=1&full&surface=island&state=delivery",
+  "w": 280,
+  "h": 62,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-failed",
+  "url": "?preview=1&full&surface=island&state=failed",
+  "w": 172,
+  "h": 56,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-focus-pill",
+  "url": "?preview=1&full&surface=island",
+  "w": 172,
+  "h": 56,
+  "scale": 2,
+  "bg": "#7d8794",
   "wait": 9500
  },
  {
   "name": "island-peek",
-  "url": "?preview=1&surface=island",
+  "url": "?preview=1&full&surface=island",
   "w": 360,
-  "h": 120,
+  "h": 124,
   "scale": 2,
-  "bg": "#888"
+  "bg": "#7d8794"
  },
  {
-  "name": "island-rec",
-  "url": "?preview=1&surface=island&state=recording",
-  "w": 360,
-  "h": 120,
+  "name": "island-rec-light",
+  "url": "?preview=1&full&surface=island&state=recording",
+  "w": 280,
+  "h": 62,
   "scale": 2,
-  "bg": "#888"
+  "bg": "#fff",
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
  },
  {
-  "name": "island-focus",
-  "url": "?preview=1&surface=island&panel=focus",
-  "w": 360,
-  "h": 440,
+  "name": "island-ready-light",
+  "url": "?preview=1&full&surface=island&quiet",
+  "w": 172,
+  "h": 56,
   "scale": 2,
-  "bg": "#888"
+  "bg": "#fff",
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
+ },
+ {
+  "name": "island-panel-focus",
+  "url": "?preview=1&full&surface=island&panel=focus",
+  "w": 376,
+  "h": 476,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-panel-voice",
+  "url": "?preview=1&full&surface=island&panel=voice",
+  "w": 376,
+  "h": 476,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-panel-alarms",
+  "url": "?preview=1&full&surface=island&panel=alarms",
+  "w": 376,
+  "h": 476,
+  "scale": 2,
+  "bg": "#7d8794"
+ },
+ {
+  "name": "island-panel-reminders",
+  "url": "?preview=1&full&surface=island&panel=reminders",
+  "w": 376,
+  "h": 476,
+  "scale": 2,
+  "bg": "#7d8794",
+  "prefs": {
+   "voiceprompt.preferences.v2": {
+    "version": 2,
+    "appearance": "light",
+    "palette": "umbra",
+    "islandEnabled": true,
+    "islandPinned": true,
+    "islandTransparency": 0
+   }
+  }
  }
 ]

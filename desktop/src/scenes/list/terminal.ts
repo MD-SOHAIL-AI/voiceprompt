@@ -2,7 +2,13 @@ import type { ShaderScene } from "../types";
 
 const scene: ShaderScene = {
   kind: "shader",
-  pose: ({ w, h }) => [44, h - 196, w - 88, 18],
+  // Fewer rows on a small window, so that the bars never reach the words.
+  pose: ({ w, h }) => [
+    44,
+    h - 196,
+    w - 88,
+    Math.max(6, Math.min(18, Math.floor((h * 0.53 - 196) / 12))),
+  ],
   pillPose: [74, 38, 130, 9],
   code: /* glsl */ `
 vec3 scene(vec2 q) {

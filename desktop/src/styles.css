@@ -1280,6 +1280,13 @@ summary {
   width: min(43%, 620px);
   max-height: 41%;
 }
+/* The recent texts leave while you talk, and your words get their room. */
+[data-layout="side"] :is(.is-live, .is-busy) .home-words {
+  max-height: 53%;
+}
+[data-layout="side"] :is(.is-live, .is-busy) .home-status {
+  top: 68%;
+}
 [data-layout="side"] .home-status {
   top: 56%;
   left: 44px;
@@ -3432,6 +3439,26 @@ details.settings-section > * + * {
   }
   .home-recent span {
     -webkit-line-clamp: 1;
+  }
+  :is(
+      [data-theme="deck"],
+      [data-theme="eclipse"],
+      [data-theme="terminal"],
+      [data-layout="tape"]
+    )
+    .is-live
+    .hint {
+    display: none;
+  }
+  [data-theme="deck"] .at-home .scene canvas {
+    height: 58px;
+  }
+  [data-theme="deck"] :is(.is-live, .is-busy, .is-result) .home-words {
+    max-height: calc(100% - 510px);
+    min-height: 58px;
+  }
+  [data-theme="deck"] .words {
+    font-size: 17px !important;
   }
   .settings-tabs button {
     min-height: 36px;

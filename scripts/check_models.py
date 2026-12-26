@@ -53,6 +53,7 @@ def dictate(worker, audio):
     for offset in range(0, len(audio), 1600):
         worker.accept_audio(audio[offset:offset + 1600])
     during = time.perf_counter() - started
+    dictate.live = worker.partial_text  # What the screen shows just before the end.
     started = time.perf_counter()
     text = worker.finish_session()
     return text, during, time.perf_counter() - started
@@ -75,9 +76,12 @@ def check(library, model_id, device, engine):
             text, during, finish = dictate(worker, audio)
             errors = word_errors(REFERENCE * repeats, re.findall(r"[a-z']+", text.casefold()))
             result[name] = {"audio_seconds": round(len(audio) / 16000, 1), "decode_during_speech_seconds": round(during, 2),
-                            "finish_seconds": round(finish, 2), "word_errors": errors, "words": len(REFERENCE) * repeats, "text": text}
+                            "finish_seconds": round(finish, 2), "word_errors": errors, "words": len(REFERENCE) * repeats, "text": text,
+                            "live_text": dictate.live}
             if errors > .25 * len(REFERENCE) * repeats:
                 raise SystemExit(f"{model_id} made too many errors on public speech: {json.dumps(result, indent=2)}")
+            if name == "long" and model["engine"] in {"nemotron", "parakeet"} and not dictate.live.strip():
+                raise SystemExit(f"{model_id} showed no words while listening.")
         result["memory"] = memory_metrics(worker._process.pid)
         process = worker._process
         finish = worker.sleep()

@@ -325,6 +325,7 @@ if (
     },
   ];
 }
+if (new URLSearchParams(location.search).has("quiet")) planner.alarms = [];
 function snapshot() {
   planner.now = now();
   if (planner.timer?.status === "running")

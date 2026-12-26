@@ -76,7 +76,7 @@ export function drawWave(
     const top = Math.max(0, centre - tall / 2),
       bottom = Math.min(height, centre + tall / 2);
     const colour = mode === "idle" ? near * near : Math.max(level, 0);
-    context.fillStyle = ramp[colour > 0.62 ? 2 : colour > 0.22 ? 1 : 0];
+    context.fillStyle = ramp[colour > 0.55 ? 2 : colour > 0.22 ? 1 : 0];
     context.globalAlpha = 0.45 + 0.55 * Math.min(1, near * 2.2);
     context.beginPath();
     const tip = i === middle ? 0 : i < middle ? -1 : 1; // Which way the ends lean.

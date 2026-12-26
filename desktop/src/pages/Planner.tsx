@@ -30,6 +30,7 @@ import { notify, useApp } from "../store";
 import type { Alarm, Task } from "../types";
 import {
   Button,
+  Clock,
   Empty,
   Field,
   Modal,
@@ -652,7 +653,7 @@ export function FocusPage() {
             role="timer"
             aria-label={`${countdown(left)} remaining`}
           >
-            {countdown(left)}
+            <Clock seconds={left} />
           </div>
           <TimeBlades value={timerProgress(timer, now)} />
           <TimerControls />

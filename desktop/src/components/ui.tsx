@@ -2,6 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { act } from "../lib/backend";
+import { countdown } from "../lib/format";
 
 export function Button({
   children,
@@ -183,7 +184,7 @@ export function Mark({
     </svg>
   );
 }
-/** The mark filling from its point upwards, for elapsed time. */
+/** The mark lighting up blade by blade from the left, for elapsed time. */
 export function MarkProgress({
   value,
   size = 20,
@@ -193,7 +194,8 @@ export function MarkProgress({
   size?: number;
   paused?: boolean;
 }) {
-  const clear = 100 * (1 - Math.max(0, Math.min(1, value)));
+  // The blades span 2 to 22 of the 24 unit box.
+  const clear = 100 * (1 - (2 + 20 * Math.max(0, Math.min(1, value))) / 24);
   return (
     <span
       className={`mark-progress ${paused ? "paused" : ""}`}
@@ -203,7 +205,7 @@ export function MarkProgress({
       <Mark size={size} className="mark-track" />
       <span
         className="mark-fill"
-        style={{ clipPath: `inset(${clear.toFixed(1)}% 0 0 0)` }}
+        style={{ clipPath: `inset(0 ${clear.toFixed(1)}% 0 0)` }}
       >
         <Mark size={size} />
       </span>
@@ -218,4 +220,14 @@ export function KeyCap({
   down?: boolean;
 }) {
   return <kbd className={down ? "down" : undefined}>{children}</kbd>;
+}
+/** Digits in fixed cells, so a running clock never shifts sideways. */
+export function Clock({ seconds }: { seconds: number }) {
+  return (
+    <span className="clock">
+      {[...countdown(seconds)].map((character, i) =>
+        /\d/.test(character) ? <i key={i}>{character}</i> : character,
+      )}
+    </span>
+  );
 }

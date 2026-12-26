@@ -143,8 +143,14 @@ svg {
   scrollbar-width: thin;
   scrollbar-color: var(--track) transparent;
 }
-.numeric {
-  font-variant-numeric: tabular-nums;
+.clock {
+  white-space: nowrap;
+}
+.clock i {
+  display: inline-block;
+  width: 0.63em;
+  font-style: normal;
+  text-align: center;
 }
 .muted {
   color: var(--muted);
@@ -278,7 +284,7 @@ svg {
   background: var(--hover);
   color: var(--text);
 }
-.button.ghost:has(> svg:only-child) {
+.button.ghost[aria-label]:has(> svg:only-child) {
   width: 36px;
   padding: 0;
 }
@@ -522,7 +528,6 @@ summary {
   color: var(--amber-ink);
   font-size: 11.5px;
   font-weight: 750;
-  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 .tag {
@@ -873,10 +878,11 @@ summary {
 }
 .stage {
   display: grid;
-  grid-template-rows: auto minmax(110px, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 18px;
-  min-height: max(330px, 50vh);
-  padding: 30px 32px 24px;
+  flex: none;
+  height: clamp(320px, 54vh, 560px);
+  padding: 28px 32px 22px;
   background: var(--stage);
   color: var(--stage-ink);
   transition: background-color 0.24s;
@@ -974,7 +980,7 @@ summary {
 }
 .stage.live .button.primary {
   background: #fff;
-  color: #24126f;
+  color: color-mix(in srgb, var(--live) 50%, #000);
 }
 .stage :focus-visible {
   outline-color: var(--stage-ink);
@@ -1081,7 +1087,7 @@ summary {
   flex: none;
   gap: 2px;
 }
-.row-actions .button.ghost:has(> svg:only-child) {
+.row-actions .button.ghost[aria-label]:has(> svg:only-child) {
   min-height: 32px;
   width: 32px;
 }
@@ -1176,6 +1182,10 @@ summary {
   line-height: 0.95;
   letter-spacing: -0.045em;
 }
+.timer-digits .clock i,
+.island-digits .clock i {
+  width: 0.7em;
+}
 .time-blades {
   display: flex;
   gap: 4px;
@@ -1218,7 +1228,7 @@ summary {
 }
 .focus-session .button.primary {
   background: #fff;
-  color: #24126f;
+  color: color-mix(in srgb, var(--live) 50%, #000);
 }
 .focus-start {
   margin-bottom: 20px;
@@ -1510,7 +1520,7 @@ details.settings-section > * + * {
 }
 .save-bar .button.primary {
   background: #fff;
-  color: #24126f;
+  color: color-mix(in srgb, var(--live) 50%, #000);
 }
 .about {
   display: flex;
@@ -1544,7 +1554,7 @@ details.settings-section > * + * {
 }
 .model-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px 172px;
+  grid-template-columns: minmax(0, 1fr) 210px 160px;
   gap: 12px 20px;
   align-items: center;
   padding: 16px 0;
@@ -1579,6 +1589,10 @@ details.settings-section > * + * {
 }
 .model-facts dd {
   font-weight: 620;
+  white-space: nowrap;
+}
+.model-list .in-use .button:not(.ghost) {
+  background: var(--button-hover);
 }
 .model-list .button-row {
   flex-wrap: nowrap;
@@ -1770,7 +1784,7 @@ details.settings-section > * + * {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-items: end center;
   padding: 8px;
 }
 .pill {
@@ -2183,9 +2197,8 @@ details.settings-section > * + * {
 }
 @media (max-height: 640px) {
   .stage {
-    grid-template-rows: auto minmax(84px, 1fr) auto;
-    gap: 12px;
-    min-height: 290px;
+    gap: 10px;
+    height: 300px;
     padding-top: 22px;
   }
   .nav-item {

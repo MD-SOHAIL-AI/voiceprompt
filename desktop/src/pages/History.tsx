@@ -6,6 +6,13 @@ import { useApp, notify } from "../store";
 import type { HistoryItem } from "../types";
 import { Button, Empty, Modal, useAction } from "../components/ui";
 
+const sources: Record<string, string> = {
+  whisper: "Whisper",
+  moonshine: "Moonshine",
+  parakeet: "Parakeet",
+  nemotron: "Nemotron",
+  cohere: "Cohere Nano",
+};
 export function HistoryPage() {
   const [query, setQuery] = useState(""),
     [items, setItems] = useState<HistoryItem[]>([]),
@@ -113,7 +120,8 @@ export function HistoryPage() {
                 <small className="numeric">
                   {!item.truncated &&
                     `${plural(wordCount(item.text), "word")} · `}
-                  {Math.round(item.duration_seconds)} s · {item.source}
+                  {Math.round(item.duration_seconds)} s ·{" "}
+                  {sources[item.source] ?? item.source}
                 </small>
                 {item.truncated && (
                   <Button

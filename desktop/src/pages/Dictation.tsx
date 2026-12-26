@@ -11,17 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { isPreview, native, navigate, request } from "../lib/backend";
-import {
-  countdown,
-  engineName,
-  hotkeyName,
-  plural,
-  wordCount,
-} from "../lib/format";
+import { engineName, hotkeyName, plural, wordCount } from "../lib/format";
 import { isListening, useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
 import { statusLabels } from "../types";
-import { Button, KeyCap, useAction } from "../components/ui";
+import { Button, Clock, KeyCap, useAction } from "../components/ui";
 import { VoiceWave } from "../components/VoiceWave";
 
 const previewVoice = [
@@ -46,7 +40,9 @@ function Elapsed() {
   const seconds = useApp((s) => Math.floor(s.runtime?.elapsedSeconds ?? 0));
   return (
     <p className="elapsed numeric">
-      <strong>{countdown(seconds)}</strong>
+      <strong>
+        <Clock seconds={seconds} />
+      </strong>
       <span>of 5:00</span>
     </p>
   );
@@ -85,6 +81,7 @@ function Stage() {
     ready = useRuntime("ready"),
     working = useRuntime("working"),
     detail = useRuntime("detail"),
+    failedAudio = useRuntime("failedAudio"),
     behind = useApp((s) => (s.runtime?.backlogSeconds ?? 0) >= 2),
     stalled = useApp(
       (s) =>
@@ -114,6 +111,12 @@ function Stage() {
               </>
             ) : working ? (
               detail
+            ) : status === "error" ? (
+              failedAudio ? (
+                "Your last recording is safe. Retry it below."
+              ) : (
+                "Something stopped working. Details are below."
+              )
             ) : none ? (
               "Download a speech model to start dictating."
             ) : !ready ? (

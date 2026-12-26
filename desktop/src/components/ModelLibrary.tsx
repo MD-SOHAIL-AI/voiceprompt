@@ -263,7 +263,7 @@ export function ModelLibrary() {
                   >
                     {ram
                       ? `${ram} MB${graphics && ["nemotron", "cohere"].includes(model.engine) ? " +" : ""}`
-                      : "Not measured"}
+                      : "Unknown"}
                   </dd>
                 </div>
               </dl>

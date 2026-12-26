@@ -69,7 +69,15 @@ export interface Runtime {
   detail: string;
   failedAudio: boolean;
   recording: boolean;
-  insertionStatus: "none" | "pending" | "pasted" | "sent" | "copy" | "copied" | "failed" | "cancelled";
+  insertionStatus:
+    | "none"
+    | "pending"
+    | "pasted"
+    | "sent"
+    | "copy"
+    | "copied"
+    | "failed"
+    | "cancelled";
   insertionReason?: string;
   deliveryPending?: boolean;
   deliverySessionId?: number;

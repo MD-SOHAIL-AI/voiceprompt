@@ -50,6 +50,7 @@ import { AlarmEditor, TimerComposer, TimerControls } from "../pages/Planner";
 import { NotificationList, noticeDescription } from "./Notifications";
 import {
   Button,
+  Clock,
   Empty,
   KeyCap,
   Mark,
@@ -460,7 +461,7 @@ function Pill({
           value={timerProgress(timer, now)}
           paused={timer.status === "paused"}
         />
-        <span className="numeric">{left}</span>
+        <Clock seconds={timerRemaining(timer, now)} />
       </>
     );
   } else if (kind === "alarm" && alarm) {
@@ -473,7 +474,7 @@ function Pill({
     body = (
       <>
         <AlarmClock size={16} className="due" />
-        <span className="numeric">{text}</span>
+        {left >= 3600 ? <span>{text}</span> : <Clock seconds={left} />}
       </>
     );
   } else if (kind === "notifications") {
@@ -497,9 +498,10 @@ function Pill({
         {...drag.handlers}
       >
         {body}
-        {pending > 0 && !["notifications", "success"].includes(kind) && (
-          <span className="pending-dot" />
-        )}
+        {pending > 0 &&
+          !["notifications", "success", "recording", "delivery"].includes(
+            kind,
+          ) && <span className="pending-dot" />}
       </button>
       {kind === "recording" && (
         <button
@@ -540,7 +542,11 @@ function Pill({
 }
 function PillElapsed() {
   const seconds = useApp((s) => Math.floor(s.runtime?.elapsedSeconds ?? 0));
-  return <span className="numeric">{countdown(seconds)}</span>;
+  return (
+    <span className="numeric">
+      <Clock seconds={seconds} />
+    </span>
+  );
 }
 
 function Peek({
@@ -843,7 +849,7 @@ function FocusTab() {
           <>
             <p>{timer.title}</p>
             <div className="island-digits numeric">
-              {countdown(timerRemaining(timer, now))}
+              <Clock seconds={timerRemaining(timer, now)} />
             </div>
             <progress
               max={phaseSeconds(timer)}

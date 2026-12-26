@@ -1,0 +1,105 @@
+<!doctype html><meta charset=utf-8><title>Rift</title>
+<script src="icons.js"></script>
+<style>
+@font-face{font-family:Saira;src:url(f/saira.woff2);font-weight:100 900;font-stretch:50% 125%}
+*{box-sizing:border-box;margin:0}body{font:500 14px/1.45 Saira;background:#0a0f1c;color:#e6ecfb;-webkit-font-smoothing:antialiased}
+.ic{display:block;flex:none}
+.win{position:relative;width:1180px;height:760px;overflow:hidden;border-radius:12px;background:#dfeaff}
+.win>canvas{position:absolute;inset:0;width:100%;height:100%}
+.slab{position:absolute;inset:0;pointer-events:none}
+.slabs{position:absolute;inset:0}
+.rel{position:absolute}
+.dim{color:#93a3c8}
+.cap{position:absolute;right:0;top:0;display:flex;color:#b9c6e6}.cap span{width:46px;height:40px;display:grid;place-items:center}
+.mark{position:absolute;left:18px;top:14px;display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px}
+.item{display:block}
+.item p{font-size:15px;line-height:1.4;color:#e6ecfb;font-weight:500}
+.item small{display:flex;gap:7px;align-items:center;font-size:13px;color:#93a3c8;margin-top:4px;font-weight:450}
+.item small .ic{width:14px;height:14px}
+.live{position:absolute;color:#0a1a4d;text-align:center;font-weight:560;font-stretch:104%;font-size:31px;line-height:1.24;letter-spacing:-.012em}
+.dock{position:absolute;bottom:0;height:64px;display:flex;align-items:center;gap:6px}
+.dock a{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:9px;color:#b9c6e6;font-weight:550;font-size:14px}
+.dock a.on{background:#26345c;color:#fff}
+.key{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:6px;background:#26345c;color:#fff;font-weight:600;font-size:13px;box-shadow:inset 0 -2px 0 #1a2546}
+</style>
+<body>
+<section class=win data-shot="rift-1-listening" id=A></section>
+<div style="height:30px"></div>
+<section class=win data-shot="rift-2-home" id=B></section>
+<div style="height:30px"></div>
+<section data-shot="rift-3-pill-logo" id=C style="width:1180px;height:560px;position:relative;background:linear-gradient(#26304a,#1a2236)"></section>
+<script>
+const W=1180,H=760;
+// Light seen through an opening. Edges are lines from top (xL,xR at y=0) to the vertex.
+function light(cv,w,h,vx,vy,l,r,t=3,voice=1,s=.5){
+  cv.width=w*s;cv.height=h*s;const c=cv.getContext("2d"),im=c.createImageData(cv.width,cv.height),d=im.data;
+  const aL=Math.atan2(l-vx,vy),aR=Math.atan2(r-vx,vy);
+  const stop=[[0,[16,24,150]],[.25,[32,64,236]],[.5,[92,150,255]],[.75,[184,214,255]],[1,[247,251,255]]];
+  const mix=v=>{v=Math.max(0,Math.min(1,v));let i=0;while(i<3&&v>stop[i+1][0])i++;const[a,A]=stop[i],[b,B]=stop[i+1],k=(v-a)/(b-a);return A.map((x,j)=>x+(B[j]-x)*k)};
+  for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){
+    const X=x/s-vx,Y=vy-y/s,o=(y*cv.width+x)*4;if(Y<=0){d.set([16,24,150,255],o);continue}
+    const a=(Math.atan2(X,Y)-aL)/(aR-aL),rad=Math.hypot(X,Y)/vy;
+    const env=Math.pow(Math.max(0,Math.sin(Math.PI*Math.max(0,Math.min(1,a)))),.5);
+    const n=.55*noise(a*13,t)+.3*noise(a*31,t+4)+.15*noise(a*70,t+9);
+    const reach=.16+.62*(1-env*(.35+.65*n)*voice); // where the blue gives way to white, per ray
+    let v=(rad-reach*.55)/(reach*.95+.12);v=.12+.9*(1-Math.exp(-2.1*Math.max(0,v)));
+    v+=(n-.5)*.16*(1-rad)+(noise(a*150,t)-.5)*.05*(1-rad);
+    const p=mix(v);d[o]=p[0];d[o+1]=p[1];d[o+2]=p[2];d[o+3]=255}
+  c.putImageData(im,0,0)}
+function slabs(vx,vy,l,r,w,h,spill){return `<svg class=slab viewBox="0 0 ${w} ${h}" width=${w} height=${h}>
+<defs>
+<linearGradient id=sl${spill} gradientUnits=userSpaceOnUse x1=${vx*.35} y1=${h*.62} x2=${(l+vx)/2+0} y2=${h*.42}><stop offset=0 stop-color="#141d38"/><stop offset=.72 stop-color="#182347"/><stop offset=1 stop-color="${spill?'#2a3f86':'#1c2952'}"/></linearGradient>
+<linearGradient id=sr${spill} gradientUnits=userSpaceOnUse x1=${w-(w-vx)*.35} y1=${h*.62} x2=${(r+vx)/2} y2=${h*.42}><stop offset=0 stop-color="#141d38"/><stop offset=.72 stop-color="#182347"/><stop offset=1 stop-color="${spill?'#2a3f86':'#1c2952'}"/></linearGradient>
+<filter id=sh${spill} x=-20% y=-20% width=140% height=140%><feDropShadow dx=0 dy=6 stdDeviation=14 flood-color="#0a1660" flood-opacity=".55"/></filter></defs>
+<g filter="url(#sh${spill})"><path d="M-40 -40H${l}L${vx} ${vy}V${h+40}H-40Z" fill="url(#sl${spill})"/><path d="M${w+40} -40H${r}L${vx} ${vy}V${h+40}H${w+40}Z" fill="url(#sr${spill})"/></g>
+<path d="M${l} -2L${vx} ${vy}L${r} -2" fill=none stroke="#9dbcff" stroke-opacity="${spill?.85:.5}" stroke-width=1.2 /></svg>`}
+// logo: five voiced rays opening from one point
+function logo(s,o={}){const id="g"+Math.random().toString(36).slice(2,7);const rays=[[-34,.66],[-17,.9],[0,.74],[17,1],[34,.6]];
+ const vx=50,vy=86,R=72;const p=rays.map(([a,l])=>{const h=6.1*Math.PI/180,A=a*Math.PI/180,r=R*l,q=9;const P=(ang,rr)=>[(vx+Math.sin(ang)*rr).toFixed(2),(vy-Math.cos(ang)*rr).toFixed(2)];
+  const w=r*Math.tan(h);return `<path d="M${P(A-h,q)}L${P(A-h,r-w)}A${w} ${w} 0 0 1 ${P(A+h,r-w)}L${P(A+h,q)}Z"/>`}).join("");
+ return `<svg width=${s} height=${s} viewBox="0 0 100 100" style="display:block;flex:none"><defs><linearGradient id=${id} gradientUnits=userSpaceOnUse x1=50 y1=14 x2=50 y2=86><stop offset=0 stop-color="#fff"/><stop offset=.45 stop-color="#b8d6ff"/><stop offset=1 stop-color="#3a63ff"/></linearGradient><linearGradient id=${id}b x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#22305f"/><stop offset=1 stop-color="#121a35"/></linearGradient></defs>${o.bare?"":`<rect width=100 height=100 rx=23 fill="url(#${id}b)"/>`}<g fill="url(#${id})">${p}</g></svg>`}
+const item=(t,app,i,time,x,y,w,al="left")=>`<div class="rel item" style="left:${x}px;top:${y}px;width:${w}px"><p>${t}</p><small>${ic(i,14)}${app}, ${time}</small></div>`;
+// A. listening
+{const vx=590,vy=694,l=118,r=1062;A.innerHTML=`<canvas></canvas>${slabs(vx,vy,l,r,W,H,1)}
+<div class=mark style="left:16px">${logo(26)}</div>
+<div class=cap><span>${ic("minus",16)}</span><span>${ic("x",16)}</span></div>
+<div class=live style="left:230px;width:720px;top:70px;font-size:33px">Add a rate limit to the login route,<br>five tries a minute, and return<br>a clear error when<br>someone hits it</div>
+<div class=rel style="left:490px;width:200px;top:262px;text-align:center;color:#0a1a4d;font-weight:600;font-size:15px"></div>
+${item("Can you move tomorrow’s stand-up to ten thirty?","WhatsApp","message-circle","4:02 PM",28,372,214)}
+${item("Refactor the queue so failed jobs retry twice before they give up.","VS Code","code-xml","3:41 PM",28,482,300)}
+${item("Thanks, the build is green now. I’ll send the link tonight.","Slack","hash","3:10 PM",28,590,372)}
+<div class=rel style="right:28px;top:372px;width:214px;text-align:right"><p style="font-size:15px">Typing into</p><p style="font-size:21px;font-weight:600;display:flex;gap:9px;justify-content:flex-end;align-items:center;margin-top:3px">${ic("code-xml",20)}VS Code</p></div>
+<div class=rel style="right:28px;top:470px;width:280px;text-align:right;color:#93a3c8;font-size:14px"><p>Let go of <span class=key>Ctrl</span> <span class=key>Space</span> to paste</p><p style="margin-top:12px">Press <span class=key>Esc</span> to throw it away</p></div>
+<div class=rel style="right:28px;top:600px;width:360px;text-align:right"><p style="font-size:15px">Focus, 18 minutes left</p><p class=dim style="font-size:13px;margin-top:3px">Codeforces round at 8:05 PM</p></div>
+<div class=rel style="left:540px;width:100px;top:705px;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">0:09</div>
+<nav class=dock style="left:18px"><a class=on>${ic("house",17)}Home</a><a>${ic("history",17)}History</a></nav>
+<nav class=dock style="right:18px"><a>${ic("timer",17)}Timers</a><a>${ic("settings",17)}Settings</a></nav>`;
+light(A.querySelector("canvas"),W,H,vx,vy,l,r,3,1)}
+// B. home, closed
+{const vx=590,vy=560,l=572,r=608;B.innerHTML=`<canvas></canvas>${slabs(vx,vy,l,r,W,H,0)}
+<div class=mark>${logo(26)}VoicePrompt</div>
+<div class=cap><span>${ic("minus",16)}</span><span>${ic("x",16)}</span></div>
+<div class=rel style="left:28px;top:84px;width:470px"><h1 style="font-size:26px;font-weight:600;letter-spacing:-.01em">Today you said 1,284 words</h1></div>
+${item("Can you move tomorrow’s stand-up to ten thirty?","WhatsApp","message-circle","4:02 PM",28,158,470)}
+${item("Refactor the queue so failed jobs retry twice before they give up. Keep the old log format.","VS Code","code-xml","3:41 PM",28,238,470)}
+${item("Thanks, the build is green now. I’ll send the link tonight.","Slack","hash","3:10 PM",28,340,470)}
+${item("Explain the difference between a left join and an inner join, with one small example.","Chrome","globe","1:25 PM",28,420,470)}
+<div class=rel style="left:680px;top:84px;width:470px"><h1 style="font-size:26px;font-weight:600;letter-spacing:-.01em">Next up</h1>
+<div style="margin-top:42px;display:grid;gap:26px"><div class=item><p style="font-size:19px;font-weight:600">18:24 of focus left</p><small>${ic("timer",14)}Finish the retry queue</small></div>
+<div class=item><p style="font-size:19px;font-weight:600">Codeforces round at 8:05 PM</p><small>${ic("trophy",14)}Reminds you 15 minutes before</small></div>
+<div class=item><p style="font-size:19px;font-weight:600">3 tasks open</p><small>${ic("check",14)}Send the build link is due today</small></div></div></div>
+<div class=rel style="left:0;right:0;top:590px;text-align:center"><p style="font-size:20px;font-weight:600">Hold <span class=key style="font-size:16px;height:32px;padding:0 12px">Ctrl</span> <span class=key style="font-size:16px;height:32px;padding:0 12px">Space</span> and talk</p>
+<p class=dim style="margin-top:12px;display:inline-flex;gap:18px"><span style="display:inline-flex;gap:6px;align-items:center">English ${ic("chevron-down",14)}</span><span style="display:inline-flex;gap:6px;align-items:center">Fast model ${ic("chevron-down",14)}</span><span style="display:inline-flex;gap:6px;align-items:center">Headset mic ${ic("chevron-down",14)}</span></p></div>
+<nav class=dock style="left:18px"><a class=on>${ic("house",17)}Home</a><a>${ic("history",17)}History</a></nav>
+<nav class=dock style="right:18px"><a>${ic("timer",17)}Timers</a><a>${ic("settings",17)}Settings</a></nav>`;
+light(B.querySelector("canvas"),W,H,vx,vy,l,r,3,.4)}
+// C. pill states and logo
+function pill(w,h,o){const k=o.k||2.2;w*=k;h*=k;const vx=w/2+(o.dx||0),half=(o.open||0)*h;const id=Math.random().toString(36).slice(2,8);
+ const rr=h/2;setTimeout(()=>{const c=document.getElementById(id);light(c,w,h,vx,h*1.02,vx-half,vx+half,o.t||5,1,1)});
+ return `<div class=rel style="left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;border-radius:${rr}px;overflow:hidden;box-shadow:0 14px 34px -8px rgba(5,9,25,.75),0 0 0 1px #35467f"><canvas id=${id} style="position:absolute;inset:0;width:100%;height:100%"></canvas>${slabs(vx,h*1.02,vx-half,vx+half,w,h,o.open>.3?1:0)}<div style="position:absolute;inset:0;font-size:${15*k}px;font-weight:600">${o.in||""}</div></div>`}
+C.innerHTML=`<div class=rel style="left:64px;top:64px">${logo(300)}</div><div class=rel style="left:64px;top:400px;display:flex;gap:20px;align-items:flex-end">${logo(64)}${logo(32)}${logo(20)}</div>
+${pill(264,46,{x:460,y:64,open:1.35,t:5,in:`<span style="position:absolute;left:38px;top:29px;font-variant-numeric:tabular-nums">0:09</span><span style="position:absolute;right:32px;top:34px;color:#b9c6e6">${ic("x",34,1.8)}</span>`})}
+${pill(264,46,{x:460,y:196,open:.42,t:8,in:`<span style="position:absolute;left:38px;top:29px;font-size:29px">Writing</span><span style="position:absolute;right:36px;top:29px;font-size:29px;color:#b9c6e6;font-weight:500">VS Code</span>`})}
+${pill(264,46,{x:460,y:328,open:.0,in:`<span style="position:absolute;left:38px;top:29px;font-size:29px">Pasted 22 words</span><span style="position:absolute;right:36px;top:34px;color:#b9c6e6">${ic("copy",32,1.8)}</span>`})}
+${pill(156,40,{x:460,y:458,k:1.6,open:.12,in:`<span style="position:absolute;left:26px;top:17px;font-size:20px">Ctrl</span><span style="position:absolute;right:26px;top:17px;font-size:20px">Space</span>`})}`;
+</script>

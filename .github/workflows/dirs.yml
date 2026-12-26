@@ -1,0 +1,20 @@
+name: Design directions
+on:
+  push:
+    branches: ['redesign/directions']
+permissions:
+  contents: write
+concurrency:
+  group: dirs
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y >/dev/null && npm i playwright@1 >/dev/null && npx playwright install --with-deps chromium-headless-shell >/dev/null
+      - run: node shoot.cjs
+      - if: always()
+        run: |
+          cd out && echo "$GITHUB_SHA" > SHA && git init -q -b design-dirs && git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A && git commit -qm shots && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" design-dirs

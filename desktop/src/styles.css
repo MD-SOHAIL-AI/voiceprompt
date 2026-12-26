@@ -901,14 +901,14 @@ summary {
   justify-content: space-between;
   gap: 24px;
 }
-.stage h1 {
+.stage-word {
   font-size: clamp(42px, 6.4vw, 60px);
   font-weight: 820;
   font-stretch: 116%;
   line-height: 1;
   letter-spacing: -0.03em;
 }
-.stage.live h1 {
+.stage.live .stage-word {
   font-stretch: 100%;
 }
 .stage-hint {
@@ -1188,7 +1188,7 @@ summary {
 }
 .timer-digits .clock i,
 .island-digits .clock i {
-  width: 0.735em;
+  width: 0.71em;
 }
 .time-blades {
   display: flex;

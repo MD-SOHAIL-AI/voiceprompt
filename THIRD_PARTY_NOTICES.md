@@ -5,7 +5,7 @@ dependencies, native libraries, model weights, or bundled public warmup speech.
 
 - Tauri, React, Zustand, Radix UI and Lucide retain their MIT / Apache-2.0 / ISC
   upstream terms. The desktop dependency lockfiles identify the exact versions.
-- Encode Sans by Impallari Type is bundled under the SIL Open Font License 1.1.
+- Mona Sans by GitHub is bundled under the SIL Open Font License 1.1.
   Its complete license is in desktop/src/assets/fonts/OFL.txt and licenses/ in
   the packaged application. The font is loaded locally, without a font service.
 - Qt / PySide6 / Shiboken are used only by the explicit legacy source interface,

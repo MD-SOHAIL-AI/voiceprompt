@@ -385,6 +385,7 @@ function Pill({
     detail = useRuntime("detail"),
     canPaste = useRuntime("canPastePrevious"),
     session = useRuntime("deliverySessionId"),
+    ready = useRuntime("ready"),
     reason = useRuntime("insertionReason");
   const timer = hub?.timer,
     alarm = hub?.nextAlarm;
@@ -392,8 +393,15 @@ function Pill({
     (kind === "focus" && timer?.status === "running") || kind === "alarm",
   );
   const toggling = settings.recording_mode === "toggle";
-  let label = "VoicePrompt ready. Open floating controls",
-    body: ReactNode = (
+  let label = ready
+      ? "VoicePrompt ready. Open floating controls"
+      : "VoicePrompt is not ready yet. Open floating controls",
+    body: ReactNode = !ready ? (
+      <>
+        <Mark size={18} />
+        <span className="pill-hint">Not ready</span>
+      </>
+    ) : (
       <>
         <Mark size={18} />
         <span className="pill-hint">

@@ -27,6 +27,9 @@ const previewVoice = [
 export function DictationPage() {
   return (
     <section aria-labelledby="page-title" className="dictation">
+      <h1 id="page-title" className="sr-only">
+        Dictation
+      </h1>
       <Stage />
       <div className="dictation-body">
         <Problem />
@@ -50,7 +53,7 @@ function Elapsed() {
 
 /** The status word widens with your voice, so you can see you are heard. */
 function StatusWord({ live, children }: { live: boolean; children: string }) {
-  const word = useRef<HTMLHeadingElement>(null);
+  const word = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const node = word.current;
     if (!node) return;
@@ -67,9 +70,9 @@ function StatusWord({ live, children }: { live: boolean; children: string }) {
     });
   }, [live]);
   return (
-    <h1 id="page-title" ref={word} role="status">
+    <p className="stage-word" ref={word} role="status">
       {children}
-    </h1>
+    </p>
   );
 }
 

@@ -50,6 +50,8 @@ class Settings:
     preload_model: bool = True
     idle_unload_minutes: int = 15
     paste_injection: bool = True
+    remove_fillers: bool = False
+    spoken_line_breaks: bool = False
     preserve_clipboard: bool = True
     startup_on_boot: bool = False
     vad_filter: bool = True
@@ -160,8 +162,10 @@ def load_settings(path: Path | None = None, *, migration_backup=True) -> Setting
         for source, target in normalized_replacements.items()
         if UNSAFE_LEGACY_REPLACEMENTS.get(source.casefold()) != target.casefold()
     }
-    for source, target in DEFAULT_REPLACEMENTS.items():
-        normalized_replacements.setdefault(source, target)
+    if version < 8 or "replacements" not in data:
+        # Only once. Adding these on every start brought deleted entries back.
+        for source, target in DEFAULT_REPLACEMENTS.items():
+            normalized_replacements.setdefault(source, target)
     settings.replacements = normalized_replacements
     if 'selected_model_id' not in data:
         settings.selected_model_id = legacy_model_id(settings)

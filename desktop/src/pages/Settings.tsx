@@ -368,7 +368,11 @@ export function SettingsPage() {
           </div>
         </Group>
         <Group title="Clean up as I speak">
-          {toggle("remove_fillers", 'Leave out "um", "uh" and "hmm"')}
+          {toggle(
+            "remove_fillers",
+            'Leave out "um", "uh" and "hmm"',
+            "English only.",
+          )}
           {toggle(
             "spoken_line_breaks",
             'Say "new line" or "new paragraph" to break the text',

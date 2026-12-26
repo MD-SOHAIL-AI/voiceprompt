@@ -72,11 +72,11 @@ async function expand(tab) {
     await island.locator(".island-capsule").click();
   else if (
     await island
-      .getByRole("button", { name: "Open notifications", exact: true })
+      .getByRole("button", { name: "Open reminders", exact: true })
       .isVisible()
   )
     await island
-      .getByRole("button", { name: "Open notifications", exact: true })
+      .getByRole("button", { name: "Open reminders", exact: true })
       .click();
   await island.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
 }
@@ -179,9 +179,10 @@ async function expand(tab) {
   ]) {
     await navigate(name);
     if (name === "Settings") {
+      await main.getByRole("tab", { name: "App", exact: true }).click();
       await expect(
         main.getByText(
-          `Version ${appVersion} · local Windows voice typing and daily focus tools`,
+          `Version ${appVersion}. Speech and text stay on this computer.`,
           { exact: true },
         ),
       ).toBeVisible();
@@ -189,6 +190,14 @@ async function expand(tab) {
         "Settings displays the installed release version from build metadata",
       );
     }
+    await inspect(name);
+    if (name !== "Settings") continue;
+    for (const tab of ["Voice", "Models", "Text", "Look", "Reminders"]) {
+      await main.getByRole("tab", { name: tab, exact: true }).click();
+      await inspect(`Settings ${tab}`);
+    }
+  }
+  async function inspect(name) {
     await shot(main, name.toLowerCase().replaceAll(" ", "-"));
     const result = await new AxeBuilder({ page: main })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -207,11 +216,11 @@ async function expand(tab) {
     assert.equal(
       failures.length,
       0,
-      `${name}: ${JSON.stringify(failures.map((v) => v.id))}`,
+      `${name}: ${JSON.stringify(failures.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })))}`,
     );
   }
   report.checks.push(
-    "All seven screens render and pass serious/critical WCAG checks",
+    "All seven screens and every settings tab render and pass serious/critical WCAG checks",
   );
   await navigate("Tasks");
   await main
@@ -272,24 +281,24 @@ async function expand(tab) {
     await island
       .getByRole("button", { name: "Collapse island", exact: true })
       .click();
-    const ring = island.locator(".mini-progress-value");
+    const ring = island.locator(".mark-fill");
     await expect(ring).toBeVisible();
     await shot(island, "island-compact-timer");
     await main.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect(island.locator(".mini-progress")).toHaveClass(/paused/);
+    await expect(island.locator(".mark-progress")).toHaveClass(/paused/);
     await wait(200);
     const paused = await ring.evaluate(
-      (node) => getComputedStyle(node).strokeDashoffset,
+      (node) => getComputedStyle(node).clipPath,
     );
     await wait(600);
     assert.equal(
-      await ring.evaluate((node) => getComputedStyle(node).strokeDashoffset),
+      await ring.evaluate((node) => getComputedStyle(node).clipPath),
       paused,
     );
     await shot(island, "island-compact-paused");
     await island.emulateMedia({ reducedMotion: "reduce" });
     assert(
-      await ring.evaluate((node) =>
+      await island.locator(".pill").evaluate((node) =>
         getComputedStyle(node)
           .transitionDuration.split(",")
           .every((duration) => parseFloat(duration) < 0.01),
@@ -298,7 +307,7 @@ async function expand(tab) {
     await island.emulateMedia({ reducedMotion: null });
     await main.getByRole("button", { name: "Resume", exact: true }).click();
     report.checks.push(
-      "Compact timer renders, holds its ring while paused, and respects reduced motion",
+      "Compact timer renders, holds its progress while paused, and respects reduced motion",
     );
   } else {
     await main.getByRole("button", { name: "Pause", exact: true }).click();
@@ -311,7 +320,7 @@ async function expand(tab) {
     .click();
   await expect(
     main.getByRole("heading", {
-      name: "Give one activity your attention",
+      name: "Give one thing your attention",
       exact: true,
     }),
   ).toBeVisible();
@@ -358,7 +367,7 @@ async function expand(tab) {
         (n) => n.kind === "contest",
       ),
     );
-    await expand("Notifications");
+    await expand("Reminders");
     await expect(
       island.getByText("Acceptance Codeforces round", { exact: true }),
     ).toBeVisible();
@@ -433,7 +442,7 @@ async function expand(tab) {
     );
   } else {
     island = await main.context().newPage();
-    await island.setViewportSize({ width: 320, height: 400 });
+    await island.setViewportSize({ width: 376, height: 476 });
     await island.goto(
       "http://127.0.0.1:1426/?preview=1&surface=island&panel=focus",
     );
@@ -442,7 +451,7 @@ async function expand(tab) {
     ).toBeVisible();
     await expect(island.locator(".next-alarm")).toBeInViewport({ ratio: 1 });
     await shot(island, "island-focus");
-    await island.getByRole("tab", { name: /^Notifications/ }).click();
+    await island.getByRole("tab", { name: /^Reminders/ }).click();
     await expect(
       island.getByText("Codeforces round", { exact: true }),
     ).toBeVisible();
@@ -470,7 +479,7 @@ async function expand(tab) {
     await shot(main, "mobile");
     await main.setViewportSize({ width: 1120, height: 790 });
     await main.goto("http://127.0.0.1:1426/?preview=1&state=recording");
-    await expect(main.getByText("Listening", { exact: true })).toBeVisible();
+    await expect(main.locator(".stage-word")).toHaveText("Listening");
     await shot(main, "desktop");
   }
   assert.equal(

@@ -25,25 +25,27 @@ module.exports = async function verifyAppearance({
         closable: false,
       });
   }
-  const settings = () =>
-    main
+  const settings = async () => {
+    await main
       .getByRole("navigation", { name: "Main navigation" })
       .getByRole("button", { name: "Settings", exact: true })
       .click();
+    await main.getByRole("tab", { name: "Look", exact: true }).click();
+  };
   await settings();
   const show = main.getByRole("checkbox", {
-    name: "Show floating island",
+    name: "Show the floating pill",
     exact: true,
   });
   const pin = main.getByRole("checkbox", {
-    name: "Keep island visible",
-    exact: true,
+    name: /^Keep it visible when idle/,
   });
   await show.check();
   await pin.check();
   await verifyComposition();
   report.themes = [];
   for (const palette of [
+    "Umbra",
     "Black",
     "Forest",
     "Graphite",
@@ -108,6 +110,10 @@ module.exports = async function verifyAppearance({
           check("button-border", bg, 3);
         }
         check("accent-ink", "accent", 4.5);
+        check("primary-ink", "primary", 4.5);
+        check("stage-ink", "stage", 4.5);
+        check("stage-muted", "stage", 4.5);
+        check("live-ink", "live", 4.5);
         check("amber", "warning-bg", 4.5);
         check("amber-ink", "amber", 4.5);
         check("danger", "danger-bg", 4.5);
@@ -167,7 +173,7 @@ module.exports = async function verifyAppearance({
   }
   // The native window stays transparent; only the surface fill changes, never text opacity.
   const transparency = main.getByRole("slider", {
-    name: /^Island transparency/,
+    name: /^Pill transparency/,
   });
   await transparency.focus();
   await transparency.press("End");
@@ -241,7 +247,7 @@ module.exports = async function verifyAppearance({
         id: notice.id,
         revision: notice.revision,
       });
-    await expect(island.getByText("Ready", { exact: true })).toBeVisible({
+    await expect(island.getByText("Not ready", { exact: true })).toBeVisible({
       timeout: 10000,
     });
     await verifyComposition();
@@ -300,7 +306,7 @@ module.exports = async function verifyAppearance({
   await expect(transparency).toHaveValue("0");
   await pin.uncheck();
   report.checks.push(
-    "Twelve theme variants pass contrast and accessibility; keyboard, System changes, persistence, user-controlled transparency and two-window synchronization verified",
+    "Fourteen theme variants pass contrast and accessibility; keyboard, System changes, persistence, user-controlled transparency and two-window synchronization verified",
   );
   if (native)
     report.checks.push(

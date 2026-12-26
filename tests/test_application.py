@@ -463,6 +463,54 @@ class ApplicationTests(unittest.TestCase):
             self.wait_idle()
         self.app.sounds.stop.assert_called_once()
 
+    def test_everyday_settings_leave_a_resting_model_alone(self):
+        self.app.update_settings(replace(self.app.settings, sound_feedback=False, max_history=5))
+        self.assertNotEqual(self.app.status, "loading model")
+        self.wait_idle()
+        self.backend.preload.assert_not_called()
+        self.backend.close.assert_not_called()
+        self.assertTrue(self.app._ready)
+        self.assertFalse(self.app.settings.sound_feedback)
+
+    def test_changing_the_microphone_reopens_only_the_microphone(self):
+        self.app.update_settings(replace(self.app.settings, microphone="Headset"))
+        self.wait_idle()
+        self.app.recorder.prepare.assert_called_once()
+        self.backend.preload.assert_not_called()
+        self.assertTrue(self.app._ready)
+
+    def test_a_failed_save_keeps_dictation_working(self):
+        with patch("voiceprompt.main.save_settings", side_effect=OSError("disk full")):
+            self.app.update_settings(replace(self.app.settings, max_history=5))
+            self.wait_idle()
+        self.assertTrue(self.app._ready)
+        self.assertIn("disk full", self.app.last_error)
+
+    def test_first_run_does_not_load_a_model_that_was_never_chosen(self):
+        self.app._ready = False
+        self.app.settings.onboarding_completed = False
+        self.app.update_settings(replace(self.app.settings, microphone="Headset"))
+        self.wait_idle()
+        self.backend.preload.assert_not_called()
+        self.assertEqual(self.app.last_error, "")
+
+    def test_escape_cancels_only_while_listening(self):
+        self.assertFalse(self.app._recording_active())
+        self.app._hotkey_cancelled()
+        self.assertTrue(self.app._ready)
+        self.app._session = session = DictationSession(1)
+        self.assertTrue(self.app._recording_active())
+        self.app._hotkey_cancelled()
+        self.assertTrue(session.cancel.is_set())
+        self.assertFalse(self.app._recording_active())
+        self.app._session = None
+
+    def test_completed_dictation_counts_towards_today(self):
+        with patch.object(DictationSession, "run", return_value=("three little words", 1.5)):
+            self.app.start_recording()
+            self.wait_idle()
+        self.assertEqual(self.app.usage.snapshot(), {"words": 3, "recordings": 1, "seconds": 1.5})
+
     def test_nemotron_device_change_reloads_and_warms_the_backend(self):
         self.app.settings = replace(self.app.settings, backend="nemotron", nemotron_device="vulkan")
         self.app.update_settings(replace(self.app.settings, nemotron_device="cpu", language="auto"))

@@ -56,6 +56,17 @@ def wire_page(kind, items, offset=0, limit=50):
     return result
 
 
+def without_clock(snapshot):
+    """What the interface cannot work out by itself. It counts down from the end
+    time, so sending the whole planner twice a second would only burn power."""
+    if snapshot is None:
+        return None
+    timer = snapshot.get("timer")
+    if timer and timer.get("status") == "running":
+        timer = {key: value for key, value in timer.items() if key != "remaining"}
+    return {**snapshot, "now": None, "timer": timer}
+
+
 class DesktopService:
     def __init__(self, controller, writer):
         self.app, self.writer = controller, writer
@@ -81,6 +92,7 @@ class DesktopService:
                     "credentialWarning": getattr(app, "credential_warning", ""),
                     "desiredSettingsRevision": getattr(app, "_settings_revision", 0),
                     "appliedSettingsRevision": getattr(app, "_applied_settings_revision", 0),
+                    "today": app.usage.snapshot() if getattr(app, "usage", None) else None,
                     "error": app.last_error, "detail": app.detail, "failedAudio": bool(app._failed_audio),
                     "recording": bool(app.recorder.is_recording), "insertionStatus": getattr(app, "insertion_status", "none"),
                     "insertionReason": getattr(app, "insertion_reason", ""),
@@ -335,9 +347,10 @@ class DesktopService:
                         self.emit("settings", settings)
                         last_settings = settings
                     snapshot = self.planner_snapshot()
-                    if snapshot != last_planner:
+                    settled = without_clock(snapshot)
+                    if settled != last_planner:
                         self.emit("planner", snapshot)
-                        last_planner = snapshot
+                        last_planner = settled
                     planner = self.app.planner
                     if snapshot is not None and planner and not self.app._reminder_audio_busy() and planner.claim_reminder_sound():
                         self.app._play_reminder_sound()

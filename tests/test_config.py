@@ -28,6 +28,15 @@ class ConfigMigrationTests(unittest.TestCase):
                 path.write_text('{"sound_feedback": false}')
                 self.assertFalse(load_settings().sound_feedback)
 
+    def test_a_deleted_dictionary_entry_stays_deleted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            with patch("voiceprompt.config.config_path", return_value=path):
+                path.write_text('{"config_version": 8, "replacements": {"my project": "MyProject"}}')
+                self.assertEqual(load_settings().replacements, {"my project": "MyProject"})
+                path.write_text('{"config_version": 7, "replacements": {}}')
+                self.assertIn("g mini", load_settings().replacements)
+
     def test_migrates_model_and_removes_unsafe_replacements(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"

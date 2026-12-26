@@ -11,7 +11,7 @@ import numpy as np
 
 from voiceprompt.config import Settings
 from voiceprompt.desktop_protocol import MAX_MESSAGE_BYTES, Writer, read_messages
-from voiceprompt.desktop_sidecar import DesktopService, validate_settings
+from voiceprompt.desktop_sidecar import DesktopService, without_clock, validate_settings
 from voiceprompt.history import TranscriptionHistory
 from voiceprompt.planner import PlannerService
 from voiceprompt.recorder import PushToTalkRecorder
@@ -33,6 +33,15 @@ class DesktopBridgeTests(unittest.TestCase):
 
     def make_planner(self):
         return PlannerService(self.root / 'planner.sqlite3', now=lambda: self.clock.wall, monotonic=lambda: self.clock.mono, network_enabled=False)
+
+    def test_a_running_timer_is_not_news_every_half_second(self):
+        self.planner.start_timer('Read', 600)
+        first = without_clock(self.service.planner_snapshot())
+        self.advance(5)
+        self.assertEqual(without_clock(self.service.planner_snapshot()), first)
+        self.planner.timer_action('pause')
+        self.assertNotEqual(without_clock(self.service.planner_snapshot()), first)
+        self.assertIsNone(without_clock(None))
 
     def advance(self, seconds):
         self.clock.wall += seconds

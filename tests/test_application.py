@@ -303,6 +303,80 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn("Retry", self.app.detail)
         self.app.injector.inject.assert_not_called()
 
+    def test_idle_model_is_released_only_after_the_chosen_quiet_time(self):
+        self.backend.asleep = False
+        quiet = self.app._idle_since + 15 * 60
+        self.assertFalse(self.app.release_idle_model(quiet - 1))
+        self.app._working = True
+        self.assertFalse(self.app.release_idle_model(quiet + 1))
+        self.app._working = False
+        self.app.settings.idle_unload_minutes = 0
+        self.assertFalse(self.app.release_idle_model(quiet + 1))
+        self.backend.sleep.assert_not_called()
+        self.app.settings.idle_unload_minutes = 15
+        self.assertTrue(self.app.release_idle_model(quiet + 1))
+        self.backend.sleep.return_value.assert_called_once()
+        self.assertTrue(self.app._ready)
+        self.backend.asleep = True
+        self.assertFalse(self.app.release_idle_model(quiet + 2))
+
+    def test_recording_starts_at_once_while_a_resting_model_reloads(self):
+        self.backend.asleep = True
+        self.backend.loaded_model = ""
+        seen = []
+        def run(session, *args, **kwargs):
+            seen.append((session.waking, session.finalization_timeout))
+            kwargs["on_progress"](3.0, 3.0, False)
+            seen.append(self.app.detail)
+            session.metrics["session_setup_seconds"] = 4
+            kwargs["on_progress"](5.0, 5.0, False)
+            seen.append(self.app.detail)
+            session.request_release()
+            return "all words", 1.0
+        with patch.object(DictationSession, "run", run):
+            self.app.start_recording()
+            self.wait_idle()
+        self.assertEqual(seen[0], (True, 180.0))
+        self.assertIn("words are being kept", seen[1])
+        self.assertIn("behind", seen[2])
+        self.backend.preload.assert_not_called()
+        self.app.injector.inject.assert_called_once()
+
+    def test_cancelled_recording_stays_ready_and_reloads_in_the_background(self):
+        from voiceprompt.state import StopReason
+        self.backend.prepared = True
+        reloaded = threading.Event()
+        self.backend.wake.side_effect = reloaded.set
+        def run(session, *args, **kwargs):
+            session.cancel.wait(2)
+            session.stop_reason = StopReason.CANCELLED
+            raise IncompleteRecording("Recording cancelled.")
+        with patch.object(DictationSession, "run", run):
+            self.app.start_recording()
+            self.app.cancel_current()
+            self.wait_idle()
+        self.assertTrue(reloaded.wait(2))
+        self.assertTrue(self.app._ready)
+        self.assertEqual(self.app.last_error, "")
+        self.assertEqual(self.app.status, "ready")
+        self.assertIsNone(self.app._failed_audio)
+
+    def test_failed_recognition_is_not_treated_as_a_cancel(self):
+        import numpy as np
+        from voiceprompt.state import StopReason
+        self.backend.prepared = True
+        def run(session, *args, **kwargs):
+            session.audio_queue.put(np.ones(1600, dtype=np.float32), 16000)
+            session.stop_reason = StopReason.RECOGNITION_FAILED
+            session.cancel.set()  # DictationSession.run does this for every failure.
+            raise IncompleteRecording("Recognition failed.")
+        with patch.object(DictationSession, "run", run):
+            self.app.start_recording(); self.wait_idle()
+        self.assertFalse(self.app._ready)  # The next press must not discard the kept recording.
+        self.assertIsNotNone(self.app._failed_audio)
+        self.assertEqual(self.app.status, "error")
+        self.backend.wake.assert_not_called()
+
     def test_cancel_invalidates_readiness_after_worker_is_interrupted(self):
         self.app.cancel_current()
         self.assertFalse(self.app._ready)

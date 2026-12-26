@@ -8,8 +8,8 @@ runs:
         GH_TOKEN: ${{ github.token }}
       run: |
         New-Item -ItemType Directory -Force build/previous-stable | Out-Null
-        gh release download v0.6.3 --repo MD-SOHAIL-AI/voiceprompt --dir build/previous-stable --pattern VoicePrompt-Setup-0.6.3-x64.exe --pattern latest.json
+        gh release download v0.7.1 --repo MD-SOHAIL-AI/voiceprompt --dir build/previous-stable --pattern VoicePrompt-Setup-0.7.1-x64.exe --pattern latest.json
         if ($LASTEXITCODE -ne 0) { throw 'Cannot download the previous stable test fixture.' }
-        if ((Get-FileHash build/previous-stable/VoicePrompt-Setup-0.6.3-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'e9530b627ab67c9a9bb4259556b21fc6b09efbaf74db2067abec66d1ba96edee') { throw 'Previous stable bytes differ from the reviewed fixture.' }
-        python scripts/release_updates.py verify --metadata build/previous-stable/latest.json --installer build/previous-stable/VoicePrompt-Setup-0.6.3-x64.exe --native-exe dist/VoicePrompt/VoicePrompt.exe
+        if ((Get-FileHash build/previous-stable/VoicePrompt-Setup-0.7.1-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'fa1e242192b32a1906d5299f74c3489fb8d90fb9f9d6de34fe482e25928d405a') { throw 'Previous stable bytes differ from the reviewed fixture.' }
+        python scripts/release_updates.py verify --metadata build/previous-stable/latest.json --installer build/previous-stable/VoicePrompt-Setup-0.7.1-x64.exe --native-exe dist/VoicePrompt/VoicePrompt.exe
         if ($LASTEXITCODE -ne 0) { throw 'Previous stable update authentication failed.' }

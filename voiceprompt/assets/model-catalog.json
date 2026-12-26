@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 1,
+  "version": 2,
   "models": [
     {
       "id": "whisper-tiny-en",
@@ -241,6 +241,30 @@
       "min_app": "0.6.3",
       "ram_mb": null,
       "performance": "Not benchmarked on this computer"
+    },
+    {
+      "id": "cohere-nano-q4",
+      "name": "Cohere Transcribe 2 Nano",
+      "engine": "cohere",
+      "variant": "",
+      "revision": "839319353c367fa870a99486826b4f495523bd7e",
+      "repo": "handy-computer/cohere-transcribe-2.0-nano-gguf",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf",
+      "files": [
+        {
+          "name": "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+          "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/839319353c367fa870a99486826b4f495523bd7e/cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+          "size": 334728224,
+          "sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81"
+        }
+      ],
+      "min_app": "0.8.0",
+      "ram_mb": null,
+      "performance": "Fewest errors in our Indian English lecture test"
     },
     {
       "id": "moonshine-tiny",

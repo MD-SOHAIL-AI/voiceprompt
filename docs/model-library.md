@@ -51,6 +51,10 @@ list. Model downloads and deletions always remain user actions. Existing custom
 Whisper configurations keep their compatibility path; new custom imports and
 cloud services are outside this release.
 
+Version 0.8.0 adds the `cohere` engine to the bundled list (version 2). Apps up to
+0.7.1 reject an online list that names an engine they do not know; 0.8.0 and later
+skip those entries and ignore an online list older than their own.
+
 ## Dictation delivery
 
 Paste sent means Windows accepted the shortcut, not that every destination
@@ -81,6 +85,8 @@ Run the Python suite, frontend tests/build, Rust tests/Clippy, and
   and accessibility; requires the local Vite server on port 1420.
 - `scripts/check_model_library_models.py`: offline public-speech replay through
   installed catalog weights, one worker at a time, without microphone or clipboard.
+- `scripts/check_models.py`: downloads pinned weights into a temporary library and
+  replays public speech through the source or packaged worker, including sleep and wake.
 - `scripts/check_clipboard_handoff.py`: real delayed rendering in a private Windows
   window station. Fails before clipboard access if isolation is unavailable.
 

@@ -31,6 +31,7 @@ def main():
         ('whisper-distil-small-en', 'Distil Whisper Small English', 'whisper', 'Systran/faster-distil-whisper-small.en', 'Systran/faster-distil-whisper-small.en', 'MIT'),
         ('parakeet-v2-int8', 'Parakeet v2 INT8', 'parakeet', 'csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8', '', 'CC-BY-4.0'),
         ('nemotron-q8', 'Nemotron Streaming Q8', 'nemotron', 'nvidia/nemotron-speech-streaming-en-0.6b', '', 'NVIDIA Open Model License'),
+        ('cohere-nano-q4', 'Cohere Transcribe 2 Nano', 'cohere', 'handy-computer/cohere-transcribe-2.0-nano-gguf', '', 'Apache-2.0'),
     ]
     for model_id, name, engine, repo_id, variant, license_name in specs:
         repo = repos[repo_id]
@@ -55,8 +56,10 @@ def main():
                        'legacy_url': group['base_url'], 'files': files})
     for model in models:
         model.update(min_app='0.6.3', ram_mb=None, performance='Not benchmarked on this computer')
+        if model['engine'] == 'cohere':
+            model.update(min_app='0.8.0', performance='Fewest errors in our Indian English lecture test')
     destination = ROOT / 'voiceprompt/assets/model-catalog.json'
-    destination.write_text(json.dumps({'app': 'VoicePrompt Models', 'schema': 1, 'version': 1, 'models': models}, indent=2) + '\n', encoding='utf-8')
+    destination.write_text(json.dumps({'app': 'VoicePrompt Models', 'schema': 1, 'version': 2, 'models': models}, indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {len(models)} pinned models; verify recognition and licensing before publication.')
 
 

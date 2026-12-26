@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, CancelledError
 from dataclasses import replace
 
 from voiceprompt.audio import RNNoise
-from voiceprompt.config import Settings, config_dir, history_path, load_settings, save_settings, validate_settings, legacy_model_id
+from voiceprompt.config import ENGLISH_BACKENDS, Settings, config_dir, history_path, load_settings, save_settings, validate_settings, legacy_model_id
 from voiceprompt.diagnostics import Diagnostics
 from voiceprompt.history import TranscriptionHistory
 from voiceprompt.hotkeys import PushToTalkHotkey
@@ -25,7 +25,7 @@ from voiceprompt.backend_process import create_managed_transcriber as create_tra
 from voiceprompt.ui import FloatingPill, TrayApp
 from voiceprompt.worker import AudioWorkerContext
 from voiceprompt.planner import PlannerService
-from voiceprompt.state import SessionState, StopReason
+from voiceprompt.state import WAKE_TIMEOUT_SECONDS, SessionState, StopReason
 from voiceprompt.windows import foreground_window, modifiers_down, is_voiceprompt_window, restore_destination
 from voiceprompt.sounds import SoundFeedback
 
@@ -68,6 +68,7 @@ class VoicePromptApp:
             max_workers=1, thread_name_prefix="dictation", initializer=self._audio_worker.initialize,
         )
         self._working = False
+        self._idle_since = time.perf_counter()
         self._work_cancel = threading.Event()
         self._ready = False
         self._quitting = False
@@ -211,7 +212,7 @@ class VoicePromptApp:
             self.tray.refresh()
 
     def runtime_info(self) -> str:
-        model = self.transcriber.loaded_model or "not loaded"
+        model = self.transcriber.loaded_model or ("resting to free memory" if self._asleep() else "not loaded")
         info = f"{self.transcriber.backend_name}: {model}"
         if self.transcriber.fallback_reason:
             info += f" | Fallback: {self.transcriber.fallback_reason}"
@@ -222,6 +223,27 @@ class VoicePromptApp:
         if self._pending_settings is not None:
             info += " | Settings waiting for this session to finish"
         return info
+
+    def _asleep(self) -> bool:
+        return getattr(self.transcriber, "asleep", False) is True
+
+    def release_idle_model(self, now: float | None = None) -> bool:
+        """Give the model's memory back to Windows after a quiet spell.
+
+        The app stays ready: the next recording starts at once and its audio is
+        kept while the model reloads.
+        """
+        with self._control:
+            minutes = self.settings.idle_unload_minutes
+            if (not minutes or self._working or self._quitting or self._updating or not self._ready
+                    or self._asleep() or (time.perf_counter() if now is None else now) - self._idle_since < minutes * 60):
+                return False
+            finish = self.transcriber.sleep()
+            if finish is None:
+                return False
+            self.detail = "Ready. The model is resting to free memory and reloads when you record."
+        finish()
+        return True
 
     def open_settings(self) -> None:
         self.pill.show_page("Settings")
@@ -308,7 +330,7 @@ class VoicePromptApp:
         with self._control:
             if self._working or self._updating or self._quitting:
                 raise ValueError('Finish recording and preparation before deleting a model.')
-            model = self.models.model(model_id)
+            self.models.model(model_id)
             selected = self.settings.selected_model_id == model_id
             if selected:
                 self.transcriber.close()
@@ -393,6 +415,9 @@ class VoicePromptApp:
             self.delivery_pending = False
             self.elapsed_seconds = self.backlog_seconds = 0.0
             session = DictationSession(sid)
+            if self._asleep():
+                session.waking = True
+                session.finalization_timeout = WAKE_TIMEOUT_SECONDS
             session.target_window = foreground_window()
             if is_voiceprompt_window(session.target_window):
                 session.target_window = 0
@@ -423,7 +448,7 @@ class VoicePromptApp:
 
     def _dictation_worker(self, session: DictationSession, settings: Settings) -> None:
         sid = session.session_id
-        outcome = "error"
+        outcome, failed = "error", False
         try:
             text, duration = session.run(
                 self.recorder, self.transcriber, hotwords=self._hotwords(settings),
@@ -503,17 +528,19 @@ class VoicePromptApp:
                     self.detail = "No speech recognized. Retry the recording, or check your microphone and noise suppression."
             session.audio_queue.clear()
         except Exception as exc:
+            # A failed session also sets its own cancel flag, so go by the reason.
+            failed = session.stop_reason != StopReason.CANCELLED or not isinstance(exc, IncompleteRecording)
             self._ready = False
-            if not self._quitting:
+            if not self._quitting and failed:
                 self._record_error(exc)
             outcome = "incomplete" if isinstance(exc, IncompleteRecording) else "error"
             if session.stop_reason not in {StopReason.CANCELLED, StopReason.CAPTURE_FAILED}:
                 self._failed_audio = session.audio_queue.retained() or None
             if session.stop_reason == StopReason.CAPTURE_FAILED:
                 self.recorder.close()
-            if not isinstance(exc, IncompleteRecording) or session.stop_reason in {StopReason.RECOGNITION_FAILED, StopReason.TIMEOUT}:
-                self._ready = False
         finally:
+            if session.cancel.is_set() and not failed:
+                self._resume_after_cancel()
             session.metrics['insertion_reason'] = self.insertion_reason
             session.metrics['target_known'] = bool(session.target_window)
             self._record_metrics(
@@ -522,6 +549,25 @@ class VoicePromptApp:
                 outcome=outcome, **session.metrics,
             )
             self._complete_work(sid)
+
+    def _resume_after_cancel(self) -> None:
+        """Cancelling ends the speech worker. Reload it behind the scenes so the
+        next recording works without preparing the model by hand."""
+        with self._control:
+            transcriber = self.transcriber
+            self.last_error = ""
+            if not self.delivery_pending and self.insertion_status != "sent":
+                self.detail = "Recording cancelled."
+            if self._quitting or getattr(transcriber, "prepared", False) is not True:
+                return
+            self._ready = True
+
+        def reload():
+            try:
+                transcriber.wake()
+            except Exception:
+                pass  # The next recording tries again and reports any failure.
+        threading.Thread(target=reload, name="reload-model", daemon=True).start()
 
     def _recording_cue(self, cue: str, session: DictationSession, settings: Settings) -> None:
         with self._control:
@@ -541,6 +587,10 @@ class VoicePromptApp:
             if session.session_id != self._current_id or self._quitting:
                 return
             self.elapsed_seconds, self.backlog_seconds = elapsed, backlog
+            if session.waking and "session_setup_seconds" not in session.metrics and not failed:
+                self.detail = ("Listening while the model reloads. Your words are being kept." if not session.release.is_set()
+                               else "Reloading the model, then finishing your recording…")
+                return
             if session.release.is_set():
                 self.detail = (f"Finishing your recording — {backlog:.1f}s of audio remaining." if backlog >= .1 else "Finalizing the complete transcript…")
                 return
@@ -565,6 +615,7 @@ class VoicePromptApp:
             if self._quitting or sid != self._current_id:
                 return
             self._working = False
+            self._idle_since = time.perf_counter()
             if self.insertion_status == "pending":
                 self.insertion_status = "failed" if self.last_error else "cancelled"
                 self.insertion_reason = "recognition_failed" if self.last_error else "cancelled"
@@ -793,7 +844,7 @@ class VoicePromptApp:
             settings.config_version = 8
             if (settings.backend, settings.model, settings.streaming_model) != (old.backend, old.model, old.streaming_model) and settings.selected_model_id == old.selected_model_id:
                 settings.selected_model_id = legacy_model_id(settings)
-            if settings.backend in {"moonshine", "parakeet", "nemotron"}:
+            if settings.backend in ENGLISH_BACKENDS:
                 settings.language = "en"
             settings.pill_position_x = old.pill_position_x
             settings.pill_position_y = old.pill_position_y

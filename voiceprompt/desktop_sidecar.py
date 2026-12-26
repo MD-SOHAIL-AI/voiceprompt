@@ -299,7 +299,7 @@ class DesktopService:
     def pump(self):
         last_state = last_planner = last_settings = None
         last_model_operation = None
-        planner_at = runtime_at = 0.0
+        planner_at = runtime_at = idle_at = 0.0
         try:
             while not self.stop.wait(1 / 30) and not self.app._quitting:
                 if self.app.shutdown_requested():
@@ -324,6 +324,10 @@ class DesktopService:
                             last_model_operation = operation
                 if self.app.recorder.is_recording:
                     self.emit("meter", {"sessionId": self.app._current_id, "values": self.app.recorder.envelope()})
+                if now - idle_at >= 5:
+                    idle_at = now
+                    release = getattr(self.app, "release_idle_model", None)
+                    if callable(release): release()
                 if now - planner_at >= 0.5:
                     planner_at = now
                     settings = asdict(self.app.settings)

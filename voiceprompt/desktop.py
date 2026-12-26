@@ -669,7 +669,7 @@ class MainWindow(QMainWindow):
             "recording_mode": ["ptt", "toggle"],
             "microphone": self._microphone_choices(),
             "capture_mode": ["auto", "wasapi", "mme"],
-            "backend": ["whisper", "nemotron", "parakeet", "moonshine"],
+            "backend": ["whisper", "nemotron", "cohere", "parakeet", "moonshine"],
             "nemotron_device": ["vulkan", "cpu"],
             "model": ["base.en", "tiny.en", "small.en", "Systran/faster-distil-whisper-small.en", "small", "base", "tiny"],
             "streaming_model": ["tiny", "small"], "language": ["en", "auto"],

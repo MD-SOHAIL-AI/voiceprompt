@@ -21,6 +21,7 @@ const settings: Settings = {
   compute_type: "int8",
   beam_size: 3,
   preload_model: true,
+  idle_unload_minutes: 15,
   paste_injection: true,
   preserve_clipboard: true,
   startup_on_boot: false,

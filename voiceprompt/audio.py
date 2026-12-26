@@ -9,6 +9,9 @@ import numpy as np
 import soxr
 
 
+NATIVE = Path(__file__).parent / "native/rnnoise"  # Filled by scripts/fetch_rnnoise.py.
+
+
 class RNNoise:
     """Use pyrnnoise's bundled native library without importing its DSP extras."""
 
@@ -18,14 +21,16 @@ class RNNoise:
         bundled = Path(getattr(sys, "_MEIPASS", "")) / "pyrnnoise"
         if getattr(sys, "frozen", False) and bundled.is_dir():
             root = bundled
+        elif NATIVE.is_dir():
+            root = NATIVE
         else:
             spec = importlib.util.find_spec("pyrnnoise")
             if spec is None or not spec.origin:
-                raise RuntimeError("RNNoise is not installed. Install requirements-noise.txt.")
+                raise RuntimeError("RNNoise is not installed. Run python scripts/fetch_rnnoise.py.")
             root = Path(spec.origin).parent
         libraries = [p for p in root.rglob("*") if p.suffix in {".dll", ".so", ".dylib"} and "rnnoise" in p.name]
         if not libraries:
-            raise RuntimeError("The RNNoise native library is missing. Reinstall requirements-noise.txt.")
+            raise RuntimeError("The RNNoise native library is missing. Run python scripts/fetch_rnnoise.py.")
         self._lib = ctypes.CDLL(str(libraries[0]))
         pointer = ctypes.POINTER(ctypes.c_float)
         self._lib.rnnoise_create.argtypes = [ctypes.c_void_p]

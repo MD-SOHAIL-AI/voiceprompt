@@ -12,21 +12,14 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw 'Python compilation failed.' }
         python scripts/verify_versions.py
         if ($LASTEXITCODE -ne 0) { throw 'Build metadata differs.' }
-    - name: Audit Python dependencies
-      shell: pwsh
-      run: |
-        python -m pip install --target .tools/audit-deps pip-audit==2.10.1
-        if ($LASTEXITCODE -ne 0) { throw 'Audit tool installation failed.' }
-        New-Item -ItemType Directory -Force build | Out-Null
-        $env:PYTHONPATH = (Join-Path $PWD '.tools/audit-deps')
-        python -m pip_audit -r requirements-lock.txt --no-deps --disable-pip --format json --output build/python-audit.json
-        if ($LASTEXITCODE -ne 0) { throw 'Python dependency audit failed.' }
     - name: Engine and persistence regressions
       shell: pwsh
       env:
         VOICEPROMPT_TEST_LEGACY_TK: '0'
         HF_HOME: ${{ runner.temp }}/voiceprompt-test-hf
       run: |
+        python scripts/fetch_rnnoise.py
+        if ($LASTEXITCODE -ne 0) { throw 'RNNoise could not be fetched.' }
         python -m unittest discover -s tests -v
         if ($LASTEXITCODE -ne 0) { throw 'Python regressions failed.' }
         python scripts/check_engine_bridge.py
@@ -60,3 +53,15 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw 'Update flow verification failed.' }
         node scripts/check-model-library.mjs --start-server
         if ($LASTEXITCODE -ne 0) { throw 'Model lifecycle verification failed.' }
+    - name: Audit Python dependencies
+      shell: pwsh
+      run: |
+        python -m pip install --target .tools/audit-deps pip-audit==2.10.1
+        if ($LASTEXITCODE -ne 0) { throw 'Audit tool installation failed.' }
+        New-Item -ItemType Directory -Force build | Out-Null
+        $env:PYTHONPATH = (Join-Path $PWD '.tools/audit-deps')
+        # Last, so that a new advisory does not hide the other results.
+        python -m pip_audit -r requirements-lock.txt --no-deps --disable-pip --format json --output build/python-audit.json
+        $audit = $LASTEXITCODE
+        (Get-Content build/python-audit.json -Raw | ConvertFrom-Json).dependencies | Where-Object { $_.vulns } | ForEach-Object { "$($_.name) $($_.version): $(($_.vulns | ForEach-Object { $_.id }) -join ', ')" }
+        if ($audit -ne 0) { throw 'Python dependency audit failed.' }

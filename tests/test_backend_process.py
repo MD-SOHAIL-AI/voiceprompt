@@ -73,6 +73,96 @@ class BackendProcessTests(unittest.TestCase):
         self.assertIsNone(worker._process)
         self.assertEqual(worker.loaded_model, "")
 
+    def resting(self, settings=None):
+        """A prepared worker with a fake process, so no engine is loaded."""
+        worker = ManagedTranscriber(settings or Settings())
+        calls = []
+        def start():
+            calls.append("start")
+            worker._process, worker._connection = Mock(), Mock()
+            worker._process.poll.return_value = None
+        def exchange(command, argument=None, timeout=30):
+            calls.append(command)
+            if command == "preload": worker.loaded_model = "model"
+            return "text" if command == "finish_session" else None
+        for name, value in (("_start_locked", start), ("_exchange", exchange)):
+            p = patch.object(worker, name, side_effect=value)
+            p.start()
+            self.addCleanup(p.stop)
+        worker.preload()
+        calls.clear()
+        return worker, calls
+
+    def test_sleep_frees_the_worker_and_the_next_session_reloads_it(self):
+        worker, calls = self.resting()
+        process = worker._process
+        self.assertFalse(worker.asleep)
+        finish = worker.sleep()
+        self.assertTrue(worker.asleep)
+        self.assertIsNone(worker._process)
+        process.terminate.assert_not_called()  # Detached first, so a new recording never waits.
+        finish()
+        process.terminate.assert_called_once()
+        self.assertIsNone(worker.sleep())
+        worker.begin_session()
+        self.assertEqual(calls, ["start", "preload", "begin_session"])
+        self.assertFalse(worker.asleep)
+        worker.begin_session()
+        self.assertEqual(calls[-1], "begin_session")
+        self.assertEqual(calls.count("preload"), 1)
+
+    def test_worker_lost_while_idle_is_replaced_before_recognition(self):
+        worker, calls = self.resting()
+        worker._process.poll.return_value = 1
+        worker.begin_session()
+        self.assertEqual(calls, ["start", "preload", "begin_session"])
+
+    def test_active_recording_and_closed_worker_never_sleep_or_wake(self):
+        worker, calls = self.resting()
+        worker.begin_session()
+        self.assertIsNone(worker.sleep())
+        worker.close()
+        calls.clear()
+        worker.wake()
+        self.assertEqual(calls, [])
+        self.assertFalse(worker.prepared)
+
+    def test_graphics_crash_reloads_cohere_on_the_cpu_once(self):
+        worker = ManagedTranscriber(Settings(backend="cohere"))
+        devices = []
+        def start():
+            devices.append(worker.settings.nemotron_device)
+            worker._process, worker._connection = Mock(), Mock()
+            worker._process.poll.return_value = None
+            if devices[-1] == "vulkan" or crash_everywhere:
+                worker._connection.poll.side_effect = BrokenPipeError
+            else:
+                worker._connection.recv.return_value = ("ok", None, "nano-cpu", "")
+        crash_everywhere = False
+        with patch.object(worker, "_start_locked", side_effect=start):
+            worker.preload()
+            self.assertEqual(devices, ["vulkan", "cpu"])
+            self.assertIn("using the CPU", worker.fallback_reason)
+            self.assertTrue(worker.prepared)
+            crash_everywhere = True
+            worker.interrupt()
+            with self.assertRaisesRegex(RuntimeError, "worker stopped"):
+                worker.preload()
+            self.assertEqual(devices, ["vulkan", "cpu", "cpu"])
+
+    def test_cancelling_preparation_is_not_mistaken_for_a_graphics_crash(self):
+        worker = ManagedTranscriber(Settings(backend="cohere"))
+        def start():
+            worker._process, worker._connection = Mock(), Mock()
+            def cancelled(*args):
+                worker.interrupt()
+                raise OSError("closed")
+            worker._connection.poll.side_effect = cancelled
+        with patch.object(worker, "_start_locked", side_effect=start) as started:
+            with self.assertRaises(RuntimeError): worker.preload()
+        self.assertEqual(started.call_count, 1)
+        self.assertEqual(worker.settings.nemotron_device, "vulkan")
+
     def test_interrupt_terminates_and_reaps_the_worker(self):
         worker = ManagedTranscriber(Settings())
         worker._start()

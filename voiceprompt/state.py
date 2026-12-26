@@ -24,3 +24,4 @@ class StopReason(str, Enum):
 
 MAX_RECORDING_SECONDS = 300.0
 FINALIZATION_TIMEOUT_SECONDS = 30.0
+WAKE_TIMEOUT_SECONDS = 180.0  # The first recording after a rest also reloads the model.

@@ -270,10 +270,27 @@ class ModelLibraryTests(unittest.TestCase):
         self.assertEqual(Path(discovered.records['test-model']['path']), snapshot)
         self.assertTrue(discovered.snapshot('test-model')['models'][0]['installed'])
 
-    def test_catalog_refresh_keeps_installed_revision_and_rejects_rollback(self):
+    def test_catalog_refresh_keeps_installed_revision_and_ignores_rollback(self):
         self.library.download('test-model'); self.finish()
         updated = copy.deepcopy(self.catalog); updated['version'] = 2
         updated['models'][0]['id'] = 'new-model'
         self.library.apply_catalog(updated)
         self.assertTrue(self.library.snapshot('test-model')['models'][1]['installed'])
-        with self.assertRaisesRegex(ValueError, 'older'): self.library.apply_catalog(self.catalog)
+        self.assertFalse(self.library.apply_catalog(self.catalog))
+        self.assertEqual([m['id'] for m in self.library.catalog['models']], ['new-model', 'test-model'])
+        self.assertEqual(self.library.catalog['version'], 2)
+
+    def test_online_model_for_a_later_app_does_not_hide_the_rest(self):
+        updated = copy.deepcopy(self.catalog); updated['version'] = 2
+        updated['models'].append(dict(updated['models'][0], id='future-model', engine='future-engine'))
+        self.assertTrue(self.library.apply_catalog(updated))
+        self.assertEqual([m['id'] for m in self.library.catalog['models']], ['test-model'])
+
+    def test_bundled_catalog_offers_nano_with_pinned_verified_weights(self):
+        import json
+        from voiceprompt.model_library import BUNDLED_CATALOG
+        catalog = validate_catalog(json.loads(BUNDLED_CATALOG.read_text(encoding='utf-8')))
+        model = next(m for m in catalog['models'] if m['id'] == 'cohere-nano-q4')
+        self.assertEqual((model['engine'], model['license'], len(model['files'])), ('cohere', 'Apache-2.0', 1))
+        self.assertIn('/resolve/' + model['revision'] + '/', model['files'][0]['url'])
+        self.assertEqual(model['min_app'], '0.8.0')

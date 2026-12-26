@@ -9,7 +9,7 @@ from pathlib import Path
 def run(output, hold_for_uninstall=False, *, headless=False):
     from voiceprompt import __version__
     from voiceprompt.backend_process import ManagedTranscriber
-    from voiceprompt.config import Settings
+    from voiceprompt.config import BACKENDS, Settings
     from voiceprompt.audio import RNNoise
     if not headless:
         from PySide6 import __version__ as qt_version
@@ -18,7 +18,7 @@ def run(output, hold_for_uninstall=False, *, headless=False):
         widget = QWidget()
         widget.resize(100, 100)
     checks = {"version": __version__, "qt": None if headless else qt_version, "tauri": bool(headless and os.environ.get("VOICEPROMPT_DESKTOP_PID")), "frozen": bool(getattr(sys, "frozen", False)), "workers": {}}
-    for name in ("whisper", "moonshine", "parakeet", "nemotron"):
+    for name in BACKENDS:
         backend = ManagedTranscriber(Settings(backend=name))
         try:
             backend._start()

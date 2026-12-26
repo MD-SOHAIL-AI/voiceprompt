@@ -39,7 +39,7 @@ class SettingsUITests(unittest.TestCase):
             combos = [w for w in widgets if isinstance(w, ttk.Combobox)]
             self.assertEqual(combos[0].get(), "right_ctrl")
             # Changing a control in this interpreter must be reflected in saved settings.
-            engine = next(w for w in combos if tuple(w["values"]) == ("whisper", "nemotron", "parakeet", "moonshine"))
+            engine = next(w for w in combos if tuple(w["values"]) == ("whisper", "nemotron", "cohere", "parakeet", "moonshine"))
             engine.set("nemotron")
             sound_toggle = next(w for w in widgets if isinstance(w, ttk.Checkbutton) and w["text"] == "Play gentle recording sounds")
             sound_toggle.invoke()

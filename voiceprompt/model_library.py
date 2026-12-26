@@ -9,7 +9,6 @@ import os
 import re
 import shutil
 import threading
-import time
 import urllib.request
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -19,7 +18,7 @@ from platformdirs import user_cache_dir
 from voiceprompt.config import config_dir
 
 BUNDLED_CATALOG = Path(__file__).parent / 'assets/model-catalog.json'
-ENGINES = {'whisper', 'moonshine', 'parakeet', 'nemotron'}
+ENGINES = {'whisper', 'moonshine', 'parakeet', 'nemotron', 'cohere'}
 
 
 def moonshine_cache():
@@ -100,6 +99,7 @@ def validate_catalog(catalog):
             safe_url(file['url'])
         required = {'whisper': {'model.bin', 'config.json', 'tokenizer.json'},
                     'parakeet': {'encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt'},
+                    'cohere': {'cohere-transcribe-2.0-nano-q4_k_m.gguf'},
                     'nemotron': {'nemotron-speech-streaming-en-0.6b.q8_0.gguf'}, 'moonshine': {'streaming_config.json'}}
         if not required[model['engine']].issubset(names):
             raise ValueError('The model does not match its engine format.')
@@ -250,12 +250,19 @@ class ModelLibrary:
                 self._save()
 
     def apply_catalog(self, catalog):
+        """Adopt a verified online list. Returns False when nothing newer is offered."""
+        models = catalog.get('models') if isinstance(catalog, dict) else None
+        if isinstance(models, list):
+            # A model for an engine added in a later app version must not hide
+            # the rest of the list from this one.
+            catalog = {**catalog, 'models': [m for m in models if not (
+                isinstance(m, dict) and isinstance(m.get('engine'), str) and m['engine'] not in ENGINES)]}
         validate_catalog(catalog)
         with self.lock:
             if self.thread and self.thread.is_alive():
                 raise ValueError('Finish the model download before refreshing the catalog.')
             if catalog['version'] < self.catalog['version']:
-                raise ValueError('The catalog is older than the installed catalog.')
+                return False  # This app shipped with a newer list; keep it.
             # Installed revisions stay usable even if a newer catalog drops them.
             ids = {m['id'] for m in catalog['models']}
             retained = [m for m in self.catalog['models'] if m['id'] in self.records and m['id'] not in ids]
@@ -267,6 +274,7 @@ class ModelLibrary:
             self.catalog = copy.deepcopy(catalog)
             self.catalog['models'].extend(retained)
             self._discover()
+            return True
 
     def runtime_settings(self, settings, *, verify=False):
         result = copy.deepcopy(settings)

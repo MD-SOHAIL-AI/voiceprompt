@@ -92,6 +92,12 @@ jobs:
       - name: Build Tauri, frozen engine and unsigned test installer
         shell: pwsh
         run: ./scripts/build_desktop.ps1 -Python python -InnoCompiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' -AllowUnsignedPreview
+      - name: Confirm build-only packages stay out of the app
+        shell: pwsh
+        run: |
+          $bundled = @(Get-ChildItem dist/VoicePrompt -Recurse | Where-Object { $_.Name -match '^(PIL|matplotlib|PySide6)$' -or $_.Name -like '_imaging*.pyd' })
+          if ($bundled.Count) { throw "Unexpected packages in the app: $($bundled.FullName -join ', ')" }
+          "App size: {0:N0} MB" -f ((Get-ChildItem dist/VoicePrompt -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
       - name: Rust checks
         run: |
           cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --lib

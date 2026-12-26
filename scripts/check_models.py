@@ -91,6 +91,12 @@ def check(library, model_id, device, engine):
         text, _, _ = dictate(worker, speech)
         if text != result["short"]["text"]:
             raise SystemExit(f"{model_id} changed its transcript after reloading.")
+        worker.begin_session("")
+        worker.accept_audio(speech[:16000])
+        worker.cancellation()()  # What the app's Cancel button does.
+        text, _, _ = dictate(worker, speech)
+        if text != result["short"]["text"]:
+            raise SystemExit(f"{model_id} did not recover after a cancelled recording.")
         quiet, _, _ = dictate(worker, np.zeros(32000, dtype=np.float32))
         result["silence"] = quiet
         if model["engine"] == "cohere" and quiet:

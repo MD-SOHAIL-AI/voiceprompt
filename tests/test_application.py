@@ -361,6 +361,22 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(self.app.status, "ready")
         self.assertIsNone(self.app._failed_audio)
 
+    def test_failed_recognition_is_not_treated_as_a_cancel(self):
+        import numpy as np
+        from voiceprompt.state import StopReason
+        self.backend.prepared = True
+        def run(session, *args, **kwargs):
+            session.audio_queue.put(np.ones(1600, dtype=np.float32), 16000)
+            session.stop_reason = StopReason.RECOGNITION_FAILED
+            session.cancel.set()  # DictationSession.run does this for every failure.
+            raise IncompleteRecording("Recognition failed.")
+        with patch.object(DictationSession, "run", run):
+            self.app.start_recording(); self.wait_idle()
+        self.assertFalse(self.app._ready)  # The next press must not discard the kept recording.
+        self.assertIsNotNone(self.app._failed_audio)
+        self.assertEqual(self.app.status, "error")
+        self.backend.wake.assert_not_called()
+
     def test_cancel_invalidates_readiness_after_worker_is_interrupted(self):
         self.app.cancel_current()
         self.assertFalse(self.app._ready)

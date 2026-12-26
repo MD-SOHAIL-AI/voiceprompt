@@ -448,7 +448,7 @@ class VoicePromptApp:
 
     def _dictation_worker(self, session: DictationSession, settings: Settings) -> None:
         sid = session.session_id
-        outcome = "error"
+        outcome, failed = "error", False
         try:
             text, duration = session.run(
                 self.recorder, self.transcriber, hotwords=self._hotwords(settings),
@@ -528,20 +528,18 @@ class VoicePromptApp:
                     self.detail = "No speech recognized. Retry the recording, or check your microphone and noise suppression."
             session.audio_queue.clear()
         except Exception as exc:
-            cancelled = session.stop_reason == StopReason.CANCELLED and isinstance(exc, IncompleteRecording)
+            # A failed session also sets its own cancel flag, so go by the reason.
+            failed = session.stop_reason != StopReason.CANCELLED or not isinstance(exc, IncompleteRecording)
             self._ready = False
-            if not self._quitting and not cancelled:
+            if not self._quitting and failed:
                 self._record_error(exc)
             outcome = "incomplete" if isinstance(exc, IncompleteRecording) else "error"
             if session.stop_reason not in {StopReason.CANCELLED, StopReason.CAPTURE_FAILED}:
                 self._failed_audio = session.audio_queue.retained() or None
             if session.stop_reason == StopReason.CAPTURE_FAILED:
                 self.recorder.close()
-            if cancelled:
-                self.last_error = ""
-                self.detail = "Recording cancelled."
         finally:
-            if session.cancel.is_set() and session.stop_reason != StopReason.CAPTURE_FAILED:
+            if session.cancel.is_set() and not failed:
                 self._resume_after_cancel()
             session.metrics['insertion_reason'] = self.insertion_reason
             session.metrics['target_known'] = bool(session.target_window)
@@ -557,6 +555,9 @@ class VoicePromptApp:
         next recording works without preparing the model by hand."""
         with self._control:
             transcriber = self.transcriber
+            self.last_error = ""
+            if not self.delivery_pending and self.insertion_status != "sent":
+                self.detail = "Recording cancelled."
             if self._quitting or getattr(transcriber, "prepared", False) is not True:
                 return
             self._ready = True

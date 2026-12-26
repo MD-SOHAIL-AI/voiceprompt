@@ -1,0 +1,103 @@
+[
+ {
+  "name": "dictation",
+  "steps": [
+   {
+    "nav": "Dictation"
+   }
+  ]
+ },
+ {
+  "name": "history",
+  "steps": [
+   {
+    "nav": "History"
+   }
+  ]
+ },
+ {
+  "name": "tasks",
+  "steps": [
+   {
+    "nav": "Tasks"
+   }
+  ]
+ },
+ {
+  "name": "focus-timer",
+  "steps": [
+   {
+    "nav": "Focus timer"
+   }
+  ]
+ },
+ {
+  "name": "alarms",
+  "steps": [
+   {
+    "nav": "Alarms"
+   }
+  ]
+ },
+ {
+  "name": "contests",
+  "steps": [
+   {
+    "nav": "Contests"
+   }
+  ]
+ },
+ {
+  "name": "settings",
+  "steps": [
+   {
+    "nav": "Settings"
+   }
+  ]
+ },
+ {
+  "name": "recording",
+  "url": "?preview=1&state=recording"
+ },
+ {
+  "name": "onboarding",
+  "url": "?preview=1&state=onboarding"
+ },
+ {
+  "name": "delivery",
+  "url": "?preview=1&state=delivery"
+ },
+ {
+  "name": "island-compact",
+  "url": "?preview=1&surface=island",
+  "w": 360,
+  "h": 120,
+  "scale": 2,
+  "bg": "#888",
+  "wait": 9500
+ },
+ {
+  "name": "island-peek",
+  "url": "?preview=1&surface=island",
+  "w": 360,
+  "h": 120,
+  "scale": 2,
+  "bg": "#888"
+ },
+ {
+  "name": "island-rec",
+  "url": "?preview=1&surface=island&state=recording",
+  "w": 360,
+  "h": 120,
+  "scale": 2,
+  "bg": "#888"
+ },
+ {
+  "name": "island-focus",
+  "url": "?preview=1&surface=island&panel=focus",
+  "w": 360,
+  "h": 440,
+  "scale": 2,
+  "bg": "#888"
+ }
+]

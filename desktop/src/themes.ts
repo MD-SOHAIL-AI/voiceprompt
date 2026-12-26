@@ -52,7 +52,7 @@ const sources = {
     layout: "centre",
     font: ["Saira"],
     words: { size: 34, weight: 580, leading: 1.24 },
-    digit: 0.68,
+    digit: 0.65,
     sheet: "#141c34",
     ink: "#e6ecfb",
     muted: "#a3b2d6",

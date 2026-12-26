@@ -607,7 +607,7 @@ function Next() {
   );
 }
 
-function Recent({ count }: { count: number }) {
+export function Recent({ count }: { count: number }) {
   const [items, setItems] = useState<HistoryItem[]>([]),
     [copied, setCopied] = useState("");
   const action = useAction();

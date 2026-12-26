@@ -46,6 +46,7 @@ import {
 import { isListening, useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
 import { statusLabels, type Notice } from "../types";
+import { Recent } from "../pages/Home";
 import { AlarmEditor, TimerComposer, TimerControls } from "../pages/Planner";
 import { NotificationList, noticeDescription } from "./Notifications";
 import {
@@ -892,6 +893,7 @@ function VoiceTab() {
               </Button>
             )}
           </div>
+          {!busy && <Recent count={3} />}
         </>
       ) : (
         <Empty title="Nothing said yet">

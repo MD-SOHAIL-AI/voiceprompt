@@ -9,6 +9,7 @@ import {
 } from "react";
 import { act } from "../lib/backend";
 import { countdown } from "../lib/format";
+import { useTheme } from "../lib/preferences";
 
 export function Button({
   children,
@@ -181,6 +182,7 @@ export function Mark({
   className?: string;
 }) {
   const clip = useId();
+  const lit = useTheme() === "rift";
   return (
     <svg
       width={size}
@@ -194,8 +196,32 @@ export function Mark({
       </clipPath>
       <g clipPath={`url(#${clip})`}>
         <rect width="100" height="100" className="mark-back" />
+        {lit && (
+          <>
+            <linearGradient
+              id={`${clip}-light`}
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              x2="0"
+              y1="0"
+              y2="84"
+            >
+              <stop offset="0" stopColor="#fff" />
+              <stop offset=".4" stopColor="#c6deff" />
+              <stop offset=".78" stopColor="#5a8cff" />
+              <stop offset="1" stopColor="#2440ea" />
+            </linearGradient>
+            <path d="M3 -2L50 93L97 -2Z" fill="#1a36d8" />
+            <path d="M7 -2L50 88L93 -2Z" fill="#0f1d7c" />
+          </>
+        )}
         {markShapes[size < 40 ? "small" : "large"].map((d, i) => (
-          <path key={i} d={d} className={i % 2 ? "ray-2" : "ray-1"} />
+          <path
+            key={i}
+            d={d}
+            className={`ray ${i % 2 ? "ray-2" : "ray-1"}`}
+            style={lit ? { fill: `url(#${clip}-light)` } : undefined}
+          />
         ))}
       </g>
     </svg>

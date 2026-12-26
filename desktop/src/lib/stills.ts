@@ -1,14 +1,27 @@
 import type { ThemeId } from "../themes";
 
-const files = import.meta.glob<string>("../assets/stills/*.webp", {
-  eager: true,
-  import: "default",
-  query: "?url",
-});
+type Pictures = Partial<Record<ThemeId, string>>;
+const named = (files: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(files).map(([path, url]) => [
+      path.split("/").at(-1)!.replace(".webp", ""),
+      url,
+    ]),
+  ) as Pictures;
+
 /** A small picture of every scene, for the theme picker and the first moment. */
-export const stills = Object.fromEntries(
-  Object.entries(files).map(([path, url]) => [
-    path.split("/").at(-1)!.replace(".webp", ""),
-    url,
-  ]),
-) as Partial<Record<ThemeId, string>>;
+export const stills = named(
+  import.meta.glob<string>("../assets/stills/*.webp", {
+    eager: true,
+    import: "default",
+    query: "?url",
+  }),
+);
+/** The floating window of every theme, for the picker. */
+export const pillStills = named(
+  import.meta.glob<string>("../assets/pills/*.webp", {
+    eager: true,
+    import: "default",
+    query: "?url",
+  }),
+);

@@ -1,7 +1,8 @@
-"""Draw the VoicePrompt mark: a V sliced into blades, loudest at its point.
+"""Draw the VoicePrompt mark: two doors open and light falls out in five rays.
 
 Development only (needs Pillow). The files it writes are committed, so neither
-the build nor the installed app depends on it.
+the build nor the installed app depends on it. The same rays are drawn by the
+interface, in desktop/src/scenes/draw.ts.
 """
 
 from __future__ import annotations
@@ -11,67 +12,68 @@ import io
 import struct
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-INK = "#140F2E"
-OUTER, INNER, CENTRE = "#6B55E6", "#A99BFF", "#EEF2FF"
+GROUND = ((0.0, "#1d2a58"), (1.0, "#10172e"))
+LIGHT = ((0.0, "#ffffff"), (0.40, "#c6deff"), (0.78, "#5a8cff"), (1.0, "#2440ea"))
+EDGE, SHADOW = "#1a36d8", "#0f1d7c"
 SCALE = 8
+# Where the rays meet the top edge, and how far each one stops above the point.
+FIVE = ((9, 27, 43, 59, 74, 91), (0.34, 0.20, 0.42, 0.14, 0.36), 1.15)
+THREE = ((6, 36, 64, 94), (0.36, 0.20, 0.42), 2.4)
+TINY = ((4, 35, 65, 96), (0.40, 0.22, 0.46), 4.6)
+POINT = (50.0, 87.0)
 
 
-def blades(left: float, right: float, top: float, slope: float, thick: float, gap: float, lift: float):
-    """The five polygons of the mark in the unit square, outermost first."""
-    count = 5
-    pitch = (right - left) / (count - gap)
-    width = pitch * (1 - gap)
-    middle = (left + right) / 2
-    half = (right - left) / 2
-
-    def edge(x: float) -> float:
-        return top + slope * (half - abs(x - middle))
-
-    for index in range(count):
-        a = left + index * pitch
-        b = a + width
-        if index == count // 2:
-            points = [
-                (a, edge(a) - lift), (middle, edge(middle) - lift), (b, edge(b) - lift),
-                (b, edge(b) + thick), (middle, edge(middle) + thick), (a, edge(a) + thick),
-            ]
-        else:
-            points = [(a, edge(a)), (b, edge(b)), (b, edge(b) + thick), (a, edge(a) + thick)]
-        yield abs(index - count // 2), points
+def rays(shape):
+    """The rays as polygons in a square of 100 by 100."""
+    edges, reach, gap = shape
+    for index, share in enumerate(reach):
+        left = edges[index] + (gap if index else 0)
+        right = edges[index + 1] - (gap if index < len(reach) - 1 else 0)
+        y = POINT[1] + (-2 - POINT[1]) * share
+        a, b = (POINT[0] + (side - POINT[0]) * share for side in (left, right))
+        yield [(left, -2), (a, y), ((a + b) / 2, y + (b - a) * 0.75), (b, y), (right, -2)]
 
 
-def draw_mark(draw: ImageDraw.ImageDraw, x: float, y: float, size: float, **shape: float) -> None:
-    colours = {2: OUTER, 1: INNER, 0: CENTRE}
-    for distance, points in blades(**shape):
-        draw.polygon([(x + px * size, y + py * size) for px, py in points], fill=colours[distance])
+def gradient(size: tuple[int, int], stops, top: float, bottom: float) -> Image.Image:
+    """Colours from top to bottom, given in pixels of the finished picture."""
+    column = Image.new("RGB", (1, size[1]))
+    colours = [(at, ImageColor.getrgb(colour)) for at, colour in stops]
+    for y in range(size[1]):
+        at = min(1.0, max(0.0, (y - top) / (bottom - top)))
+        low, high = next(((a, b) for a, b in zip(colours, colours[1:]) if at <= b[0]), (colours[-2], colours[-1]))
+        mix = (at - low[0]) / (high[0] - low[0])
+        column.putpixel((0, y), tuple(round(p + (q - p) * mix) for p, q in zip(low[1], high[1])))
+    return column.resize(size)
 
 
-LARGE = dict(left=0.17, right=0.83, top=0.245, slope=0.85, thick=0.33, gap=0.26, lift=0.09)
+def draw_mark(image: Image.Image, x: float, y: float, size: float, shape=FIVE) -> None:
+    unit = size / 100
 
+    def place(points):
+        return [(x + px * unit, y + py * unit) for px, py in points]
 
-def app_icon(size: int, *, tile: bool = True) -> Image.Image:
-    """A small icon gets a larger V on whole pixels, so the slats stay crisp."""
-    canvas = size * SCALE
-    image = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    if tile:
-        draw.rounded_rectangle((0, 0, canvas - 1, canvas - 1), radius=canvas * 0.225, fill=INK)
-    if size <= 24:
-        slat = 2 if size < 24 else 3
-        width = slat * 5 + 4
-        left = (size - width) // 2
-        # Pitch and gap in whole pixels: slat, one pixel of ink, slat.
-        draw_mark(
-            draw, 0, 0, canvas,
-            left=left / size, right=(left + width) / size, top=0.17, slope=0.74, thick=0.41,
-            gap=1 / (slat + 1), lift=0.07,
-        )
-    else:
-        draw_mark(draw, 0, 0, canvas, **LARGE)
-    return image.resize((size, size), Image.BOX)
+    draw.polygon(place([(3, -2), (50, 93), (97, -2)]), fill=EDGE)
+    draw.polygon(place([(7, -2), (50, 88), (93, -2)]), fill=SHADOW)
+    mask = Image.new("L", image.size)
+    painter = ImageDraw.Draw(mask)
+    for ray in rays(shape):
+        painter.polygon(place(ray), fill=255)
+    image.paste(gradient(image.size, LIGHT, y, y + 84 * unit), (0, 0), mask)
+
+
+def app_icon(size: int) -> Image.Image:
+    """Small icons get three wide rays, so they stay apart in the tray."""
+    canvas = size * SCALE
+    picture = gradient((canvas, canvas), GROUND, 0, canvas)
+    draw_mark(picture, 0, 0, canvas, TINY if size <= 20 else THREE if size < 40 else FIVE)
+    corners = Image.new("L", (canvas, canvas))
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, canvas - 1, canvas - 1), radius=canvas * 0.23, fill=255)
+    picture.putalpha(corners)
+    return picture.resize((size, size), Image.BOX)
 
 
 def write_ico(path: Path, sizes: tuple[int, ...]) -> None:
@@ -99,12 +101,11 @@ def write_ico(path: Path, sizes: tuple[int, ...]) -> None:
 
 def wizard_panel(width: int, height: int) -> Image.Image:
     """The tall picture on the installer's first and last pages."""
-    big = Image.new("RGB", (width * 4, height * 4), INK)
-    draw = ImageDraw.Draw(big)
+    big = gradient((width * 4, height * 4), GROUND, 0, height * 4)
     w, h = big.size
-    # The mark, larger than the panel, so its blades run off both sides.
-    size = w * 1.36
-    draw_mark(draw, (w - size) / 2, h * 0.5 - size * 0.56, size, **{**LARGE, "left": 0.09, "right": 0.91})
+    # The doors are wider than the panel, so the light runs off both sides.
+    size = h * 0.98
+    draw_mark(big, (w - size) / 2, 0, size)
     return big.resize((width, height), Image.LANCZOS)
 
 

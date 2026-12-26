@@ -172,22 +172,22 @@ svg {
 [data-square] .mark-corner {
   rx: 0;
 }
-.mark path {
+.mark .ray {
   transform-origin: 50px 87px;
 }
-.mark.busy path {
+.mark.busy .ray {
   animation: ray 1.2s ease-in-out infinite;
 }
-.mark.busy path:nth-of-type(2) {
+.mark.busy .ray:nth-last-of-type(2) {
   animation-delay: 0.1s;
 }
-.mark.busy path:nth-of-type(3) {
+.mark.busy .ray:nth-last-of-type(3) {
   animation-delay: 0.2s;
 }
-.mark.busy path:nth-of-type(4) {
+.mark.busy .ray:nth-last-of-type(4) {
   animation-delay: 0.3s;
 }
-.mark.busy path:nth-of-type(5) {
+.mark.busy .ray:nth-last-of-type(5) {
   animation-delay: 0.4s;
 }
 @keyframes ray {
@@ -2695,18 +2695,12 @@ details.settings-section > * + * {
   outline-offset: 4px;
 }
 .pill-sample {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 14px 0 8px;
-  border-radius: 18px;
+  display: block;
+  width: 88%;
+  aspect-ratio: 264 / 46;
+  overflow: hidden;
+  border-radius: 99px;
   background: var(--island);
-  color: var(--island-ink);
-  font-family: var(--display);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
   box-shadow:
     0 0 0 1px var(--rim),
     0 8px 18px -6px rgb(0 0 0 / 0.6);
@@ -2717,9 +2711,6 @@ details.settings-section > * + * {
 .theme-picture:has(.pill-sample) {
   aspect-ratio: 2.1;
   background: var(--rail);
-}
-.theme-picture .mark-corner {
-  rx: 23px;
 }
 .island-transparency {
   display: grid;
@@ -3295,6 +3286,23 @@ details.settings-section > * + * {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   user-select: text;
+}
+.island-voice .home-recent {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.island-voice .home-recent h2 {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+.island-voice .home-recent :is(h2, small) {
+  color: var(--muted);
+}
+.island-voice .home-recent span {
+  -webkit-line-clamp: 1;
 }
 .island-error {
   display: grid;

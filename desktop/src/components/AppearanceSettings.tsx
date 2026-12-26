@@ -5,11 +5,9 @@ import {
   usePreferences,
 } from "../lib/preferences";
 import type { Preferences } from "../lib/preferences-model";
-import { stills } from "../lib/stills";
-import { hotkeyName } from "../lib/format";
-import { useApp } from "../store";
+import { pillStills, stills } from "../lib/stills";
 import { themeGroups, themeList, themes, type ThemeId } from "../themes";
-import { Mark, Toggle } from "./ui";
+import { Toggle } from "./ui";
 
 type Target = "app" | "night" | "day" | "island";
 
@@ -160,11 +158,9 @@ export function AppearanceSettings() {
 }
 
 function PillSample({ id }: { id: ThemeId }) {
-  const hotkey = useApp((s) => s.settings?.hotkey ?? "right_ctrl");
   return (
     <span className="pill-sample" data-square={themes[id].square || undefined}>
-      <Mark size={22} />
-      {hotkeyName(hotkey)}
+      <img src={pillStills[id]} alt="" loading="lazy" decoding="async" />
     </span>
   );
 }

@@ -125,6 +125,8 @@ export interface Drawn {
 export interface Painter {
   paint: (w: number, h: number, frame: Drawn) => void;
   dispose: () => void;
+  /** The processor draws this picture, because no graphics card will. */
+  soft?: boolean;
 }
 
 export function createPainter(
@@ -172,6 +174,12 @@ function shaderPainter(
     return null;
   }
   gl.useProgram(program);
+  const about = gl.getExtension("WEBGL_debug_renderer_info");
+  const soft =
+    !!about &&
+    /basic render|swiftshader|llvmpipe|software/i.test(
+      String(gl.getParameter(about.UNMASKED_RENDERER_WEBGL)),
+    );
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   // One triangle that covers the whole surface.
@@ -190,6 +198,7 @@ function shaderPainter(
     ]),
   );
   return {
+    soft,
     paint(w, h, { levels, time, pill, pose, camera, density }) {
       if (gl.isContextLost()) return;
       resize(canvas, Math.round(w * density), Math.round(h * density));

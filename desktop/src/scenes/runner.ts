@@ -59,6 +59,7 @@ export class SceneRunner {
   ) {
     this.opened = !options.motion || !!options.pill;
     this.painter = createPainter(canvas, scene);
+    if (this.painter?.soft) this.quality = 2;
     const watch = new ResizeObserver(() => {
       this.width = canvas.clientWidth;
       this.height = canvas.clientHeight;
@@ -151,8 +152,10 @@ export class SceneRunner {
     if (!painter || !width || !height || document.hidden) return;
     const { motion, pill = false } = options;
     const calm = voice === "rest";
-    // Sixty frames a second only while someone talks to the large window.
-    const wanted = !motion ? 100 : pill || (calm && !this.moving()) ? 33 : 15;
+    // Sixty frames a second only while someone talks to the large window, and
+    // only on a graphics card.
+    const half = pill || painter.soft || (calm && !this.moving());
+    const wanted = !motion ? 100 : half ? 33 : 15;
     const since = this.last ? now - this.last : wanted;
     if (since < wanted - 3) {
       this.frame = requestAnimationFrame(this.tick);

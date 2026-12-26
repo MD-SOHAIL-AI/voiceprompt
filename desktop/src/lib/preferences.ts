@@ -26,18 +26,23 @@ function readPreferences() {
 export const usePreferences = create<Preferences>(() => readPreferences());
 const system = window.matchMedia("(prefers-color-scheme: dark)");
 function apply(preferences: Preferences) {
-  usePreferences.setState(preferences);
   const resolved = resolveAppearance(preferences.appearance, system.matches);
-  document.documentElement.dataset.appearance = resolved;
-  document.documentElement.dataset.palette = preferences.palette;
-  document.documentElement.dataset.islandTranslucent = String(
-    preferences.islandTransparency > 0,
-  );
-  document.documentElement.style.setProperty(
+  const root = document.documentElement;
+  // A theme change is instant. Letting every control fade at its own speed
+  // leaves unreadable colours on screen for a moment.
+  root.classList.add("switching-theme");
+  root.dataset.appearance = resolved;
+  root.dataset.palette = preferences.palette;
+  root.dataset.islandTranslucent = String(preferences.islandTransparency > 0);
+  root.style.setProperty(
     "--island-opacity",
     `${100 - preferences.islandTransparency}%`,
   );
-  document.documentElement.style.colorScheme = resolved;
+  root.style.colorScheme = resolved;
+  void root.offsetHeight;
+  root.classList.remove("switching-theme");
+  // Last, so anything that reads the new colours finds them in place.
+  usePreferences.setState(preferences);
 }
 export function updatePreferences(
   patch: Partial<Omit<Preferences, "version">>,

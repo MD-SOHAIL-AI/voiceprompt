@@ -175,6 +175,11 @@ svg {
   }
 }
 
+.switching-theme *,
+.switching-theme *::after {
+  transition: none !important;
+}
+
 /* The mark */
 .mark {
   display: block;

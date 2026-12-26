@@ -6,9 +6,29 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: design-shots
+  group: design-shots-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  flows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci && npx playwright install --with-deps chromium-headless-shell
+        working-directory: desktop
+      - run: node scripts/verify-ui.cjs --preview
+        if: always()
+        working-directory: desktop
+      - run: node scripts/verify-updates.cjs
+        if: always()
+        working-directory: desktop
+      - run: node scripts/check-model-library.mjs --start-server
+        if: always()
+        working-directory: desktop
   shots:
     runs-on: ubuntu-latest
     steps:

@@ -90,6 +90,11 @@ export function Modal({
         <DialogPrimitive.Overlay className="dialog-backdrop" />
         <DialogPrimitive.Content
           className={`dialog-content ${className}`}
+          onOpenAutoFocus={(event) => {
+            // Start at the dialog itself, not on its close button.
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
           {...(!description ? { "aria-describedby": undefined } : {})}
         >
           <div className="dialog-heading">

@@ -1184,7 +1184,7 @@ summary {
 }
 .timer-digits .clock i,
 .island-digits .clock i {
-  width: 0.7em;
+  width: 0.735em;
 }
 .time-blades {
   display: flex;

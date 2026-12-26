@@ -357,7 +357,7 @@ function Transcript() {
           </Button>
         )}
         <Button
-          tone={pending && canPaste ? "default" : "primary"}
+          tone={pending && !canPaste ? "primary" : "default"}
           disabled={!text || action.pending}
           onClick={async () => {
             if (await action.run("clipboard.copy", { text }))

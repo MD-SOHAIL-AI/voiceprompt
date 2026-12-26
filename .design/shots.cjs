@@ -20,6 +20,7 @@ const log = [];
       if (p.prefs) await page.addInitScript((v) => { for (const [k, x] of Object.entries(v)) localStorage.setItem(k, typeof x === "string" ? x : JSON.stringify(x)); }, p.prefs);
       await page.goto(base + (p.url ?? "?preview=1"));
       await page.evaluate(() => document.fonts.ready);
+      await page.addStyleTag({ content: ".preview-note{display:none}" });
       if (p.bg) await page.addStyleTag({ content: `html{background:${p.bg} !important}` });
       await page.waitForTimeout(p.wait ?? 700);
       for (const step of p.steps ?? []) {

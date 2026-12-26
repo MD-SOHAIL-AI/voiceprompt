@@ -20,15 +20,15 @@
         "minHeight": 560,
         "center": true,
         "decorations": false,
-        "backgroundColor": "#0D0D0DFF",
+        "backgroundColor": "#0D0A1DFF",
         "visible": true
       },
       {
         "label": "overlay",
         "title": "VoicePrompt island",
         "url": "index.html?surface=island",
-        "width": 112,
-        "height": 32,
+        "width": 172,
+        "height": 56,
         "resizable": false,
         "minimizable": false,
         "maximizable": false,

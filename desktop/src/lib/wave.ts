@@ -55,7 +55,7 @@ export function drawWave(
   const pitch = width / count,
     bar = pitch * (compact ? 0.62 : 0.6);
   // The whole wave sags towards its centre, like the logo.
-  const sag = height * (compact ? 0.16 : 0.3),
+  const sag = height * (compact ? 0.18 : 0.42),
     slant = (sag / (width / 2)) * bar * (compact ? 2.4 : 3.2);
   const quiet = height * (compact ? 0.16 : 0.09),
     room = height - sag - quiet - slant;

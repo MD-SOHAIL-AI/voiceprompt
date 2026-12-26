@@ -123,8 +123,10 @@ def main() -> None:
     art = root / "packaging/art"
     for folder in (icons, art, root / "docs/images"):
         folder.mkdir(parents=True, exist_ok=True)
-    write_ico(icons / "icon.ico", (16, 20, 24, 32, 40, 48, 64, 128, 256))
-    app_icon(32).save(icons / "tray.png", optimize=True)
+    # Tauri gives the first frame to the window, so the taskbar gets 32 px.
+    write_ico(icons / "icon.ico", (32, 16, 20, 24, 40, 48, 64, 128, 256))
+    for size in (16, 20, 24, 32):
+        app_icon(size).save(icons / f"tray-{size}.png", optimize=True)
     app_icon(512).save(root / "docs/images/logo.png", optimize=True)
     # Inno Setup picks the closest match for the display scale.
     for percent in (100, 150, 200):

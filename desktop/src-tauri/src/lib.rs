@@ -755,7 +755,7 @@ fn island_view(
             // The page draws its own soft edge and shadow well inside this
             // shape. The region only gives the empty corners back to the
             // windows underneath.
-            let corner = (island::corner(mode) * screen.scale) as i32;
+            let corner = (island::CORNER * screen.scale) as i32;
             let region = CreateRoundRectRgn(
                 0,
                 0,

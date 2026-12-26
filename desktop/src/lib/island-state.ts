@@ -40,7 +40,10 @@ export function islandSize(
   kind: IslandKind | "success",
 ): IslandSize {
   if (view !== "compact") return view;
-  return kind === "recording" || kind === "delivery" ? "live" : "compact";
+  // One wide pill from the first word until the text has landed.
+  return ["recording", "processing", "success", "delivery"].includes(kind)
+    ? "live"
+    : "compact";
 }
 /** Growing happens before the pill moves; shrinking waits for it to finish. */
 export function shrinkDelay(from: IslandSize, to: IslandSize) {

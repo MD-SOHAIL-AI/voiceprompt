@@ -12,6 +12,7 @@ export const settingsTabs = [
   "Voice",
   "Models",
   "Text",
+  "Shortcuts",
   "Look",
   "Reminders",
   "App",

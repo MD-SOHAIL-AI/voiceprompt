@@ -5,6 +5,7 @@ import { request } from "../lib/backend";
 import { useApp, notify } from "../store";
 import type { HistoryItem } from "../types";
 import { Button, Empty, Modal, useAction } from "../components/ui";
+import { AppIcon } from "../components/AppIcon";
 
 const sources: Record<string, string> = {
   whisper: "Whisper",
@@ -118,9 +119,15 @@ export function HistoryPage() {
                   {item.truncated && "…"}
                 </p>
                 <small className="numeric">
+                  {item.app && (
+                    <>
+                      <AppIcon name={item.app} size={14} />
+                      {item.app},{" "}
+                    </>
+                  )}
                   {!item.truncated &&
-                    `${plural(wordCount(item.text), "word")} · `}
-                  {Math.round(item.duration_seconds)} s ·{" "}
+                    `${plural(wordCount(item.text), "word")} in `}
+                  {Math.round(item.duration_seconds)} s with{" "}
                   {sources[item.source] ?? item.source}
                 </small>
                 {item.truncated && (

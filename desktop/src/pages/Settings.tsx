@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Play, Plus, Save, Trash2 } from "lucide-react";
+import {
+  AppWindow,
+  AudioLines,
+  Bell,
+  BookA,
+  Mic,
+  Palette,
+  Play,
+  Plus,
+  Save,
+  Trash2,
+  Zap,
+} from "lucide-react";
 import { notify, settingsTabs, useApp, type SettingsTab } from "../store";
-import type { Settings } from "../types";
+import type { AppKind, Settings, WritingStyle } from "../types";
 import {
   Button,
   Field,
@@ -15,7 +27,7 @@ import { version as appVersion } from "../../package.json";
 import { Updates } from "../components/Updates";
 import { ModelLibrary } from "../components/ModelLibrary";
 import { useUnsavedChanges } from "../lib/updates";
-import { useMicrophones } from "./Dictation";
+import { useMicrophones } from "./Home";
 
 type Pair = { id: number; from: string; to: string };
 let pairId = 0;
@@ -38,6 +50,35 @@ const speechKeys = [
   "streaming_model",
 ] as const;
 
+const appKinds: Record<AppKind, { name: string; hint: string }> = {
+  code: { name: "Code tools", hint: "VS Code, Cursor, terminals" },
+  chat: { name: "Chat", hint: "WhatsApp, Slack, Discord, Teams" },
+  email: { name: "Email", hint: "Outlook, Thunderbird, Gmail" },
+  other: { name: "Everything else", hint: "Browsers, notes, documents" },
+};
+const styleNames: [WritingStyle, string][] = [
+  ["as_said", "As I said it"],
+  ["relaxed", "Relaxed, no final full stop"],
+  ["one_line", "One line, no final full stop"],
+  ["polished", "Full sentences"],
+];
+const sayings = [
+  "Add a task, send the report tomorrow at 5 pm",
+  "Start a 25 minute timer",
+  "Set an alarm for 7 30 am",
+  "Pause the timer",
+  "Open history",
+];
+const tabIcons: Record<SettingsTab, typeof Mic> = {
+  Voice: Mic,
+  Models: AudioLines,
+  Text: BookA,
+  Shortcuts: Zap,
+  Look: Palette,
+  Reminders: Bell,
+  App: AppWindow,
+};
+
 export function SettingsPage() {
   const saved = useApp((s) => s.settings)!,
     zoneSaved = useApp((s) => s.planner?.preferences.timezone),
@@ -53,11 +94,14 @@ export function SettingsPage() {
   const baseline = useRef(saved);
   const [form, setForm] = useState<Settings>(() => structuredClone(saved)),
     [pairs, setPairs] = useState<Pair[]>(() => toPairs(saved.replacements)),
+    [snippets, setSnippets] = useState<Pair[]>(() => toPairs(saved.snippets)),
     [zone, setZone] = useState(zoneSaved ?? "Asia/Kolkata");
   const dirty =
     JSON.stringify(form) !== JSON.stringify(baseline.current) ||
     JSON.stringify(filled(pairs)) !==
       JSON.stringify(Object.entries(baseline.current.replacements)) ||
+    JSON.stringify(filled(snippets)) !==
+      JSON.stringify(Object.entries(baseline.current.snippets)) ||
     zone !== (zoneSaved ?? "Asia/Kolkata");
   useUnsavedChanges(dirty, "settings changes");
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
@@ -128,28 +172,34 @@ export function SettingsPage() {
   function discard() {
     setForm(structuredClone(baseline.current));
     setPairs(toPairs(baseline.current.replacements));
+    setSnippets(toPairs(baseline.current.snippets));
     setZone(zoneSaved ?? "Asia/Kolkata");
   }
+  /** Pairs as an object, or nothing when one still needs attention. */
+  function collect(list: Pair[], tab: SettingsTab, what: string) {
+    const entries = filled(list);
+    const result = Object.fromEntries(entries);
+    const unfinished = entries.some(([from, to]) => !from || !to),
+      heard = entries.map(([from]) => from.toLowerCase());
+    if (!unfinished && new Set(heard).size === heard.length) return result;
+    setTab(tab);
+    notify(
+      unfinished
+        ? `Fill in both sides of each ${what}.`
+        : `Two entries listen for the same words. Change one ${what}.`,
+    );
+  }
   async function save() {
-    const entries = filled(pairs);
-    if (entries.some(([from, to]) => !from || !to)) {
-      setTab("Text");
-      notify("Fill in both sides of each dictionary entry.");
-      return;
-    }
-    const replacements = Object.fromEntries(entries);
-    if (Object.keys(replacements).length !== entries.length) {
-      setTab("Text");
-      notify("The dictionary has the same spoken words twice.");
-      return;
-    }
+    const replacements = collect(pairs, "Text", "dictionary entry"),
+      phrases = collect(snippets, "Shortcuts", "voice shortcut");
+    if (!replacements || !phrases) return;
     if (
       hasPlanner &&
       zone !== zoneSaved &&
       !(await action.run("planner.preferences", { timezone: zone }))
     )
       return;
-    const draft = { ...form, replacements };
+    const draft = { ...form, replacements, snippets: phrases };
     const patch = Object.fromEntries(
       Object.entries(draft).filter(
         ([key, value]) =>
@@ -164,6 +214,7 @@ export function SettingsPage() {
       baseline.current = structuredClone(draft);
       setForm(structuredClone(draft));
       setPairs(toPairs(replacements));
+      setSnippets(toPairs(phrases));
       notify(
         working
           ? "Saved. It applies when this recording is done."
@@ -395,6 +446,115 @@ export function SettingsPage() {
         </Group>
       </>
     ),
+    Shortcuts: () => (
+      <>
+        <Group
+          title="Voice shortcuts"
+          hint="Say a phrase on its own, and VoicePrompt types the saved text instead."
+        >
+          <div className="snippets">
+            {snippets.map((snippet, index) => (
+              <div className="snippet" key={snippet.id}>
+                <input
+                  aria-label={`When I say, shortcut ${index + 1}`}
+                  placeholder="When I say"
+                  maxLength={80}
+                  value={snippet.from}
+                  onChange={(e) =>
+                    setSnippets((all) =>
+                      all.map((item) =>
+                        item.id === snippet.id
+                          ? { ...item, from: e.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                />
+                <textarea
+                  aria-label={`Type this, shortcut ${index + 1}`}
+                  placeholder="Type this"
+                  rows={Math.min(6, snippet.to.split("\n").length + 1)}
+                  maxLength={4000}
+                  value={snippet.to}
+                  onChange={(e) =>
+                    setSnippets((all) =>
+                      all.map((item) =>
+                        item.id === snippet.id
+                          ? { ...item, to: e.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  tone="ghost"
+                  aria-label={`Remove ${snippet.from || "shortcut"}`}
+                  onClick={() =>
+                    setSnippets((all) =>
+                      all.filter((item) => item.id !== snippet.id),
+                    )
+                  }
+                >
+                  <Trash2 size={15} />
+                </Button>
+              </div>
+            ))}
+            <Button
+              disabled={snippets.length >= 100}
+              onClick={() =>
+                setSnippets((all) => [
+                  ...all,
+                  { id: ++pairId, from: "", to: "" },
+                ])
+              }
+            >
+              <Plus size={15} />
+              Add shortcut
+            </Button>
+          </div>
+        </Group>
+        <Group
+          title="Writing style"
+          hint="Pick how your words look in each kind of app. You can always copy your exact words afterwards."
+        >
+          <div className="form-grid">
+            {(Object.keys(appKinds) as AppKind[]).map((kind) => (
+              <Field
+                key={kind}
+                label={appKinds[kind].name}
+                hint={appKinds[kind].hint}
+              >
+                <select
+                  value={form.writing_styles[kind]}
+                  onChange={(e) =>
+                    set("writing_styles", {
+                      ...form.writing_styles,
+                      [kind]: e.target.value as WritingStyle,
+                    })
+                  }
+                >
+                  {styleNames.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ))}
+          </div>
+        </Group>
+        <Group
+          title="Tell VoicePrompt what to do"
+          hint="This works only while this window is in front, so it never gets mixed up with dictation."
+        >
+          <ul className="sayings">
+            {sayings.map((words) => (
+              <li key={words}>“{words}”</li>
+            ))}
+          </ul>
+        </Group>
+      </>
+    ),
     Look: () => <AppearanceSettings />,
     Reminders: () =>
       hasPlanner ? (
@@ -467,42 +627,53 @@ export function SettingsPage() {
       <header className="page-heading">
         <h1>Settings</h1>
       </header>
-      <div className="settings-tabs" role="tablist" aria-label="Settings">
-        {settingsTabs.map((name, index) => (
-          <button
-            key={name}
-            id={`settings-${name}`}
-            role="tab"
-            aria-selected={tab === name}
-            aria-controls="settings-panel"
-            tabIndex={tab === name ? 0 : -1}
-            onClick={() => setTab(name)}
-            onKeyDown={(event) => {
-              const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-              if (!step) return;
-              event.preventDefault();
-              const next =
-                settingsTabs[
-                  (index + step + settingsTabs.length) % settingsTabs.length
-                ];
-              setTab(next);
-              document.getElementById(`settings-${next}`)?.focus();
-            }}
-          >
-            {name}
-          </button>
-        ))}
+      <div className="settings-body">
+        <div
+          className="settings-tabs"
+          role="tablist"
+          aria-label="Settings"
+          aria-orientation="vertical"
+        >
+          {settingsTabs.map((name, index) => {
+            const Icon = tabIcons[name];
+            return (
+              <button
+                key={name}
+                id={`settings-${name}`}
+                role="tab"
+                aria-selected={tab === name}
+                aria-controls="settings-panel"
+                tabIndex={tab === name ? 0 : -1}
+                onClick={() => setTab(name)}
+                onKeyDown={(event) => {
+                  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+                  if (!step) return;
+                  event.preventDefault();
+                  const next =
+                    settingsTabs[
+                      (index + step + settingsTabs.length) % settingsTabs.length
+                    ];
+                  setTab(next);
+                  document.getElementById(`settings-${next}`)?.focus();
+                }}
+              >
+                <Icon size={17} />
+                {name}
+              </button>
+            );
+          })}
+        </div>
+        <fieldset
+          key={tab}
+          id="settings-panel"
+          role="tabpanel"
+          className="settings-panel"
+          aria-labelledby={`settings-${tab}`}
+          disabled={action.pending}
+        >
+          {panels[tab]()}
+        </fieldset>
       </div>
-      <fieldset
-        key={tab}
-        id="settings-panel"
-        role="tabpanel"
-        className="settings-panel"
-        aria-labelledby={`settings-${tab}`}
-        disabled={action.pending}
-      >
-        {panels[tab]()}
-      </fieldset>
       {dirty && (
         <div className="save-bar" role="region" aria-label="Unsaved changes">
           <span>Unsaved changes</span>

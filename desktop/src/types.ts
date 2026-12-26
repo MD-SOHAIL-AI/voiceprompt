@@ -8,6 +8,12 @@ export const pages = [
   "Settings",
 ] as const;
 export type Page = (typeof pages)[number];
+export const timerPages = [
+  "Tasks",
+  "Focus timer",
+  "Alarms",
+  "Contests",
+] as const satisfies readonly Page[];
 export type SessionStatus =
   | "idle"
   | "ready"
@@ -49,7 +55,11 @@ export interface Settings {
   pill_position_x: number;
   pill_position_y: number;
   replacements: Record<string, string>;
+  snippets: Record<string, string>;
+  writing_styles: Record<AppKind, WritingStyle>;
 }
+export type AppKind = "code" | "chat" | "email" | "other";
+export type WritingStyle = "as_said" | "relaxed" | "one_line" | "polished";
 export interface Runtime {
   status: SessionStatus;
   ready: boolean;
@@ -65,6 +75,15 @@ export interface Runtime {
   desiredSettingsRevision?: number;
   appliedSettingsRevision?: number;
   latestText: string;
+  /** Words heard so far, from models that can tell while you talk. */
+  liveText?: string;
+  /** The app that will receive the text. */
+  target?: { name: string; kind: AppKind } | null;
+  /** What was said before a shortcut or a writing style changed it. */
+  spokenText?: string;
+  changedBy?: string;
+  /** Something VoicePrompt did because you asked it to. */
+  command?: { id: string; kind: string; message: string } | null;
   error: string;
   detail: string;
   failedAudio: boolean;
@@ -181,6 +200,7 @@ export interface HistoryItem {
   created_at: string;
   duration_seconds: number;
   source: string;
+  app?: string;
 }
 export interface Bootstrap {
   version: 2;

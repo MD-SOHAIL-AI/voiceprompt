@@ -5,7 +5,7 @@ import { hotkeyName } from "../lib/format";
 import { useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
 import { Button, KeyCap, Mark, Modal, useAction } from "../components/ui";
-import { MicrophonePicker } from "./Dictation";
+import { MicrophonePicker } from "./Home";
 import { diskSize, type Library, type Model } from "../components/ModelLibrary";
 
 const steps = ["Microphone", "Speech model", "First words"] as const;

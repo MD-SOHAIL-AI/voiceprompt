@@ -41,15 +41,9 @@ pub fn size(mode: &str) -> Option<(f64, f64)> {
     }
 }
 
-/// Corner diameter of the window, concentric with the shape inside it.
-pub fn corner(mode: &str) -> f64 {
-    match mode {
-        "compact" => 56.0,
-        "live" => 62.0,
-        "peek" => 64.0,
-        _ => 60.0,
-    }
-}
+/// Corner diameter of the window. Small enough to leave the square corners of
+/// the pixel and terminal themes whole.
+pub const CORNER: f64 = 40.0;
 
 /// Bottom centre, just above the taskbar.
 pub fn home(screen: &Screen) -> Point {

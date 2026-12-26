@@ -6,4 +6,4 @@ enable_dpi_awareness()
 
 __all__ = ["__version__"]
 
-__version__ = "0.9.0"
+__version__ = "2.0.0"

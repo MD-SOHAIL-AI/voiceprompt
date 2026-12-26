@@ -54,12 +54,17 @@ import {
   Empty,
   KeyCap,
   Mark,
-  MarkProgress,
+  TimeRing,
   Toggle,
   useAction,
 } from "./ui";
-import { VoiceWave } from "./VoiceWave";
-import { updatePreferences, usePreferences } from "../lib/preferences";
+import { Scene } from "./Scene";
+import { AppIcon } from "./AppIcon";
+import {
+  updatePreferences,
+  usePreferences,
+  useTheme,
+} from "../lib/preferences";
 
 const tabs = ["Voice", "Focus", "Alarms", "Reminders"] as const;
 type Tab = (typeof tabs)[number];
@@ -67,7 +72,8 @@ type View = "compact" | "expanded" | "peek";
 const params = new URLSearchParams(location.search);
 const previewVoice = [
   0.1, 0.3, 0.2, 0.5, 0.32, 0.6, 0.42, 0.2, 0.5, 0.82, 0.55, 0.36, 0.7, 0.9,
-  0.6, 0.78,
+  0.6, 0.78, 0.4, 0.3, 0.5, 0.7, 0.85, 0.6, 0.4, 0.55, 0.75, 0.9, 0.66, 0.38,
+  0.5, 0.78, 0.6, 0.84,
 ];
 
 export function Island() {
@@ -82,7 +88,8 @@ export function Island() {
     sessionId = useRuntime("sessionId"),
     insertion = useRuntime("insertionStatus"),
     failed = useRuntime("error"),
-    latest = useRuntime("latestText");
+    latest = useRuntime("latestText"),
+    command = useRuntime("command");
   const [view, setView] = useState<View>(
     params.has("panel") ? "expanded" : "compact",
   );
@@ -172,15 +179,18 @@ export function Island() {
   }, [view, enabled]);
   useEffect(() => {
     if (deferred || failed || !latest) return;
-    if (insertion !== "sent" && insertion !== "copied") return;
-    const key = `${sessionId}:${insertion}:${latest}`;
+    if (!command && insertion !== "sent" && insertion !== "copied") return;
+    const key = `${sessionId}:${command?.id ?? insertion}:${latest}`;
     if (lastResult.current === key) return;
     lastResult.current = key;
-    setSuccess(insertion === "sent" ? "Pasted" : "Copied");
-  }, [sessionId, insertion, deferred, failed, latest]);
+    setSuccess(command ? "Done" : insertion === "sent" ? "Pasted" : "Copied");
+  }, [sessionId, insertion, deferred, failed, latest, command]);
   useEffect(() => {
     if (!success) return;
-    const timer = setTimeout(() => setSuccess(""), 1500);
+    const timer = setTimeout(
+      () => setSuccess(""),
+      useApp.getState().runtime?.command ? 3200 : 1700,
+    );
     return () => clearTimeout(timer);
   }, [success]);
 
@@ -396,7 +406,10 @@ function Pill({
     canPaste = useRuntime("canPastePrevious"),
     session = useRuntime("deliverySessionId"),
     ready = useRuntime("ready"),
+    target = useRuntime("target"),
+    command = useRuntime("command"),
     reason = useRuntime("insertionReason");
+  const theme = useTheme();
   const timer = hub?.timer,
     alarm = hub?.nextAlarm;
   const now = useNow(
@@ -408,25 +421,28 @@ function Pill({
       : "VoicePrompt is not ready yet. Open floating controls",
     body: ReactNode = !ready ? (
       <>
-        <Mark size={18} />
+        <Mark size={24} />
         <span className="pill-hint">Not ready</span>
       </>
     ) : (
       <>
-        <Mark size={18} />
+        <Mark size={24} />
         <span className="pill-hint">
-          {toggling ? "Press" : "Hold"} <b>{hotkeyName(settings.hotkey)}</b>
+          <span className="sr-only">{toggling ? "Press" : "Hold"} </span>
+          <b>{hotkeyName(settings.hotkey)}</b>
         </span>
       </>
     );
   let press: () => void = open;
   if (kind === "success") {
-    label = success;
+    label = command?.message ?? success;
     body = (
       <>
-        <Check size={17} strokeWidth={3} className="good" />
-        <span>{success || "Done"}</span>
-        <small className="numeric">{plural(wordCount(text), "word")}</small>
+        <Check size={17} strokeWidth={3.2} />
+        <span className="pill-text">
+          {command?.message ??
+            `${success || "Done"} ${plural(wordCount(text), "word")}`}
+        </span>
       </>
     );
   } else if (kind === "recording") {
@@ -438,22 +454,26 @@ function Pill({
     press = () => {
       if (toggling) void action.run("record.stop");
     };
+    body = <PillElapsed />;
+  } else if (kind === "processing") {
+    label = target ? `Finishing the text for ${target.name}` : "Finishing";
     body = (
       <>
-        <VoiceWave
-          mode="live"
-          bars={25}
-          sample={isPreview() ? previewVoice : undefined}
-        />
-        <PillElapsed />
+        <span>Writing</span>
+        {target && (
+          <span className="pill-target">
+            <AppIcon name={target.name} kind={target.kind} size={15} />
+            <span className="pill-text">{target.name}</span>
+          </span>
+        )}
       </>
     );
-  } else if (kind === "processing" || kind === "preparing") {
-    label = kind === "preparing" ? "Preparing the speech model" : "Finishing";
+  } else if (kind === "preparing") {
+    label = "Preparing the speech model";
     body = (
       <>
-        <Mark size={18} busy />
-        <span>{kind === "preparing" ? "Preparing" : "Finishing"}</span>
+        <Mark size={24} busy />
+        <span>Preparing</span>
       </>
     );
   } else if (kind === "delivery") {
@@ -475,7 +495,7 @@ function Pill({
     label = `${timer.title}, ${left} remaining, ${timer.status}`;
     body = (
       <>
-        <MarkProgress
+        <TimeRing
           value={timerProgress(timer, now)}
           paused={timer.status === "paused"}
         />
@@ -504,8 +524,22 @@ function Pill({
       </>
     );
   }
+  const voice =
+    kind === "recording" ? "live" : kind === "processing" ? "busy" : "rest";
+  const lit = voice !== "rest" || kind === "success";
   return (
     <div className={`pill kind-${kind}`}>
+      {lit && (
+        <>
+          <Scene
+            pill
+            theme={theme}
+            voice={voice}
+            sample={voice === "live" && isPreview() ? previewVoice : undefined}
+          />
+          <i className="pill-fade" />
+        </>
+      )}
       <button
         className="island-capsule"
         aria-label={label}
@@ -517,9 +551,13 @@ function Pill({
       >
         {body}
         {pending > 0 &&
-          !["notifications", "success", "recording", "delivery"].includes(
-            kind,
-          ) && <span className="pending-dot" />}
+          ![
+            "notifications",
+            "success",
+            "recording",
+            "processing",
+            "delivery",
+          ].includes(kind) && <span className="pending-dot" />}
       </button>
       {kind === "recording" && (
         <button
@@ -657,7 +695,7 @@ function Panel({
   return (
     <div className="island-panel">
       <header className="island-header">
-        <Mark size={20} />
+        <Mark size={26} />
         <strong>VoicePrompt</strong>
         <button
           className="icon-button island-pin"

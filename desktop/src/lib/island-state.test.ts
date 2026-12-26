@@ -54,10 +54,15 @@ describe("island interaction priority", () => {
     expect(islandKind(runtime, hub, false)).toBe("error"));
   it("keeps empty recognition recoverable even without an error message", () =>
     expect(islandKind({ ...runtime, failedAudio: true }, hub)).toBe("error"));
-  it("gives recording and undelivered text the wider pill", () => {
-    expect(islandSize("compact", "recording")).toBe("live");
-    expect(islandSize("compact", "delivery")).toBe("live");
-    expect(islandSize("compact", "success")).toBe("compact");
+  it("keeps one wide pill from the first word until the text has landed", () => {
+    for (const kind of [
+      "recording",
+      "processing",
+      "success",
+      "delivery",
+    ] as const)
+      expect(islandSize("compact", kind)).toBe("live");
+    expect(islandSize("compact", "focus")).toBe("compact");
     expect(islandSize("expanded", "recording")).toBe("expanded");
   });
   it("resizes the window at once except while a pill shrinks", () => {

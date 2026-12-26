@@ -1,6 +1,12 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { rays } from "../scenes/draw";
+import {
+  useId,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { act } from "../lib/backend";
 import { countdown } from "../lib/format";
 
@@ -125,7 +131,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <Mark size={36} />
+      <Mark size={52} />
       <strong>{title}</strong>
       {children && <p>{children}</p>}
     </div>
@@ -148,24 +154,23 @@ export function useAction() {
   }
   return { pending, run };
 }
-/** Five blades of a sliced V: the outer ones quiet, the middle one the caret. */
-export const markBlades = (() => {
-  const count = 5,
-    left = 2,
-    pitch = 20 / 4.74,
-    width = pitch * 0.74,
-    slope = 0.86,
-    thick = 8.4;
-  const top = (x: number) => 3.1 + slope * (10 - Math.abs(x - 12));
-  return Array.from({ length: count }, (_, i) => {
-    const a = left + i * pitch,
-      b = a + width;
-    const f = (n: number) => n.toFixed(2);
-    if (i === 2)
-      return `M${f(a)} ${f(top(a) - 2.2)}L12 ${f(top(12) - 2.2)}L${f(b)} ${f(top(b) - 2.2)}V${f(top(b) + thick)}L12 ${f(top(12) + thick)}L${f(a)} ${f(top(a) + thick)}Z`;
-    return `M${f(a)} ${f(top(a))}L${f(b)} ${f(top(b))}V${f(top(b) + thick)}L${f(a)} ${f(top(a) + thick)}Z`;
-  });
-})();
+/** Five rays of light through one opening. Below 40 px three fatter ones. */
+const markShapes = {
+  large: rays,
+  small: [
+    [6, 36, 0.36],
+    [36, 64, 0.2],
+    [64, 94, 0.42],
+  ].map(([from, to, reach], i) => {
+    const mix = (a: number, b: number) => a + (b - a) * reach;
+    const left = from + (i ? 2.4 : 0),
+      right = to - (i < 2 ? 2.4 : 0),
+      y = mix(87, -2),
+      a = mix(50, left),
+      b = mix(50, right);
+    return `M${left} -2L${a.toFixed(2)} ${y.toFixed(2)}L${((a + b) / 2).toFixed(2)} ${(y + ((b - a) / 2) * 1.5).toFixed(2)}L${b.toFixed(2)} ${y.toFixed(2)}L${right} -2Z`;
+  }),
+};
 export function Mark({
   size = 24,
   busy = false,
@@ -175,22 +180,29 @@ export function Mark({
   busy?: boolean;
   className?: string;
 }) {
+  const clip = useId();
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 100 100"
       aria-hidden="true"
       className={`mark ${busy ? "busy" : ""} ${className}`}
     >
-      {markBlades.map((d, i) => (
-        <path key={i} d={d} className={`blade-${Math.abs(i - 2)}`} />
-      ))}
+      <clipPath id={clip}>
+        <rect width="100" height="100" rx="23" className="mark-corner" />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <rect width="100" height="100" className="mark-back" />
+        {markShapes[size < 40 ? "small" : "large"].map((d, i) => (
+          <path key={i} d={d} className={i % 2 ? "ray-2" : "ray-1"} />
+        ))}
+      </g>
     </svg>
   );
 }
-/** The mark lighting up blade by blade from the left, for elapsed time. */
-export function MarkProgress({
+/** A ring that empties as time passes. */
+export function TimeRing({
   value,
   size = 20,
   paused = false,
@@ -199,22 +211,25 @@ export function MarkProgress({
   size?: number;
   paused?: boolean;
 }) {
-  // The blades span 2 to 22 of the 24 unit box.
-  const clear = 100 * (1 - (2 + 20 * Math.max(0, Math.min(1, value))) / 24);
+  const left = 1 - Math.max(0, Math.min(1, value));
   return (
-    <span
-      className={`mark-progress ${paused ? "paused" : ""}`}
-      style={{ width: size, height: size }}
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
       aria-hidden="true"
+      className={`time-ring ${paused ? "paused" : ""}`}
     >
-      <Mark size={size} className="mark-track" />
-      <span
-        className="mark-fill"
-        style={{ clipPath: `inset(0 ${clear.toFixed(1)}% 0 0)` }}
-      >
-        <Mark size={size} />
-      </span>
-    </span>
+      <circle cx="10" cy="10" r="7.5" />
+      <circle
+        cx="10"
+        cy="10"
+        r="7.5"
+        className="left"
+        pathLength={100}
+        strokeDasharray={`${(left * 100).toFixed(1)} 100`}
+      />
+    </svg>
   );
 }
 export function KeyCap({

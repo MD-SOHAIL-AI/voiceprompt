@@ -594,12 +594,12 @@ const phaseNames: Record<string, string> = {
   finished: "Finished",
 };
 const beats = 60;
-/** Sixty blades, one falling dark for each sixtieth of the session. */
-function TimeBlades({ value }: { value: number }) {
+/** Sixty ticks, one going dark for each sixtieth of the session. */
+function TimeTicks({ value }: { value: number }) {
   const spent = Math.floor(value * beats);
   return (
     <div
-      className="time-blades"
+      className="time-ticks"
       role="progressbar"
       aria-label="Focus session progress"
       aria-valuemin={0}
@@ -612,9 +612,6 @@ function TimeBlades({ value }: { value: number }) {
           className={
             i < spent ? "spent" : i === spent && value > 0 ? "now" : ""
           }
-          style={{
-            transform: `translateY(${(1 - Math.abs(i - (beats - 1) / 2) / (beats / 2)) * 26}px) skewY(${i < beats / 2 ? 30 : -30}deg)`,
-          }}
         />
       ))}
     </div>
@@ -655,14 +652,14 @@ export function FocusPage() {
           >
             <Clock seconds={left} />
           </div>
-          <TimeBlades value={timerProgress(timer, now)} />
+          <TimeTicks value={timerProgress(timer, now)} />
           <TimerControls />
         </div>
       ) : (
         <div className="focus-start">
           <h2>{task ? task.title : "Give one thing your attention"}</h2>
           <p className="muted">
-            The countdown stays on the floating pill while you work.
+            The countdown stays on the floating window while you work.
           </p>
         </div>
       )}
@@ -755,7 +752,7 @@ export function AlarmsPage() {
         ))}
         {!paged.items.length && (
           <Empty title="No alarms scheduled">
-            Add one and the floating pill counts down to it.
+            Add one and the floating window counts down to it.
           </Empty>
         )}
       </div>

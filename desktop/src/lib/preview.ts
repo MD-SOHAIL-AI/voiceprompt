@@ -35,6 +35,17 @@ const settings: Settings = {
   pill_position_x: -1,
   pill_position_y: -1,
   replacements: { "chat g p t": "ChatGPT" },
+  snippets: {
+    "my github": "https://github.com/your-name",
+    "code review please":
+      "Review this code. List bugs first, then edge cases, then style. Keep it short.",
+  },
+  writing_styles: {
+    code: "as_said",
+    chat: "relaxed",
+    email: "polished",
+    other: "as_said",
+  },
 };
 let planner: HubSnapshot = {
   tasks: [
@@ -108,7 +119,7 @@ const value: Bootstrap = {
     insertionStatus: "none",
     deferReminders: false,
     download: {},
-    runtimeInfo: "Whisper base.en · CPU",
+    runtimeInfo: "Whisper base.en, CPU",
     plannerError: "",
   },
   planner,
@@ -119,6 +130,7 @@ const value: Bootstrap = {
       created_at: new Date().toISOString(),
       duration_seconds: 14,
       source: "whisper",
+      app: "Notion",
     },
   ],
 };
@@ -128,27 +140,43 @@ if (new URLSearchParams(location.search).has("full")) fillSamples();
 function fillSamples() {
   const hour = 3600,
     day = 24 * hour;
-  const said = (text: string, ago: number, seconds: number) => ({
+  const said = (text: string, ago: number, seconds: number, app = "") => ({
+    app,
     id: id(),
     text,
     created_at: new Date((now() - ago) * 1000).toISOString(),
     duration_seconds: seconds,
     source: "whisper",
   });
+  value.history[0].text = "Can you move tomorrow’s stand-up to ten thirty?";
+  value.history[0].app = "WhatsApp";
   value.history.push(
-    said("Can you check why the build failed on the second try?", 1900, 5),
     said(
-      "The table needs one row per student, with the marks from both tests and a column for the average.",
-      4100,
-      9,
+      "Refactor the queue so failed jobs retry twice before they give up.",
+      1900,
+      6,
+      "VS Code",
     ),
-    said("Running ten minutes late, start without me.", day, 3),
+    said(
+      "Thanks, the build is green now. I’ll send the link tonight.",
+      4100,
+      5,
+      "Slack",
+    ),
+    said(
+      "Explain the difference between a left join and an inner join, with one small example.",
+      7100,
+      7,
+      "Chrome",
+    ),
+    said("Buy milk, bread and two notebooks.", day, 3, "Notepad"),
     said(
       "First point: the sensor reads every thirty seconds. Second point: it only sends when the value moves by more than two degrees, which is what keeps the battery alive for a month.",
       day + 2 * hour,
       17,
+      "Word",
     ),
-    said("Book the seminar hall for Thursday at four.", 3 * day, 4),
+    said("Book the seminar hall for Thursday at four.", 3 * day, 4, "Outlook"),
   );
   const task = (title: string, notes = "", due?: number, done = false) => ({
     id: id(),
@@ -204,6 +232,7 @@ if (state === "transcribing") {
   value.runtime.working = value.runtime.deferReminders = true;
   value.runtime.elapsedSeconds = 14;
   value.runtime.detail = "Turning your speech into text.";
+  value.runtime.target = { name: "VS Code", kind: "code" };
 }
 if (state === "failed") {
   value.runtime.status = "error";
@@ -255,8 +284,34 @@ if (state === "recording") {
     value.runtime.working =
     value.runtime.deferReminders =
       true;
-  value.runtime.elapsedSeconds = 14;
+  value.runtime.elapsedSeconds = 9;
   value.runtime.insertionStatus = "copy";
+  value.runtime.target = { name: "VS Code", kind: "code" };
+  if (!new URLSearchParams(location.search).has("silent"))
+    value.runtime.liveText =
+      "Add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it";
+}
+if (state === "result") {
+  setTimeout(() => {
+    value.runtime.latestText =
+      "add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it";
+    value.runtime.spokenText =
+      "Add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it.";
+    value.runtime.changedBy = "Relaxed for WhatsApp";
+    value.runtime.insertionStatus = "sent";
+    value.runtime.deliverySessionId = 2;
+    value.runtime.canPastePrevious = true;
+  }, 700);
+}
+if (state === "command") {
+  setTimeout(() => {
+    value.runtime.latestText = "Start a 25 minute timer.";
+    value.runtime.command = {
+      id: "sample",
+      kind: "timer",
+      message: "Timer started for 25 minutes",
+    };
+  }, 700);
 }
 if (
   new URLSearchParams(location.search).get("surface") === "island" &&
@@ -422,6 +477,14 @@ export async function previewRequest(
     value.runtime.deliveryPending = false;
     value.runtime.insertionStatus =
       method === "dictation.paste" ? "sent" : "copied";
+    return { ok: true };
+  }
+  if (method === "dictation.correct") {
+    value.runtime.latestText = String(p.text);
+    return { ok: true };
+  }
+  if (method === "command.undo") {
+    value.runtime.command = null;
     return { ok: true };
   }
   if (method === "bootstrap") {

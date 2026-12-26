@@ -146,7 +146,7 @@ export function ContestsPage() {
       {paged.footer}
       <div className="source-status">
         <p>
-          The floating pill reminds you {planner.preferences.contest_minutes}{" "}
+          The floating window reminds you {planner.preferences.contest_minutes}{" "}
           minutes before a contest and when it starts.
         </p>
         {planner.sources.map((source) => (

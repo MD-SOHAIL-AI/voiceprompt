@@ -1,4 +1,4 @@
-# VoicePrompt 0.9.0
+# VoicePrompt 2.0
 
 A complete redesign: every screen, the logo and the floating window are new, and
 dictation got more comfortable and more reliable.
@@ -6,7 +6,7 @@ dictation got more comfortable and more reliable.
 ## Update your app
 
 Open **Settings → Check for updates**, choose **Update now**, then select
-**Restart to update**. New installations use **VoicePrompt-Setup-0.9.0-x64.exe**
+**Restart to update**. New installations use **VoicePrompt-Setup-2.0.0-x64.exe**
 from this release. Your settings, chosen model, history, dictionary, tasks,
 timers, alarms and downloaded models are kept.
 
@@ -67,7 +67,7 @@ The release checks run on hosted Windows computers and include the packaged app,
 an upgrade from 0.8.0 and a return to it. They have no microphone, keyboard or
 graphics processor, so the look and speed of the pill on real AMD, Intel or NVIDIA
 graphics, Esc on a physical keyboard, and mixed display scales are unverified. See
-the [release record](release-acceptance-0.9.0.md).
+the [release record](release-acceptance-2.0.0.md).
 
 Windows binaries remain **unsigned by a Windows publisher** and may show a
 SmartScreen warning. The app still verifies the update signature, installer size

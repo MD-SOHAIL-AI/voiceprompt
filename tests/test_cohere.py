@@ -125,6 +125,18 @@ class CohereTests(unittest.TestCase):
         self.assertTrue(all(len(piece) <= PIECE_SECONDS * SAMPLE_RATE for piece in pieces))
         self.assertEqual(text.split(), [f"piece{n + 2}" for n in range(len(pieces))])
 
+    def test_a_pause_is_used_to_finish_early_without_losing_samples(self):
+        engine = Engine(); backend = self.backend(engine)
+        audio = speech(13)
+        audio[4 * SAMPLE_RATE:5 * SAMPLE_RATE] = 0  # Too early to be worth a piece.
+        audio[10 * SAMPLE_RATE:11 * SAMPLE_RATE] = 0
+        backend.begin_session()
+        for offset in range(0, len(audio), 1600): backend.accept_audio(audio[offset:offset + 1600])
+        self.assertEqual(len(engine.audio), 2)
+        self.assertAlmostEqual(len(engine.audio[1][1]) / SAMPLE_RATE, 10.2, delta=.11)
+        backend.finish_session()
+        np.testing.assert_array_equal(np.concatenate([piece for _, piece in engine.audio[1:]]), audio)
+
     def test_cut_is_never_before_the_earliest_point(self):
         audio = speech(PIECE_SECONDS); audio[:SAMPLE_RATE * 5] = 0
         self.assertGreaterEqual(quiet_cut(audio), EARLIEST_CUT_SECONDS * SAMPLE_RATE)

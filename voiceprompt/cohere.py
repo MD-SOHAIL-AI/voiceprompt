@@ -18,6 +18,9 @@ SAMPLE_RATE = 16000
 PIECE_SECONDS = 24          # Longest audio decoded at once; the model accepts 35 s.
 EARLIEST_CUT_SECONDS = 14   # Never leave the model a needlessly short piece.
 QUIET_WINDOW = SAMPLE_RATE // 5
+PAUSE_AFTER_SECONDS = 9     # From here on, recognize a piece as soon as the speaker pauses.
+PAUSE_FRAMES = 20           # 400 ms, in 20 ms frames.
+PAUSE_LEVEL = 0.1           # Relative to the loud parts of the same piece.
 MINIMUM_SAMPLES = SAMPLE_RATE  # Very short clips are padded; the model invents words for them.
 SILENCE_LEVEL = 0.0015
 WARMUP_WORDS = {"gardening", "pleasant", "place", "think", "people"}
@@ -44,13 +47,24 @@ def quiet_cut(audio: np.ndarray) -> int:
     return int(start + quietest + QUIET_WINDOW // 2)
 
 
-def is_silent(audio: np.ndarray) -> bool:
+def _levels(audio: np.ndarray) -> np.ndarray:
+    """Loudness of each 20 ms, aligned to the end of the audio."""
     frame = SAMPLE_RATE // 50
-    usable = len(audio) // frame * frame
-    if not usable:
-        return True
-    levels = np.sqrt(np.mean(np.square(audio[:usable].reshape(-1, frame), dtype=np.float64), axis=1))
-    return bool(levels.max() < SILENCE_LEVEL)
+    aligned = audio[len(audio) % frame:]
+    return np.sqrt(np.mean(np.square(aligned.reshape(-1, frame), dtype=np.float64), axis=1))
+
+
+def is_silent(audio: np.ndarray) -> bool:
+    levels = _levels(audio)
+    return not len(levels) or bool(levels.max() < SILENCE_LEVEL)
+
+
+def pause_cut(audio: np.ndarray) -> int:
+    """The middle of a pause at the end of the audio, or 0 while speech goes on."""
+    levels = _levels(audio)
+    if levels[-PAUSE_FRAMES:].max() >= PAUSE_LEVEL * np.percentile(levels, 90):
+        return 0
+    return len(audio) - PAUSE_FRAMES * (SAMPLE_RATE // 50) // 2
 
 
 class CohereTranscriber:
@@ -138,9 +152,15 @@ class CohereTranscriber:
         self._pending = np.concatenate((self._pending, audio))
         maximum = PIECE_SECONDS * SAMPLE_RATE
         while len(self._pending) >= maximum:
-            cut = quiet_cut(self._pending[:maximum])
-            piece, self._pending = self._pending[:cut], self._pending[cut:].copy()
-            self._append(piece)
+            self._take(quiet_cut(self._pending[:maximum]))
+        if len(self._pending) >= PAUSE_AFTER_SECONDS * SAMPLE_RATE:
+            cut = pause_cut(self._pending)
+            if cut:
+                self._take(cut)
+
+    def _take(self, cut: int) -> None:
+        piece, self._pending = self._pending[:cut], self._pending[cut:].copy()
+        self._append(piece)
 
     def _append(self, audio: np.ndarray) -> None:
         import transcribe_cpp

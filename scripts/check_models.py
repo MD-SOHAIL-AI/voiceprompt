@@ -26,6 +26,8 @@ from voiceprompt.config import Settings  # noqa: E402
 from voiceprompt.model_library import ModelLibrary  # noqa: E402
 from voiceprompt.resources import memory_metrics  # noqa: E402
 
+# What the clip says, as a sanity threshold only. It was transcribed by a model and
+# checked by no one, so it cannot rank models against each other.
 REFERENCE = ("because i love everything while doing gardening it is a pleasant place where i sit and think about the "
              "people and whatever it may be so it is a pleasant place where i sit and i usually used to talk with "
              "mother family or whatever it may be").split()

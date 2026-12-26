@@ -26,7 +26,7 @@ a = Analysis([str(root / 'voiceprompt/engine_entry.py')], pathex=[str(root)], bi
         'pynput.mouse._win32', '_cffi_backend'],
     excludes=['PySide6', 'shiboken6', 'tkinter', 'voiceprompt.desktop', 'voiceprompt.planner_ui',
         'voiceprompt.settings_ui', 'voiceprompt.theme', 'voiceprompt.evaluate', 'pyautogui',
-        'pystray', 'matplotlib', 'audiolab', 'torch', 'tensorflow', 'transformers', 'scipy', 'IPython', 'pytest'], noarchive=False)
+        'pystray', 'matplotlib', 'PIL', 'audiolab', 'torch', 'tensorflow', 'transformers', 'scipy', 'IPython', 'pytest'], noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='VoicePromptEngine', debug=False,
     bootloader_ignore_signals=False, strip=False, upx=False, console=True,

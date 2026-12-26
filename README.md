@@ -8,17 +8,18 @@ Hold **Right Ctrl**, speak, then release. VoicePrompt finishes the complete reco
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 0.7.1](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v0.7.1)
-delivers the model library, recording completeness checks and clipboard delivery
-fixes through the signed in-app update channel once the release workflow publishes it.
+[VoicePrompt 0.8.0](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v0.8.0)
+adds Cohere Transcribe 2 Nano, frees model memory when idle and fixes lost words
+after a cancelled recording, through the signed in-app update channel once the
+release workflow publishes it.
 On installed versions 0.6.1 or later, open **Settings → Check for updates**, choose
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-0.7.1.md) for installation and validation limits.
+[release notes](docs/release-notes-0.8.0.md) for installation and validation limits.
 
-The stable release version is **0.7.1**, newer than 0.7.1 RC 1 and earlier 0.7.0
-test builds. See the [release record](docs/release-acceptance-0.7.1.md) for automated
+The stable release version is **0.8.0**, newer than 0.7.1. See the
+[release record](docs/release-acceptance-0.8.0.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 
@@ -55,7 +56,7 @@ and update both windows. **Show floating island** hides or reveals it;
 expanded island offers the same control. The Island transparency slider ranges from Solid to 25% transparent; text and controls remain opaque. With pinning off, active recordings,
 timers, alarms and pending reminders still keep the island visible.
 
-1. In 0.7.1, open **Settings → Models**, download a model, then choose **Use model**. Choose a microphone and use **Check microphone**. Version 0.6.3 uses its earlier model preparation controls.
+1. Open **Settings → Models**, download a model, then choose **Use model**. Choose a microphone and use **Check microphone**.
 2. Wait for **Ready to dictate**.
 3. Put the cursor in the destination application.
 4. Hold Right Ctrl, speak, and release. Settings also offers press-to-start/stop mode and alternative keys.
@@ -65,6 +66,10 @@ Recordings support five minutes, with an elapsed timer and a warning during the 
 
 Failed recognition can be retried from memory. This audio is cleared when recovered, discarded, replaced by another recording, or on exit; it is never automatically written to disk. Audio with microphone frame drops is never pasted as a complete recording. Cancel ends the session without inserting text.
 
+After 15 minutes without dictation, VoicePrompt ends the speech model and returns
+its memory to Windows. The next recording starts at once and keeps your words while
+the model reloads. Change this in **Settings → Free model memory when idle**.
+
 If recognition returns no text, the recording is also kept for **Retry recording**.
 If recording keys or modifiers remain held for two seconds after recognition, the
 text becomes available to copy and the app can accept another recording.
@@ -72,7 +77,7 @@ text becomes available to copy and the app can accept another recording.
 ## What is included
 
 - Dictation, local transcript history, custom dictionary, microphone setup, tray, and a floating status indicator.
-- Existing Whisper, Moonshine, Parakeet, and Nemotron recognition options. New profiles use Whisper base.en on CPU; existing choices are preserved.
+- Whisper, Moonshine, Parakeet, Nemotron, and Cohere recognition options. New profiles use Whisper base.en on CPU; existing choices are preserved.
 - Tasks with notes and reminders; activity timers of any duration; configurable Pomodoro cycles.
 - One-time and repeating alarms, dismiss/snooze reminders, and a pending-reminders inbox.
 - Codeforces, LeetCode, CodeChef, and AtCoder contest schedules. Codeforces needs no key; other platforms use your CLIST credentials through **Contests → Connect CLIST**.

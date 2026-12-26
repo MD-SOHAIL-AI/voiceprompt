@@ -12,7 +12,7 @@ pynput==1.8.2
 PySide6-Essentials==6.10.3
 Pillow>=13.0.0
 certifi>=2026.10.19
-filelock>=4.2.1
+filelock>=4.3.0
 platformdirs>=4.2.0
 keyring>=25.6,<26
 tzdata>=2025.2

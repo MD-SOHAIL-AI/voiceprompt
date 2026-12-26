@@ -5,10 +5,13 @@ import threading
 from typing import Protocol
 
 import numpy as np
-from faster_whisper import WhisperModel
 
 from voiceprompt.config import Settings
 from voiceprompt.downloads import report_progress
+
+# Imported on first use: every engine's worker loads this module, and only
+# Whisper should pay for its runtime.
+WhisperModel = None
 
 
 class TranscriptionBackend(Protocol):
@@ -56,7 +59,7 @@ class LocalTranscriber:
         self._texts = []
         self._hotwords: str | None = None
         self._warmed = False
-        self._model: WhisperModel | None = None
+        self._model = None
         self._lock = threading.Lock()
 
     def preload(self) -> None:
@@ -144,7 +147,7 @@ class LocalTranscriber:
         text = " ".join(segment.text.strip() for segment in segments).strip()
         return re.sub(r"\s+", " ", text)
 
-    def _get_model(self) -> WhisperModel:
+    def _get_model(self):
         with self._lock:
             if self._model is None:
                 try:
@@ -159,8 +162,11 @@ class LocalTranscriber:
                     self.loaded_model = self.fallback_model_name
             return self._model
 
-    def _load_model(self, model_name: str) -> WhisperModel:
-        return WhisperModel(
+    def _load_model(self, model_name: str):
+        model_class = WhisperModel
+        if model_class is None:
+            from faster_whisper import WhisperModel as model_class
+        return model_class(
             model_name,
             device=self.device,
             compute_type=self.compute_type,
@@ -290,6 +296,10 @@ def create_transcriber(settings: Settings) -> TranscriptionBackend:
         from voiceprompt.parakeet import ParakeetTranscriber
 
         return ParakeetTranscriber(cpu_threads=settings.cpu_threads, model_directory=getattr(settings, 'model_directory', ''))
+    if settings.backend == "cohere":
+        from voiceprompt.cohere import CohereTranscriber
+
+        return CohereTranscriber(settings.nemotron_device, settings.cpu_threads, getattr(settings, 'model_directory', ''))
     if settings.backend == "moonshine":
         return MoonshineTranscriber(settings.streaming_model, getattr(settings, 'model_directory', ''))
     return LocalTranscriber(

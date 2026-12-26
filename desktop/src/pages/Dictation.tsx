@@ -35,6 +35,7 @@ export function DictationPage() {
           moonshine: `Moonshine ${settings.streaming_model}`,
           parakeet: "Parakeet English",
           nemotron: "Nemotron streaming",
+          cohere: "Cohere Transcribe 2 Nano",
         }[settings.backend];
   const previewValues = [
     0.2, 0.45, 0.6, 0.25, 0.8, 0.52, 0.3, 0.9, 0.65, 0.28, 0.75, 0.45, 0.2, 0.4,

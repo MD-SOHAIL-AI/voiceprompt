@@ -69,6 +69,26 @@ class ConfigMigrationTests(unittest.TestCase):
         self.assertEqual(settings.cpu_threads, 12)
         self.assertEqual(settings.capture_mode, "auto")
 
+    def test_updating_from_0_7_1_keeps_the_chosen_model_and_adds_idle_release(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            old = {"config_version": 8, "backend": "nemotron", "selected_model_id": "nemotron-q8", "nemotron_device": "vulkan",
+                   "hotkey": "f8", "cpu_threads": 6, "onboarding_completed": True}
+            path.write_text(json.dumps(old))
+            settings = load_settings(path)
+            self.assertEqual({key: getattr(settings, key) for key in old}, old)
+            self.assertEqual(settings.idle_unload_minutes, 15)
+            for saved, expected in ((0, 0), (30, 30), (7, 15), ("5", 15), (True, 15)):
+                path.write_text(json.dumps({**old, "idle_unload_minutes": saved}))
+                self.assertEqual(load_settings(path).idle_unload_minutes, expected)
+
+    def test_cohere_choice_survives_a_restart_and_rejects_other_languages(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            path.write_text(json.dumps({"config_version": 8, "backend": "cohere", "selected_model_id": "cohere-nano-q4", "language": "fr"}))
+            settings = load_settings(path)
+        self.assertEqual((settings.backend, settings.selected_model_id, settings.language), ("cohere", "cohere-nano-q4", "en"))
+
     def test_parakeet_settings_migrate_and_retain_whisper_options(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"

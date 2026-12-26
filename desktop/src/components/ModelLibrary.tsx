@@ -26,6 +26,7 @@ export function ModelLibrary() {
   const working = useApp((s) => s.runtime?.working ?? false);
   const preparing = useApp((s) => s.runtime?.status === "loading model");
   const selected = useApp((s) => s.settings?.selected_model_id);
+  const graphics = useApp((s) => s.settings?.nemotron_device === "vulkan");
   const [library, setLibrary] = useState<Library | null>(null);
   const [catalog, setCatalog] = useState<CatalogStatus | null>(null);
   const [filter, setFilter] = useState("available");
@@ -88,7 +89,7 @@ export function ModelLibrary() {
           <div className="model-description">
             <strong>{model.name}{model.selected ? " · Selected" : ""}</strong>
             <p className="muted">{model.installed ? `${diskSize(model.diskBytes)} on disk` : model.hasFiles ? `${diskSize(model.diskBytes)} incomplete files · ${diskSize(model.downloadBytes)} full download` : `${diskSize(model.downloadBytes)} download`} · {model.languages.join(", ")} · {model.license}</p>
-            <small className="muted">{model.measurement?.peakRamMb ? `Peak worker RAM on this device: ${model.measurement.peakRamMb} MB` : model.ram_mb ? `Estimated RAM: ${model.ram_mb} MB` : "RAM not measured"} · {model.measurement?.lastFinishSeconds !== undefined ? `Last transcript finished in ${model.measurement.lastFinishSeconds}s` : model.performance ?? "Performance not measured"}{model.ownership === "shared" ? " · Shared cache" : ""}</small>
+            <small className="muted">{model.measurement?.peakRamMb ? `Peak RAM on this device: ${model.measurement.peakRamMb} MB${graphics && ["nemotron", "cohere"].includes(model.engine) ? ", plus graphics memory" : ""}` : model.ram_mb ? `Estimated RAM: ${model.ram_mb} MB` : "RAM not measured"} · {model.measurement?.lastFinishSeconds !== undefined ? `Last transcript finished in ${model.measurement.lastFinishSeconds}s` : model.performance ?? "Performance not measured"}{model.ownership === "shared" ? " · Shared cache" : ""}</small>
           </div>
           <div className="button-row">
             {!model.compatible ? <span className="muted">App update required</span> : model.installed ?

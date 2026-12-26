@@ -12,7 +12,6 @@ from pathlib import Path
 
 import numpy as np
 
-from voiceprompt.config import config_dir
 
 
 def run_worker(handle: int):
@@ -48,6 +47,10 @@ def run_worker(handle: int):
                         importlib.import_module("sherpa_onnx")
                     elif backend.backend_name == "moonshine":
                         importlib.import_module("moonshine_voice.transcriber")
+                    elif backend.backend_name == "whisper":
+                        importlib.import_module("faster_whisper")
+                    elif backend.backend_name == "cohere":
+                        importlib.import_module("transcribe_cpp").backends()
                     value = {"backend": backend.backend_name, "streaming": backend.streaming}
                 elif command == "options":
                     backend.update_options(*argument)
@@ -83,6 +86,18 @@ class ManagedTranscriber:
         self._active = False
         self._deadline = None
         self._lifecycle = threading.RLock()
+        self._prepared = False  # The model has loaded here before, so it can be reloaded on demand.
+        self._closed = False
+        self._graphics_failure = ""
+
+    @property
+    def prepared(self):
+        return self._prepared
+
+    @property
+    def asleep(self):
+        """A prepared model whose memory was released; the next recording reloads it."""
+        return self._prepared and not self.loaded_model
 
     def _start(self):
         with self._lifecycle:
@@ -90,6 +105,7 @@ class ManagedTranscriber:
 
     def _start_locked(self):
         self._deadline = None
+        self._closed = False
         if self._process is not None and self._process.poll() is None:
             return
         self.interrupt()
@@ -147,10 +163,15 @@ class ManagedTranscriber:
                     _, value, model, fallback = reply
                     if connection is not self._connection:
                         raise RuntimeError("This speech operation was cancelled.")
-                    self.loaded_model, self.fallback_reason = model, fallback
+                    self.loaded_model, self.fallback_reason = model, fallback or self._graphics_failure
                     return value
                 raise RuntimeError("The speech worker stopped responding. Prepare the model again.")
             except (EOFError, BrokenPipeError, OSError) as exc:
+                if connection is self._connection and self.settings.backend == "cohere" and self.settings.nemotron_device == "vulkan":
+                    # Nobody cancelled, so the graphics driver took the worker
+                    # down. Use the CPU until the model or its device is changed.
+                    self.settings.nemotron_device = "cpu"
+                    self._graphics_failure = "Graphics processing stopped unexpectedly; using the CPU"
                 self._interrupt_connection(connection)
                 raise RuntimeError("The speech worker stopped. Free some memory, then prepare the model or retry.") from exc
             except Exception:
@@ -171,14 +192,53 @@ class ManagedTranscriber:
         self._deadline = deadline
 
     def preload(self):
+        failure = self._graphics_failure
         self._start()
-        self._exchange("preload", timeout=1800)
+        try:
+            self._exchange("preload", timeout=1800)
+        except RuntimeError:
+            if self._graphics_failure == failure:
+                raise
+            self._start()  # The first graphics crash; load once more on the CPU.
+            self._exchange("preload", timeout=1800)
+        self._prepared = True
+
+    def sleep(self):
+        """Detach an idle worker at once; the returned call ends it and frees its memory."""
+        with self._lifecycle:
+            if not self._prepared or self._process is None or self._active:
+                return None
+            process, connection = self._process, self._connection
+            self._process = self._connection = None
+            self.loaded_model = ""
+        return lambda: self._terminate(process, connection)
+
+    def wake(self):
+        """Reload a sleeping model. Safe to call from a background thread."""
+        with self._lock:
+            with self._lifecycle:
+                if self._closed or not self._prepared:
+                    return
+                if self.loaded_model and self._process is not None and self._process.poll() is None:
+                    return
+                failure = self._graphics_failure
+                self._start_locked()
+            try:
+                self._exchange("preload", timeout=180)
+            except RuntimeError:
+                if self._graphics_failure == failure:
+                    raise
+                with self._lifecycle:
+                    self._start_locked()
+                self._exchange("preload", timeout=180)
 
     def begin_session(self, hotwords=None):
         self._deadline = None
         self._pending = np.empty(0, dtype=np.float32)
         self._active = False
-        self._exchange("begin_session", hotwords)
+        with self._lock:
+            self.wake()
+            self._exchange("begin_session", hotwords)
         self._active = True
 
     def accept_audio(self, audio):
@@ -230,6 +290,10 @@ class ManagedTranscriber:
         self._active = False
         self._pending = np.empty(0, dtype=np.float32)
         self.loaded_model = ""
+        self._terminate(process, connection)
+
+    @staticmethod
+    def _terminate(process, connection):
         if process is not None and process.poll() is None:
             process.terminate()
             try:
@@ -241,7 +305,10 @@ class ManagedTranscriber:
             connection.close()
 
     def close(self):
-        self.interrupt()
+        with self._lifecycle:
+            self._closed = True
+            self._prepared = False
+            self.interrupt()
 
 
 def create_managed_transcriber(settings):

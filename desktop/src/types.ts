@@ -21,7 +21,7 @@ export interface Settings {
   selected_model_id: string;
   config_version: number;
   onboarding_completed: boolean;
-  backend: "whisper" | "moonshine" | "parakeet" | "nemotron";
+  backend: "whisper" | "moonshine" | "parakeet" | "nemotron" | "cohere";
   nemotron_device: "cpu" | "vulkan";
   streaming_model: "tiny" | "small";
   cpu_threads: number;
@@ -35,6 +35,7 @@ export interface Settings {
   compute_type: string;
   beam_size: number;
   preload_model: boolean;
+  idle_unload_minutes: number;
   paste_injection: boolean;
   preserve_clipboard: boolean;
   startup_on_boot: boolean;

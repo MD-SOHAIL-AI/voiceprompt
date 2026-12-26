@@ -159,6 +159,21 @@ export function SettingsPage() {
             checked={form.preload_model}
             onChange={(value) => set("preload_model", value)}
           />
+          <Field
+            label="Free model memory when idle"
+            hint="Gives the speech model's RAM back to Windows. Your next recording starts at once and finishes after the model reloads."
+          >
+            <select
+              value={String(form.idle_unload_minutes)}
+              onChange={(e) => set("idle_unload_minutes", Number(e.target.value))}
+            >
+              <option value="5">After 5 minutes</option>
+              <option value="15">After 15 minutes</option>
+              <option value="30">After 30 minutes</option>
+              <option value="60">After 1 hour</option>
+              <option value="0">Never</option>
+            </select>
+          </Field>
           <Toggle
             label="Start after Windows sign-in"
             checked={form.startup_on_boot}
@@ -197,8 +212,8 @@ export function SettingsPage() {
                 />
               </Field>
               {form.backend === "moonshine" && <p className="muted">Moonshine {saved.streaming_model}. Choose a different model in the library.</p>}
-              {select("nemotron_device", "Nemotron device", [
-                ["vulkan", "Vulkan"],
+              {select("nemotron_device", "Nemotron and Cohere device", [
+                ["vulkan", "Graphics (Vulkan)"],
                 ["cpu", "CPU"],
               ])}
               {select("device", "Whisper device", [
@@ -218,12 +233,12 @@ export function SettingsPage() {
                 ["wasapi", "WASAPI"],
                 ["mme", "MME"],
               ])}
-              <Field label="Whisper / Parakeet CPU threads">
+              <Field label="CPU threads (Whisper, Parakeet, Cohere)">
                 <input
                   type="number"
                   min="1"
                   max="12"
-                  disabled={!["whisper", "parakeet"].includes(form.backend)}
+                  disabled={!["whisper", "parakeet", "cohere"].includes(form.backend)}
                   value={form.cpu_threads}
                   onChange={(e) => set("cpu_threads", Number(e.target.value))}
                 />
@@ -257,7 +272,7 @@ export function SettingsPage() {
               onChange={(value) => set("noise_suppression", value)}
             />
             <p className="muted">
-              Moonshine, Parakeet, and Nemotron use English recognition.
+              Moonshine, Parakeet, Nemotron, and Cohere use English recognition.
               Existing downloaded models are preserved.
             </p>
           </details>

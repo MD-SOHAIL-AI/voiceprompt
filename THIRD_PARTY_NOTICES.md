@@ -24,6 +24,12 @@ dependencies, native libraries, model weights, or bundled public warmup speech.
   https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
 - Parakeet model weights: see their model-specific terms at
   https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+- transcribe.cpp and its bundled ggml libraries: MIT. Source and notices:
+  https://github.com/handy-computer/transcribe.cpp
+- Cohere Transcribe 2 Nano model weights: Apache-2.0, by Cohere Labs, converted
+  to GGUF by the transcribe.cpp project. Model sources:
+  https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano and
+  https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
 - RNNoise native library: BSD-3-Clause; the optional pyrnnoise distribution and
   all third-party components retain their respective licenses.
 - NumPy, soxr, sounddevice/PortAudio, Pillow, pynput, keyring, and other Python

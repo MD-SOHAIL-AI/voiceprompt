@@ -68,6 +68,8 @@ soxr==1.1.0
 sympy==1.14.0
 tokenizers==0.23.2
 tqdm==4.70.1
+transcribe-cpp==0.6.0
+transcribe-cpp-native==0.6.0
 typing_extensions==4.16.0
 tzdata==2026.5
 urllib3==2.8.0

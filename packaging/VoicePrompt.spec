@@ -9,10 +9,11 @@ datas = [(str(root / 'voiceprompt' / 'assets'), 'voiceprompt/assets'),
 if (root / 'build' / 'licenses').exists():
     datas.append((str(root / 'build' / 'licenses'), 'licenses'))
 binaries = []
-for package in ('faster_whisper', 'ctranslate2', 'moonshine_voice', 'sherpa_onnx', 'soxr', 'tzdata'):
+for package in ('faster_whisper', 'ctranslate2', 'moonshine_voice', 'sherpa_onnx', 'transcribe_cpp', 'transcribe_cpp_native', 'soxr', 'tzdata'):
     datas += collect_data_files(package)
     binaries += collect_dynamic_libs(package)
 for distribution in ('faster-whisper', 'ctranslate2', 'moonshine-voice', 'sherpa-onnx', 'sherpa-onnx-core',
+                     'transcribe-cpp', 'transcribe-cpp-native',
                      'huggingface-hub', 'keyring', 'PySide6-Essentials', 'shiboken6', 'numpy', 'soxr'):
     datas += copy_metadata(distribution)
 
@@ -26,8 +27,8 @@ if noise:
 a = Analysis([str(root / 'VoicePrompt.pyw')], pathex=[str(root)],
     binaries=binaries, datas=datas,
     hiddenimports=['voiceprompt.desktop', 'voiceprompt.backend_process', 'voiceprompt.smoke',
-                   'voiceprompt.transcriber', 'voiceprompt.parakeet', 'voiceprompt.nemotron',
-                   'moonshine_voice', 'sherpa_onnx',
+                   'voiceprompt.transcriber', 'voiceprompt.parakeet', 'voiceprompt.nemotron', 'voiceprompt.cohere',
+                   'moonshine_voice', 'sherpa_onnx', 'transcribe_cpp', 'transcribe_cpp_native', 'transcribe_cpp_native._contract',
                    'keyring.backends.Windows', 'pynput.keyboard._win32', 'pynput.mouse._win32',
                    '_cffi_backend'],
     excludes=['tkinter', 'voiceprompt.planner_ui', 'voiceprompt.settings_ui', 'voiceprompt.theme',

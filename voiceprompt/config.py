@@ -24,6 +24,9 @@ UNSAFE_LEGACY_REPLACEMENTS = {
 }
 
 BALANCED_MODEL = "Systran/faster-distil-whisper-small.en"
+BACKENDS = ("whisper", "nemotron", "cohere", "parakeet", "moonshine")
+ENGLISH_BACKENDS = frozenset({"nemotron", "cohere", "parakeet", "moonshine"})
+IDLE_UNLOAD_MINUTES = (0, 5, 15, 30, 60)  # 0 keeps the model loaded.
 
 
 @dataclass
@@ -45,6 +48,7 @@ class Settings:
     compute_type: str = "int8"
     beam_size: int = 3
     preload_model: bool = True
+    idle_unload_minutes: int = 15
     paste_injection: bool = True
     preserve_clipboard: bool = True
     startup_on_boot: bool = False
@@ -129,8 +133,10 @@ def load_settings(path: Path | None = None, *, migration_backup=True) -> Setting
         settings.max_history = max(0, min(500, int(settings.max_history)))
     except (TypeError, ValueError):
         settings.max_history = 50
-    if settings.backend not in {"whisper", "moonshine", "parakeet", "nemotron"}:
+    if settings.backend not in BACKENDS:
         settings.backend = "whisper"
+    if type(settings.idle_unload_minutes) is not int or settings.idle_unload_minutes not in IDLE_UNLOAD_MINUTES:
+        settings.idle_unload_minutes = 15
     if settings.nemotron_device not in {"vulkan", "cpu"}:
         settings.nemotron_device = "vulkan"
     if settings.streaming_model not in {"small", "tiny"}:
@@ -142,7 +148,7 @@ def load_settings(path: Path | None = None, *, migration_backup=True) -> Setting
     except (TypeError, ValueError):
         settings.cpu_threads = 4
     settings.microphone = str(settings.microphone or "")
-    if settings.backend in {"moonshine", "parakeet", "nemotron"}:
+    if settings.backend in ENGLISH_BACKENDS:
         settings.language = "en"
     normalized_replacements = {
         str(source).strip(): str(target).strip()
@@ -204,7 +210,7 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
         if isinstance(default, str) and (not isinstance(value, str) or len(value) > 512):
             raise ValueError(f"Invalid value for {name}.")
     choices = {
-        "backend": {"whisper", "moonshine", "parakeet", "nemotron"},
+        "backend": set(BACKENDS),
         "hotkey": {"right_ctrl", "left_ctrl", "right_alt", "left_alt", "f8", "f9"},
         "capture_mode": {"auto", "wasapi", "mme"}, "recording_mode": {"ptt", "toggle"},
         "nemotron_device": {"cpu", "vulkan"}, "streaming_model": {"tiny", "small"},
@@ -213,6 +219,8 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
     for name, allowed in choices.items():
         if getattr(result, name) not in allowed:
             raise ValueError(f"Choose a supported {name.replace('_', ' ')}.")
+    if type(result.idle_unload_minutes) is not int or result.idle_unload_minutes not in IDLE_UNLOAD_MINUTES:
+        raise ValueError("Choose a supported time for freeing model memory.")
     for name, low, high in (("config_version", 8, 8), ("cpu_threads", 1, 12), ("beam_size", 1, 10),
                              ("max_history", 0, 500), ("pill_position_x", -100000, 100000), ("pill_position_y", -100000, 100000)):
         value = getattr(result, name)
@@ -230,6 +238,8 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
 def legacy_model_id(settings):
     if settings.backend == 'nemotron':
         return 'nemotron-q8'
+    if settings.backend == 'cohere':
+        return 'cohere-nano-q4'
     if settings.backend == 'parakeet':
         return 'parakeet-v2-int8'
     if settings.backend == 'moonshine':

@@ -311,18 +311,33 @@ function useFocusLoss(active: boolean, onLoss: () => void) {
   callback.current = onLoss;
   useEffect(() => {
     if (!active || !isNative()) return;
+    const window = getCurrentWindow();
     let closed = false,
+      // Windows can report the end of an earlier focus just after the panel
+      // opens. Only a focus that the panel really had can be lost.
+      held = false,
+      timer: ReturnType<typeof setTimeout>,
       off: (() => void) | undefined;
-    void getCurrentWindow()
+    void window
       .onFocusChanged(({ payload }) => {
-        if (!payload) callback.current();
+        clearTimeout(timer);
+        if (payload) held = true;
+        else if (held)
+          timer = setTimeout(() => {
+            void window.isFocused().then((focused) => {
+              if (!closed && !focused) callback.current();
+            });
+          }, 120);
       })
-      .then((dispose) => {
-        if (closed) dispose();
-        else off = dispose;
-      });
+      .then(async (dispose) => {
+        if (closed) return dispose();
+        off = dispose;
+        held ||= await window.isFocused();
+      })
+      .catch(() => undefined);
     return () => {
       closed = true;
+      clearTimeout(timer);
       off?.();
     };
   }, [active]);

@@ -3323,8 +3323,8 @@ details.settings-section > * + * {
   white-space: nowrap;
 }
 .island-digits {
-  margin: 4px 0 12px;
-  font-size: 62px;
+  margin: 2px 0 10px;
+  font-size: 56px;
   font-family: var(--display);
   font-weight: 700;
   line-height: 1;
@@ -3344,7 +3344,7 @@ details.settings-section > * + * {
   grid-template-columns: 1fr;
 }
 .next-alarm {
-  margin-top: 14px;
+  margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }

@@ -1,12 +1,12 @@
 const fs = require("fs"), { chromium } = require("playwright");
 fs.mkdirSync("out", { recursive: true });
 (async () => {
-  const b = await chromium.launch(); const log = [];
+  const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }); const log = [];
   for (const f of fs.readdirSync(".").filter((f) => /^d-.*\.html$/.test(f))) {
     const p = await b.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 2 });
     p.on("pageerror", (e) => log.push(f + " " + e.message));
     p.on("console", (m) => m.type() === "error" && log.push(f + " " + m.text()));
-    await p.goto("file://" + process.cwd() + "/" + f);
+    p.setDefaultTimeout(90000); await p.goto("file://" + process.cwd() + "/" + f);
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(500);
     for (const e of await p.$$("[data-shot]")) {

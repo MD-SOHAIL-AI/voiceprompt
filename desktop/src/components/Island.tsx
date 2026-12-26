@@ -144,14 +144,13 @@ export function Island() {
   // Text that still needs a place goes first. A reminder waits its turn, though
   // never for long.
   const undelivered = kind === "delivery";
-  const [holding, setHolding] = useState(true);
+  const [heldLongEnough, setHeldLongEnough] = useState(-1);
   useEffect(() => {
-    setHolding(undelivered);
     if (!undelivered) return;
-    const timer = setTimeout(() => setHolding(false), 20_000);
+    const timer = setTimeout(() => setHeldLongEnough(sessionId ?? 0), 20_000);
     return () => clearTimeout(timer);
   }, [undelivered, sessionId]);
-  const waiting = undelivered && holding;
+  const waiting = undelivered && heldLongEnough !== (sessionId ?? 0);
   useEffect(() => {
     if (view !== "compact" || !connected || !enabled || waiting) return;
     const candidates = unseenNotices(hub, deferred).filter(

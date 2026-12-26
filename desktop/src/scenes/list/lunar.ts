@@ -2,9 +2,9 @@ import type { ShaderScene } from "../types";
 
 const scene: ShaderScene = {
   kind: "shader",
-  pose: ({ x, y, r }) => [x(886), y(232), r(138), 0.66],
+  pose: ({ x, y, r }) => [x(866), y(286), r(132), 0.68],
   pillPose: [150, 17, 11, 0.66],
-  focus: { x: 886, y: 232, zoom: 0.62 },
+  focus: { x: 866, y: 286, zoom: 0.62 },
   code: /* glsl */ `
 float cr(vec2 p) {
   float h=0.;

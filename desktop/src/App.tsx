@@ -71,7 +71,8 @@ export default function App() {
     connected = useApp((s) => s.connected),
     toast = useApp((s) => s.toast);
   const inbox = useApp((s) => s.inboxOpen);
-  const theme = useTheme();
+  const theme = useTheme(),
+    reading = useApp((s) => s.reading);
   const voice = useApp((s) =>
     s.runtime && isListening(s.runtime)
       ? "live"
@@ -118,7 +119,7 @@ export default function App() {
       {theme === "deck" && <DeckBody />}
       <Scene
         theme={theme}
-        place={home || !ready ? "home" : "page"}
+        place={!home && ready ? "page" : reading ? "reading" : "home"}
         voice={voice}
         sample={voice === "live" && isPreview() ? previewVoice : undefined}
       />

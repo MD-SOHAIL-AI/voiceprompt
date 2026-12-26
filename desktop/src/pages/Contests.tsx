@@ -101,8 +101,8 @@ export function ContestsPage() {
               <div className="contest-body">
                 <h3>{contest.name}</h3>
                 <p>
-                  {platformNames[contest.platform]} ·{" "}
-                  {Math.round((contest.end - contest.start) / 60)} min ·{" "}
+                  {platformNames[contest.platform]},{" "}
+                  {Math.round((contest.end - contest.start) / 60)} min,{" "}
                   {contest.start <= now
                     ? `ends ${untilText(contest.end - now)}`
                     : `starts ${untilText(contest.start - now)}`}
@@ -151,11 +151,11 @@ export function ContestsPage() {
         </p>
         {planner.sources.map((source) => (
           <p key={source.id}>
-            <strong>{source.id === "clist" ? "CLIST" : "Codeforces"}</strong> ·{" "}
+            <strong>{source.id === "clist" ? "CLIST" : "Codeforces"}</strong>{" "}
             {source.error ||
               `Updated ${dateTime(source.updated, planner.preferences.timezone)}`}
             {source.error && source.updated
-              ? ` · Cached schedule from ${dateTime(source.updated, planner.preferences.timezone)}`
+              ? `. Cached schedule from ${dateTime(source.updated, planner.preferences.timezone)}`
               : ""}
           </p>
         ))}

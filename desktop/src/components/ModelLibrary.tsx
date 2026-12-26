@@ -204,10 +204,10 @@ export function ModelLibrary() {
                     ? "English"
                     : model.languages.includes("multilingual")
                       ? "Many languages"
-                      : model.languages.join(", ")}{" "}
-                  · {model.license}
+                      : model.languages.join(", ")}
+                  , {model.license} license
                   {model.ownership === "shared"
-                    ? " · Shared with other apps"
+                    ? ", shared with other apps"
                     : ""}
                 </p>
                 <small>

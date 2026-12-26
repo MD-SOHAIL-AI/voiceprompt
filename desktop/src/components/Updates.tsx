@@ -54,7 +54,7 @@ export function Updates() {
       <h2 id="updates-title">Updates</h2>
       <p className="muted">
         Installed version {status?.installedVersion ?? "…"}
-        {status?.version ? ` · Version ${status.version} available` : ""}
+        {status?.version ? `. Version ${status.version} available` : ""}
       </p>
       <p role="status" aria-live="polite">
         {status?.message ||
@@ -72,7 +72,7 @@ export function Updates() {
             max={status.total || 1}
           />
           <span>
-            {progress}% · {(status.downloaded / 1000000).toFixed(1)} /{" "}
+            {progress}%, {(status.downloaded / 1000000).toFixed(1)} /{" "}
             {(status.total / 1000000).toFixed(1)} MB
           </span>
         </div>

@@ -5,7 +5,7 @@ export const themeGroups = [
   "Space",
   "Science",
   "Sci-fi",
-  "Machines",
+  "AI",
   "Retro",
   "Nature",
   "Craft",
@@ -428,7 +428,7 @@ const sources = {
   },
   neural: {
     name: "Neural",
-    group: "Machines",
+    group: "AI",
     layout: "side",
     font: ["Onest"],
     words: { size: 34, weight: 600, leading: 1.2, tracking: -0.03 },
@@ -442,7 +442,7 @@ const sources = {
   },
   latent: {
     name: "Latent",
-    group: "Machines",
+    group: "AI",
     layout: "side",
     font: ["Albert Sans"],
     words: { size: 36, weight: 700, leading: 1.2, tracking: -0.03 },
@@ -456,7 +456,7 @@ const sources = {
   },
   circuit: {
     name: "Circuit",
-    group: "Machines",
+    group: "AI",
     layout: "side",
     font: ["JetBrains Mono"],
     words: { size: 29, weight: 600, leading: 1.38, tracking: -0.05 },

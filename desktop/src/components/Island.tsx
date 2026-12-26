@@ -805,13 +805,23 @@ function VoiceTab() {
     text = useRuntime("latestText"),
     session = useRuntime("deliverySessionId"),
     canPaste = useRuntime("canPastePrevious");
-  const busy = working || action.pending;
+  const busy = working || action.pending,
+    theme = useTheme();
   return (
     <div className="island-voice">
-      <p className="island-status">
-        <strong>{statusLabels[status]}</strong>
-        <span>{engineName(settings)}</span>
-      </p>
+      <div className="island-status">
+        <Scene
+          pill
+          theme={theme}
+          voice={
+            status === "listening" ? "live" : working ? "busy" : "rest"
+          }
+        />
+        <p>
+          <strong>{statusLabels[status]}</strong>
+          <span>{engineName(settings)}</span>
+        </p>
+      </div>
       {(error || fatal || failedAudio) && (
         <div className="island-error" role="alert">
           <p>

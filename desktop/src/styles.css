@@ -633,16 +633,37 @@ summary {
   pointer-events: none;
 }
 .captions {
+  --scrim: var(--background);
   display: flex;
+  height: 74px;
+  padding-left: 80px;
+  background: radial-gradient(
+    farthest-side at 100% 0,
+    var(--scrim) 48%,
+    transparent
+  );
+  pointer-events: none;
+}
+/* These scenes are one plain colour behind the window buttons. */
+:is(
+    [data-theme="deck"],
+    [data-theme="vinyl"],
+    [data-theme="mixtape"],
+    [data-theme="kolam"],
+    [data-theme="metro"],
+    [data-theme="culture"]
+  )
+  .captions {
+  --scrim: transparent;
+}
+.captions > * {
   height: 40px;
-  overflow: hidden;
-  border-bottom-left-radius: var(--radius-large);
-  background: var(--background);
+  pointer-events: auto;
 }
 .update-shortcut.button {
-  align-self: center;
+  height: 28px;
   min-height: 28px;
-  margin: 0 4px 0 8px;
+  margin: 6px 4px 0 8px;
   background: var(--live);
   color: var(--live-ink);
   animation: rise 0.3s var(--ease);
@@ -704,8 +725,11 @@ summary {
 }
 /* Rift paints its own door, with the light falling on its edge. */
 [data-theme="rift"] .at-page .workspace {
+  bottom: 64px;
+  padding-bottom: 20px;
   background: none;
   box-shadow: none;
+  mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
 }
 .workspace > .notice {
   z-index: 2;
@@ -995,7 +1019,11 @@ summary {
   min-height: 0;
 }
 .words {
+  flex: 0 1 auto;
+  min-height: 1.3em;
   max-height: 100%;
+  margin-block: -0.14em;
+  padding-block: 0.14em;
   overflow-y: auto;
   color: var(--word-ink);
   font-family: var(--display);
@@ -1047,8 +1075,13 @@ summary {
   }
 }
 .home .hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 22px;
   color: var(--scene-muted);
-  line-height: 1.9;
+}
+.home-words > :not(.words) {
+  flex: none;
 }
 .home .hint kbd {
   color: var(--text);
@@ -1138,6 +1171,41 @@ summary {
   display: grid;
   align-content: start;
   gap: 6px;
+  transition:
+    opacity 0.3s,
+    transform 0.45s var(--ease),
+    visibility 0.3s;
+}
+/* While you talk, only your words matter. */
+:is(
+    [data-layout="side"],
+    [data-layout="top"],
+    [data-layout="low"],
+    [data-layout="tape"],
+    [data-theme="sunset"]
+  )
+  :is(.is-live, .is-busy)
+  .home-recent {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(18px);
+}
+/* Texts that do not fit whole move to a second column, which is clipped. */
+:is([data-layout="side"], [data-layout="centre"], [data-layout="tape"])
+  .home-recent,
+.home-ahead {
+  flex-flow: column wrap;
+  overflow: clip;
+  overflow-clip-margin: 12px;
+}
+:is([data-layout="side"], [data-layout="centre"], [data-layout="tape"])
+  .home-recent {
+  display: flex;
+}
+:is([data-layout="side"], [data-layout="centre"], [data-layout="tape"])
+  .home-recent
+  > button {
+  width: calc(100% + 20px);
 }
 .home-recent h2 {
   position: absolute;
@@ -1181,6 +1249,14 @@ summary {
   max-width: 560px;
   color: var(--text);
 }
+.trouble {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+[data-layout="centre"] .trouble {
+  align-items: center;
+}
 .fix-text {
   display: grid;
   gap: 12px;
@@ -1213,7 +1289,6 @@ summary {
   bottom: 70px;
   left: 44px;
   width: min(40%, 430px);
-  overflow: hidden;
 }
 /* Words across the top, recent texts in columns along the bottom */
 [data-layout="top"] .home-words {
@@ -1271,8 +1346,16 @@ summary {
 [data-layout="low"] .home-recent > button:nth-of-type(n + 3) {
   display: none;
 }
-[data-layout="low"] .home-words .hint {
-  line-height: 1.5;
+[data-layout="low"] :is(.is-live, .is-busy, .is-result) .home-words {
+  top: 58%;
+}
+[data-layout="low"] :is(.is-live, .is-busy) .home-status {
+  right: 44px;
+  bottom: 76px;
+  left: auto;
+}
+[data-layout="low"] .is-result .home-status {
+  display: none;
 }
 /* Words in the middle of the subject, with something on both sides */
 [data-layout="centre"] .home-words {
@@ -1284,7 +1367,7 @@ summary {
   text-align: center;
   transform: translateX(-50%);
 }
-[data-layout="centre"] .home-words .button-row {
+[data-layout="centre"] .home-words :is(.button-row, .hint) {
   justify-content: center;
 }
 [data-layout="centre"] .home-status {
@@ -1307,7 +1390,6 @@ summary {
   left: 28px;
   width: 25%;
   gap: 14px;
-  overflow: hidden;
 }
 .home-recent h2,
 .home-ahead h2 {
@@ -1324,21 +1406,23 @@ summary {
   top: 14%;
   right: 28px;
   bottom: 74px;
-  display: grid;
-  align-content: start;
+  display: flex;
   gap: 8px;
   width: 25%;
-  overflow: hidden;
   text-align: right;
 }
 .home-ahead h2:not(:first-child) {
   margin-top: 16px;
+}
+.home-ahead > * {
+  width: 100%;
 }
 .home-ahead button {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
+  width: calc(100% + 20px);
   margin: 0 -10px;
   padding: 7px 10px;
   border-radius: var(--radius);
@@ -1422,8 +1506,23 @@ summary {
 [data-theme="rift"] .is-rest .home-words .hint {
   max-width: 210px;
 }
-[data-theme="rift"] .is-rest .hint {
-  line-height: 1.45;
+[data-theme="rift"] .is-result .home-words {
+  width: 42%;
+}
+/* The doors stand wide open, so the sides keep to their foot. */
+[data-theme="rift"] :is(.is-live, .is-busy) .home-recent {
+  top: 48%;
+}
+[data-theme="rift"] :is(.is-live, .is-busy) .home-recent h2 {
+  display: none;
+}
+[data-theme="rift"] .voice-live .brand strong,
+[data-theme="rift"] .at-home.voice-live .captions > :not(:nth-last-child(-n + 3)) {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-theme="rift"] .at-home .captions {
+  --scrim: transparent;
 }
 [data-theme="rift"] .is-live .big-clock,
 [data-theme="rift"] .is-busy .big-clock {
@@ -1434,7 +1533,7 @@ summary {
   font-weight: 600;
   transform: translateX(-50%);
 }
-[data-theme="rift"] .brand strong {
+[data-theme="rift"] :is(.brand strong, .caption) {
   transition: opacity 0.3s;
 }
 /* Eclipse: the words live inside the dark sun */
@@ -1486,7 +1585,7 @@ summary {
   left: calc(71.7% - 100px);
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 24px;
   width: 200px;
   max-width: none;
   color: #fff3dc;
@@ -1506,6 +1605,9 @@ summary {
 }
 [data-theme="vinyl"] .home-recent {
   top: 57%;
+}
+[data-theme="lunar"] .home-words {
+  width: 56%;
 }
 [data-theme="latent"] .home::before {
   content: "";
@@ -1637,7 +1739,6 @@ summary {
   left: 36px;
   width: 23%;
   gap: 12px;
-  overflow: hidden;
 }
 
 /* Deck: a pocket recorder. The scene is only the meter on its display. */
@@ -1801,11 +1902,18 @@ summary {
 }
 [data-theme="deck"] .home-status {
   top: 118px;
-  right: calc(36% + 44px);
+  right: calc(36% + 34px);
+  gap: 14px;
+  color: #1d2817;
+}
+[data-theme="deck"] :is(.is-live, .is-busy) .home-status {
+  left: 70px;
+  justify-content: space-between;
+}
+[data-theme="deck"] .is-rest .home-status {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  color: #1d2817;
   text-align: right;
 }
 [data-theme="deck"] .big-clock {
@@ -2043,33 +2151,25 @@ summary {
 }
 
 /* Focus */
-.focus-session {
-  padding: 30px 30px 26px;
-  border-radius: var(--radius-large);
-  background: var(--live);
-  color: var(--live-ink);
-}
-.focus-session .muted {
-  color: inherit;
-}
 .focus-session h2,
 .focus-start h2 {
   font-size: 21px;
   overflow-wrap: anywhere;
 }
 .timer-digits {
-  margin: 14px 0 18px;
+  margin: 10px 0 22px -0.03em;
   font-family: var(--display);
-  font-size: clamp(84px, 13vw, 140px);
-  font-weight: 700;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
+  font-size: clamp(110px, 20vw, 250px);
+  font-weight: var(--word-weight);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
 }
 .time-ticks {
   display: flex;
   gap: 5px;
-  height: 26px;
-  margin-bottom: 24px;
+  height: 30px;
+  margin-bottom: 28px;
+  color: var(--accent);
 }
 .time-ticks i {
   flex: 1;
@@ -2086,29 +2186,12 @@ summary {
 .time-ticks .now {
   transform: scaleY(1.35);
 }
-.focus-session.paused,
-.focus-session.phase-short_break,
-.focus-session.phase-long_break {
-  background: var(--selected);
-  color: var(--text);
+.focus-session.paused :is(.timer-digits, .time-ticks) {
+  opacity: 0.55;
 }
 .focus-session .button {
   min-height: 42px;
   padding: 0 18px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  color: inherit;
-}
-.focus-session .button:hover:not(:disabled) {
-  background: color-mix(in srgb, currentColor 24%, transparent);
-}
-.focus-session .button.primary {
-  background: var(--live-ink);
-  color: var(--live);
-}
-.focus-session.paused .button.primary,
-.focus-session[class*="_break"] .button.primary {
-  background: var(--primary);
-  color: var(--primary-ink);
 }
 .focus-start {
   margin-bottom: 20px;
@@ -2864,6 +2947,9 @@ details.settings-section > * + * {
 .island-capsule > span {
   animation: rise 0.24s var(--ease);
 }
+.kind-delivery .island-capsule {
+  padding-right: 10px;
+}
 .pill-text {
   min-width: 0;
   overflow: hidden;
@@ -3146,17 +3232,44 @@ details.settings-section > * + * {
   gap: 12px;
 }
 .island-status {
+  position: relative;
+  height: 76px;
+  overflow: hidden;
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--island);
+  color: var(--island-ink);
+}
+/* The same moving picture as the pill, at a size you can enjoy. */
+.island-status .scene {
+  inset: 0 0 auto auto;
+  width: 264px;
+  height: 46px;
+  transform: scale(1.66);
+  transform-origin: 100% 0;
+}
+.island-status p {
+  position: absolute;
+  inset: 0;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 16px;
+  background: linear-gradient(
+    90deg,
+    var(--island) 34%,
+    color-mix(in srgb, var(--island) 60%, transparent) 52%,
+    transparent 74%
+  );
 }
 .island-status strong {
-  font-size: 22px;
   font-family: var(--display);
+  font-size: 22px;
   font-weight: 700;
+  line-height: 1.2;
 }
 .island-status span {
-  color: var(--muted);
+  color: var(--island-muted);
+  font-size: 13.5px;
 }
 .island-transcript {
   max-height: 178px;
@@ -3246,6 +3359,23 @@ details.settings-section > * + * {
 
 [data-theme="deck"] .island-panel {
   background: var(--background);
+}
+/* A big screen gets bigger type, not a wider empty middle. */
+@media (min-width: 1500px) and (min-height: 860px) {
+  .page {
+    max-width: 1040px;
+    font-size: 16.5px;
+  }
+  .home {
+    font-size: 17px;
+  }
+  .home :is(small, h2) {
+    font-size: 15.5px;
+  }
+  [data-layout="centre"] .home-recent,
+  [data-layout="centre"] .home-ahead {
+    width: 22%;
+  }
 }
 @media (max-width: 960px) {
   .page {

@@ -307,7 +307,7 @@ function TaskEditor({
             onChange={(e) => setNotes(e.target.value)}
           />
         </Field>
-        <Field label="Reminder" hint={`Optional · ${zone}`}>
+        <Field label="Reminder" hint={`Optional, ${zone}`}>
           <input
             type="datetime-local"
             value={due}
@@ -710,8 +710,8 @@ export function AlarmsPage() {
               <p className="muted">
                 {alarm.enabled && alarm.due > now
                   ? `${dayName(alarm.due, now, alarm.timezone)}, ${untilText(alarm.due - now)}`
-                  : "Off"}{" "}
-                ·{" "}
+                  : "Off"}
+                {". "}
                 {alarm.weekdays.length === 7
                   ? "Every day"
                   : alarm.weekdays.length

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneModule } from "../scenes/types";
-import { SceneRunner, type Voice } from "../scenes/runner";
+import { SceneRunner, type Place, type Voice } from "../scenes/runner";
 import { useMotion } from "../lib/preferences";
 import { stills } from "../lib/stills";
 import { useApp } from "../store";
@@ -27,7 +27,7 @@ export function Scene({
   sample,
 }: {
   theme: ThemeId;
-  place?: "home" | "page";
+  place?: Place;
   voice: Voice;
   pill?: boolean;
   /** Fixed readings for the preview. */

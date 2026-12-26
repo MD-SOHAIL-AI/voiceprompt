@@ -41,24 +41,31 @@ export function HomePage() {
   const recording = useApp((s) => !!s.runtime && isListening(s.runtime)),
     working = useRuntime("working");
   const result = useFreshResult();
+  const trouble = useRuntime("failedAudio") || !!useRuntime("error");
   const mode = recording
     ? "live"
     : working
       ? "busy"
-      : result
+      : trouble || result
         ? "result"
         : "rest";
+  useEffect(() => {
+    useApp.setState({ reading: mode === "result" });
+    return () => useApp.setState({ reading: false });
+  }, [mode]);
   return (
     <section aria-labelledby="page-title" className={`home is-${mode}`}>
       <h1 id="page-title" className="sr-only">
         Home
       </h1>
       <div className="home-words">
-        <Problem />
+        <StorageWarning />
         {mode === "live" ? (
           <Listening />
         ) : mode === "busy" ? (
           <Working />
+        ) : trouble ? (
+          <Trouble />
         ) : mode === "result" ? (
           <Result />
         ) : (
@@ -168,14 +175,13 @@ function Listening() {
         <div className="words headline">Listening</div>
       )}
       <p className="hint">
-        {settings.recording_mode === "ptt" ? (
-          <>Let go of {key}</>
-        ) : (
-          <>Press {key}</>
-        )}{" "}
-        {here ? "when you're done" : "to paste"}
-        <br />
-        Press <KeyCap>Esc</KeyCap> to throw it away
+        <span>
+          {settings.recording_mode === "ptt" ? "Let go of" : "Press"} {key}{" "}
+          {here ? "when you're done" : "to paste"}
+        </span>
+        <span>
+          Press <KeyCap>Esc</KeyCap> to throw it away
+        </span>
       </p>
       {behind && <p className="hint">Catching up. Your words are kept.</p>}
       <div className="button-row home-actions">
@@ -464,52 +470,71 @@ function Result() {
   );
 }
 
-function Problem() {
+function Trouble() {
   const action = useAction();
   const error = useRuntime("error"),
     failedAudio = useRuntime("failedAudio"),
     detail = useRuntime("detail"),
-    working = useRuntime("working"),
-    storage = useRuntime("storageWarning");
+    ready = useRuntime("ready");
   return (
-    <>
-      {(error || failedAudio) && (
-        <div className="notice danger" role="alert">
-          <AlertTriangle size={18} />
-          <div>
-            <strong>
-              {failedAudio
-                ? "That recording was not finished"
-                : "Something needs attention"}
-            </strong>
-            <p>{(error || detail).replace(/^\w*(Error|Recording): /, "")}</p>
-          </div>
-          {failedAudio && (
-            <div className="button-row">
-              <Button
-                tone="primary"
-                disabled={working || action.pending}
-                onClick={() => void action.run("record.retry")}
-              >
-                Retry recording
-              </Button>
-              <Button
-                disabled={working || action.pending}
-                onClick={() => void action.run("record.discard")}
-              >
-                Discard
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-      {storage && (
-        <p className="notice warning" role="status">
-          {storage}
-        </p>
-      )}
-    </>
+    <div className="trouble" role="alert">
+      <div className="words headline">
+        {failedAudio
+          ? "That recording was not finished"
+          : "Something needs attention"}
+      </div>
+      <p className="hint">
+        {(error || detail).replace(/^\w*(Error|Recording): /, "")}
+      </p>
+      <div className="button-row home-actions">
+        {failedAudio ? (
+          <>
+            <Button
+              tone="primary"
+              disabled={action.pending}
+              onClick={() => void action.run("record.retry")}
+            >
+              <RotateCcw size={16} />
+              Retry recording
+            </Button>
+            <Button
+              disabled={action.pending}
+              onClick={() => void action.run("record.discard")}
+            >
+              Discard
+            </Button>
+          </>
+        ) : ready ? (
+          <Button
+            tone="primary"
+            disabled={action.pending}
+            onClick={() => void action.run("record.start")}
+          >
+            <Mic size={16} />
+            Start recording
+          </Button>
+        ) : (
+          <Button
+            tone="primary"
+            disabled={action.pending}
+            onClick={() => void action.run("prepare")}
+          >
+            <RotateCcw size={16} />
+            Try again
+          </Button>
+        )}
+      </div>
+    </div>
   );
+}
+
+function StorageWarning() {
+  const text = useRuntime("storageWarning");
+  return text ? (
+    <p className="notice warning" role="status">
+      {text}
+    </p>
+  ) : null;
 }
 
 /** While you talk: the clock and where the text goes. At rest: what is next. */
@@ -571,7 +596,7 @@ function Next() {
       <span className="going-to">
         <span>{today?.words === 1 ? "word" : "words"} today</span>
         {!!today && savedMinutes(today) > 0 && (
-          <strong>{savedMinutes(today)} min faster than typing</strong>
+          <strong>{savedMinutes(today)} min saved</strong>
         )}
       </span>
     </div>

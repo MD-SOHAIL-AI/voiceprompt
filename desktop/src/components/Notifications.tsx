@@ -17,7 +17,7 @@ import { Button, Empty, useAction } from "./ui";
 export function noticeDescription(item: Notice, now: number) {
   if (item.contest) {
     const seconds = item.contest.start - now;
-    return `${platformNames[item.contest.platform]} · ${seconds > 0 ? `Starts in ${Math.max(1, Math.ceil(seconds / 60))} min` : "Contest has started"}`;
+    return `${platformNames[item.contest.platform]}, ${seconds > 0 ? `starts in ${Math.max(1, Math.ceil(seconds / 60))} min` : "already started"}`;
   }
   return item.detail;
 }

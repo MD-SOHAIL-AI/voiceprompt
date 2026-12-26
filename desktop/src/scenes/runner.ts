@@ -11,6 +11,8 @@ import {
 import type { Mood, SceneModule } from "./types";
 
 export type Voice = "rest" | "live" | "busy";
+/** Reading is Home with a finished text on it. */
+export type Place = "home" | "reading" | "page";
 export interface RunnerOptions {
   pill?: boolean;
   /** Loudness readings, oldest first. */
@@ -40,7 +42,7 @@ export class SceneRunner {
   private pose: number[] = [];
   private camera: number[] = [0, 0, 1];
   private flash = 0;
-  private place: "home" | "page" = "home";
+  private place: Place = "home";
   private voice: Voice = "rest";
   private quality = 0;
   private slow = 0;
@@ -95,7 +97,7 @@ export class SceneRunner {
     return !!this.painter;
   }
 
-  show(place: "home" | "page", voice: Voice) {
+  show(place: Place, voice: Voice) {
     if (this.voice !== "rest" && voice === "rest") this.flash = 1;
     this.place = place;
     this.voice = voice;
@@ -113,7 +115,8 @@ export class SceneRunner {
   private get mood(): Mood {
     if (!this.opened) return "shut";
     if (this.place === "page") return "page";
-    return this.voice === "rest" ? "home" : this.voice;
+    if (this.voice !== "rest") return this.voice;
+    return this.place === "reading" ? "busy" : "home";
   }
 
   private goal() {

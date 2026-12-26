@@ -9,8 +9,8 @@ const scene: ShaderScene = {
       return [w - strip * 0.42, h + 20, w - strip, w + strip * 0.12];
     }
     const top = {
-      live: [118, 1062],
-      busy: [250, 930],
+      live: [136, 1044],
+      busy: [214, 966],
       home: [322, 858],
       shut: [588, 592],
     }[mood];

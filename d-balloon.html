@@ -1,0 +1,64 @@
+<!doctype html><meta charset=utf-8><title>Balloon</title>
+<script src="icons.js"></script>
+<style>
+@font-face{font-family:Baloo;src:url(f/baloo.woff2);font-weight:400 800}
+@font-face{font-family:Hind;src:url(f/hind-madurai-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Hind;src:url(f/hind-madurai-latin-500-normal.woff2);font-weight:500}
+@font-face{font-family:Hind;src:url(f/hind-madurai-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Hind;src:url(f/hind-madurai-latin-700-normal.woff2);font-weight:700}
+*{box-sizing:border-box;margin:0}body{font:500 15px/1.45 Hind;background:#ddd;color:#10201f;-webkit-font-smoothing:antialiased}
+.ic{display:block;flex:none}.win{position:relative;width:1180px;height:760px;overflow:hidden;border-radius:12px}
+.rel{position:absolute}.bg{position:absolute;inset:0}
+.bar{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;padding:0 0 0 20px;gap:10px;font-weight:600}
+.bar b{font:700 20px/1 Baloo;padding-top:4px}
+.bar nav{margin-left:26px;display:flex;gap:4px}.bar nav a{height:36px;display:flex;align-items:center;padding:0 14px;border-radius:18px}
+.bar nav a.on{background:#10201f;color:#fff}
+.cap{margin-left:auto;display:flex}.cap span{width:46px;height:40px;display:grid;place-items:center}
+.said{font:600 17px/1.3 Baloo}
+.key{display:inline-flex;align-items:center;height:28px;padding:2px 10px 0;border-radius:8px;background:#fff;border:2px solid #10201f;font-weight:700;font-size:14px}
+</style><body>
+<section class=win data-shot="balloon-1-listening" id=A style="background:#ffbe1a"></section><div style="height:30px"></div>
+<section class=win data-shot="balloon-2-home" id=B style="background:#0f8a86"></section><div style="height:30px"></div>
+<section data-shot="balloon-3-pill-logo" id=C style="width:1180px;height:560px;position:relative;background:#cfe3e6"></section>
+<script>
+const INK="#10201f";
+// Balloon outline: smooth when calm, spiked by the voice. tail = [angle, tipX, tipY, halfWidth]
+function balloon(cx,cy,rx,ry,{loud=0,n=34,t=1,tail,fill="#fff",sw=3,dash="",p=2.6}={}){
+ const pt=(a,k=1)=>{const c=Math.cos(a),s=Math.sin(a),q=2/p;return[cx+Math.sign(c)*Math.pow(Math.abs(c),q)*rx*k,cy+Math.sign(s)*Math.pow(Math.abs(s),q)*ry*k]};
+ const f=v=>v.map(x=>x.toFixed(1)).join(" ");let pts=[];
+ if(loud){for(let i=0;i<n;i++){const a0=(i+(noise(i,t)-.5)*.35)/n*Math.PI*2,a1=(i+.5)/n*Math.PI*2;const amp=10+loud*(.25+.75*Math.pow(noise(i*.55,t+2),1.6)+.25*noise(i,t+5));const b=pt(a0),dx=b[0]-cx,dy=b[1]-cy,L=Math.hypot(dx/rx,dy/ry)||1;const nx=dx/(rx*rx),ny=dy/(ry*ry),nl=Math.hypot(nx,ny);pts.push([b[0]+nx/nl*amp,b[1]+ny/nl*amp,pt(a1)])}
+  let d="M"+f(pts[0].slice(0,2));for(let i=0;i<n;i++){const v=pts[i][2],q=pts[(i+1)%n];const e=pts[i];const c1=[e[0]*.32+v[0]*.68,e[1]*.32+v[1]*.68],c2=[q[0]*.32+v[0]*.68,q[1]*.32+v[1]*.68];d+=`C${f(c1)} ${f(v)} ${f(v)}`;d+=`C${f(v)} ${f(c2)} ${f(q.slice(0,2))}`}
+  return path(d+"Z")}
+ const N=96;let d="";for(let i=0;i<=N;i++)d+=(i?"L":"M")+f(pt(i/N*Math.PI*2));return path(d+"Z");
+ function path(d){let T="",cover="";if(tail){const[a,x,y,hw]=tail;const A=pt(a-hw,.985),B=pt(a+hw,.985),M=pt(a);const m=[(M[0]+x)/2+(y-M[1])*.12,(M[1]+y)/2];T=`<path d="M${f(A)}Q${f(m)} ${x} ${y}Q${(m[0]+B[0])/2} ${(m[1]+B[1])/2} ${f(B)}" fill="${fill}" stroke="${INK}" stroke-width=${sw} stroke-linejoin=round ${dash?`stroke-dasharray="${dash}" stroke-linecap=round`:""}/>`;cover=`<path d="M${f(pt(a-hw,.93))}L${f(A)}L${f(B)}L${f(pt(a+hw,.93))}Z" fill="${fill}" stroke="${fill}" stroke-width=${sw*.9} />`}
+  return `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width=${sw} stroke-linejoin=round ${dash?`stroke-dasharray="${dash}" stroke-linecap=round`:""}/>${T}${cover}`}}
+const svg=(w,h,x)=>`<svg class=bg viewBox="0 0 ${w} ${h}" width=${w} height=${h}>${x}</svg>`;
+function logo(s,g="#ffbe1a"){return `<svg width=${s} height=${s} viewBox="0 0 100 100" style="display:block;flex:none"><rect width=100 height=100 rx=24 fill="${g}"/>${balloon(50,46,27,23,{loud:9,n:13,t:6,sw:s<40?6:4.2,p:2.2,tail:[1.95,33,90,.2]})}<path d="M44 33h12M50 33v26M44 59h12" stroke="${INK}" stroke-width=${s<40?6.5:5} stroke-linecap=round fill=none /></svg>`}
+const bar=(on)=>`<div class=bar>${logo(32,on=="t"?"#fff3d0":"#ffbe1a")}<b>VoicePrompt</b><nav>${["Home","History","Timers","Settings"].map((x,i)=>`<a class="${i?"":"on"}">${x}</a>`).join("")}</nav><div class=cap><span>${ic("minus",17,2.2)}</span><span>${ic("x",17,2.2)}</span></div></div>`;
+// focus lines converge on the balloon, as a manhwa artist would ink a shout
+let lines="";for(let i=0;i<120;i++){const a=(i+noise(i,3)*.8)/120*Math.PI*2,r0=360+noise(i,7)*150,w=.0035+.012*noise(i,9)**2,c=Math.cos,s=Math.sin,cx=590,cy=352,R=1000;lines+=`<path d="M${cx+c(a)*r0*1.25} ${cy+s(a)*r0*.8}L${cx+c(a-w)*R} ${cy+s(a-w)*R}L${cx+c(a+w)*R} ${cy+s(a+w)*R}Z"/>`}
+A.innerHTML=svg(1180,760,`<g fill="#f29a00">${lines}</g>${balloon(590,342,390,196,{loud:58,n:42,t:4,sw:4,p:2.7,tail:[1.62,560,672,.075]})}`)+bar("t")+`
+<div class=rel style="left:270px;width:640px;top:222px;text-align:center;font:700 38px/1.18 Baloo;letter-spacing:-.01em;text-wrap:balance">Add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it</div>
+<div class=rel style="left:455px;top:676px;height:52px;padding:0 20px;background:${INK};color:#fff;border-radius:26px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px">${ic("code-xml",20)}VS Code</div>
+<div class=rel style="left:36px;bottom:38px;font:700 44px/1 Baloo;font-variant-numeric:tabular-nums">0:09</div>
+<div class=rel style="right:32px;bottom:34px;text-align:right;font-weight:600;line-height:2.3">Let go of <span class=key>Ctrl</span> <span class=key>Space</span> to paste<br>Press <span class=key>Esc</span> to throw it away</div>`;
+// home: a page of balloons, each tail on the app it was said into
+let dots="";for(let y=0;y<16;y++)for(let x=0;x<74;x++){const r=5.6*Math.pow(y/15,1.25);if(r>.5)dots+=`<circle cx=${x*16+(y%2)*8} cy=${640+y*8} r=${r.toFixed(2)} />`}
+const rows=[["Can you move tomorrow’s stand-up to ten thirty?","WhatsApp","message-circle","4:02 PM",246,82,176,46],["Refactor the queue so failed jobs retry twice before they give up.","VS Code","code-xml","3:41 PM",292,206,222,52],["Thanks, the build is green now. I’ll send the link tonight.","Slack","hash","3:10 PM",268,336,198,50],["Explain a left join and an inner join, with one small example.","Chrome","globe","1:25 PM",288,462,218,50]];
+const yy=[134,262,390,518];
+B.innerHTML=svg(1180,760,`<g fill="#0a7471">${dots}</g>`+rows.map((r,i)=>balloon(184+r[6],yy[i]+0,r[6],r[7],{sw:2.6,p:3.2,tail:[Math.PI*.86,132,yy[i]+30,.09]})).join("")+
+ balloon(880,300,232,150,{sw:4,p:2.5,tail:[1.15,1010,528,.13]}))+bar("h").replace(/class=bar/,'class=bar style="color:#fff"')+
+ rows.map((r,i)=>`<div class="rel said" style="left:${184+26}px;top:${yy[i]-r[7]}px;width:${r[6]*2-52}px;height:${r[7]*2+4}px;display:flex;align-items:center;justify-content:center;text-align:center">${r[0]}</div><div class=rel style="left:24px;top:${yy[i]+6}px;width:104px;color:#fff;font-weight:600;font-size:14px;line-height:1.35;text-align:right">${r[1]}<br><span style="font-weight:500;color:#d3efed">${r[3]}</span></div>`).join("")+
+`<div class=rel style="left:680px;width:400px;top:206px;text-align:center"><p style="font:700 40px/1.05 Baloo;letter-spacing:-.01em">Hold the keys<br>and talk</p><p style="margin-top:14px"><span class=key style="height:36px;font-size:17px;padding:2px 14px 0">Ctrl</span> <span class=key style="height:36px;font-size:17px;padding:2px 14px 0">Space</span></p></div>
+<div class=rel style="left:680px;width:470px;top:556px;color:#fff;display:flex;justify-content:space-between;font-weight:600"><span><b style="font:700 26px/1.1 Baloo;display:block">18:24</b>Focus left</span><span><b style="font:700 26px/1.1 Baloo;display:block">8:05 PM</b>Codeforces round</span><span><b style="font:700 26px/1.1 Baloo;display:block">1,284</b>Words today</span></div>
+<div class=rel style="left:24px;right:24px;bottom:22px;color:#fff;font-weight:600;display:flex;gap:22px;align-items:center">${["English","Fast model","Headset mic"].map(x=>`<span style="display:flex;gap:6px;align-items:center">${x}${ic("chevron-down",16,2.2)}</span>`).join("")}</div>`;
+const wave=(x,y,n,h)=>Array.from({length:n},(_,i)=>{const v=6+h*Math.pow(noise(i*.7,8),1.3)*Math.sin((i+.5)/n*Math.PI)**.5;return `<rect x=${x+i*13} y=${y-v/2} width=7 height=${v} rx=3.5 fill="${INK}"/>`}).join("");
+C.innerHTML=`<div class=rel style="left:64px;top:64px">${logo(300)}</div><div class=rel style="left:64px;top:400px;display:flex;gap:20px;align-items:flex-end">${logo(64)}${logo(32)}${logo(20)}</div>`+svg(1180,560,
+ balloon(800,130,280,58,{loud:26,n:44,t:12,sw:4.5,p:3.4,tail:[1.9,640,236,.05]})+wave(690,130,17,62)+
+ balloon(700,322,180,46,{sw:4.5,p:3.4,dash:"1 11",tail:[1.95,590,402,.09]})+[0,1,2].map(i=>`<circle cx=${800+i*22} cy=322 r=6 fill="${INK}"/>`).join("")+
+ balloon(1010,322,104,46,{sw:4.5,p:3,fill:"#ffbe1a",tail:[1.95,940,402,.13]})+
+ balloon(660,478,140,36,{sw:4,p:3.2,tail:[1.95,580,540,.1]}))+
+`<div class=rel style="left:560px;top:106px;font:700 40px/50px Baloo;font-variant-numeric:tabular-nums">0:09</div><div class=rel style="left:986px;top:112px">${ic("x",36,2.6)}</div>
+<div class=rel style="left:566px;top:300px;font:700 30px/46px Baloo">Writing it down</div><div class=rel style="left:938px;top:300px;font:700 30px/46px Baloo;display:flex;gap:10px;align-items:center">${ic("check",30,3)}Pasted</div>
+<div class=rel style="left:560px;top:460px;width:200px;text-align:center;font:700 23px/38px Baloo">Ctrl + Space</div>`;
+</script>

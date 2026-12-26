@@ -21,6 +21,9 @@
 .dock a{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:9px;color:#b9c6e6;font-weight:550;font-size:14px}
 .dock a.on{background:#26345c;color:#fff}
 .key{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:6px;background:#26345c;color:#fff;font-weight:600;font-size:13px;box-shadow:inset 0 -2px 0 #1a2546}
+h2{font-size:15px;font-weight:600;color:#93a3c8}.big{font-size:30px;font-weight:600;letter-spacing:-.01em;line-height:1.15;font-variant-numeric:tabular-nums}.sub{color:#93a3c8;font-size:14px;margin-top:3px}
+.kk{display:inline-block;padding:3px 13px 5px;border-radius:9px;background:#0f2170;color:#fff;font-size:27px;line-height:1.3;vertical-align:5px;box-shadow:inset 0 -3px 0 #0a1650}
+.pick{display:inline-flex;gap:5px;align-items:center}
 </style>
 <body>
 <section class=win data-shot="rift-1-listening" id=A></section>
@@ -46,24 +49,30 @@ function light(cv,w,h,vx,vy,l,r,t=3,voice=1,s=.5){
     v+=(n-.5)*.16*(1-rad)+(noise(a*150,t)-.5)*.05*(1-rad);
     const p=mix(v);d[o]=p[0];d[o+1]=p[1];d[o+2]=p[2];d[o+3]=255}
   c.putImageData(im,0,0)}
-function slabs(vx,vy,l,r,w,h,spill){return `<svg class=slab viewBox="0 0 ${w} ${h}" width=${w} height=${h}>
-<defs>
-<linearGradient id=sl${spill} gradientUnits=userSpaceOnUse x1=${vx*.35} y1=${h*.62} x2=${(l+vx)/2+0} y2=${h*.42}><stop offset=0 stop-color="#141d38"/><stop offset=.72 stop-color="#182347"/><stop offset=1 stop-color="${spill?'#2a3f86':'#1c2952'}"/></linearGradient>
-<linearGradient id=sr${spill} gradientUnits=userSpaceOnUse x1=${w-(w-vx)*.35} y1=${h*.62} x2=${(r+vx)/2} y2=${h*.42}><stop offset=0 stop-color="#141d38"/><stop offset=.72 stop-color="#182347"/><stop offset=1 stop-color="${spill?'#2a3f86':'#1c2952'}"/></linearGradient>
-<filter id=sh${spill} x=-20% y=-20% width=140% height=140%><feDropShadow dx=0 dy=6 stdDeviation=14 flood-color="#0a1660" flood-opacity=".55"/></filter></defs>
-<g filter="url(#sh${spill})"><path d="M-40 -40H${l}L${vx} ${vy}V${h+40}H-40Z" fill="url(#sl${spill})"/><path d="M${w+40} -40H${r}L${vx} ${vy}V${h+40}H${w+40}Z" fill="url(#sr${spill})"/></g>
-<path d="M${l} -2L${vx} ${vy}L${r} -2" fill=none stroke="#9dbcff" stroke-opacity="${spill?.85:.5}" stroke-width=1.2 /></svg>`}
+let uid=0;
+// Two doors with real thickness: a lit bevel faces the gap, the front face stays quiet.
+function slabs(vx,vy,l,r,w,h,o={}){const id='s'+uid++,th=o.th??16,lit=o.lit??1,ny=th*.9;
+const face=(s)=>{const x0=s<0?-40:w+40,x=s<0?l:r,bx=x+s*th;const vy2=vy+ny;
+ // normal gradient: from the edge outward
+ const dx=vx-x,dy=vy,L=Math.hypot(dx,dy),nx=s*dy/L,nyy=-s*dx/L*(1),mx=(x+vx)/2+s*th/2,my=vy/2,D=o.reach??w*.24;
+ return `<linearGradient id=${id+(s<0?'l':'r')} gradientUnits=userSpaceOnUse x1=${mx} y1=${my} x2=${mx+nx*D} y2=${my+nyy*D}><stop offset=0 stop-color="${lit?'#24376f':'#1b2747'}"/><stop offset=.35 stop-color="${lit?'#1a2750':'#182240'}"/><stop offset=1 stop-color="#141c34"/></linearGradient>
+ <linearGradient id=${id+(s<0?'a':'b')} gradientUnits=userSpaceOnUse x1=${x} y1=0 x2=${vx} y2=${vy}><stop offset=0 stop-color="${lit?'#a9c8ff':'#5d76b8'}"/><stop offset=.55 stop-color="${lit?'#4a78f0':'#33477f'}"/><stop offset=1 stop-color="${lit?'#1b2fae':'#1b2747'}"/></linearGradient>`};
+const P=(s)=>{const x0=s<0?-40:w+40,x=s<0?l:r,bx=x+s*th;return `<path d="M${x0} -40H${bx}V0L${vx} ${vy+ny}V${h+40}H${x0}Z" fill="url(#${id+(s<0?'l':'r')})"/>`};
+return `<svg class=slab viewBox="0 0 ${w} ${h}" width=${w} height=${h}><defs>${face(-1)}${face(1)}</defs>
+<path d="M${l} 0L${vx} ${vy}V${vy+ny}L${l-th} 0Z" fill="url(#${id}a)"/><path d="M${r} 0L${vx} ${vy}V${vy+ny}L${r+th} 0Z" fill="url(#${id}b)"/>
+${P(-1)}${P(1)}</svg>`}
 // logo: five voiced rays opening from one point
-function logo(s,o={}){const id="g"+Math.random().toString(36).slice(2,7);const rays=[[-34,.66],[-17,.9],[0,.74],[17,1],[34,.6]];
- const vx=50,vy=86,R=72;const p=rays.map(([a,l])=>{const h=6.1*Math.PI/180,A=a*Math.PI/180,r=R*l,q=9;const P=(ang,rr)=>[(vx+Math.sin(ang)*rr).toFixed(2),(vy-Math.cos(ang)*rr).toFixed(2)];
-  const w=r*Math.tan(h);return `<path d="M${P(A-h,q)}L${P(A-h,r-w)}A${w} ${w} 0 0 1 ${P(A+h,r-w)}L${P(A+h,q)}Z"/>`}).join("");
- return `<svg width=${s} height=${s} viewBox="0 0 100 100" style="display:block;flex:none"><defs><linearGradient id=${id} gradientUnits=userSpaceOnUse x1=50 y1=14 x2=50 y2=86><stop offset=0 stop-color="#fff"/><stop offset=.45 stop-color="#b8d6ff"/><stop offset=1 stop-color="#3a63ff"/></linearGradient><linearGradient id=${id}b x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#22305f"/><stop offset=1 stop-color="#121a35"/></linearGradient></defs>${o.bare?"":`<rect width=100 height=100 rx=23 fill="url(#${id}b)"/>`}<g fill="url(#${id})">${p}</g></svg>`}
+function logo(s){const id="g"+uid++;const vx=50,vy=87;const top=[9,27,43,59,74,91];const base=[.34,.2,.42,.14,.36];
+ const lerp=(a,b,t)=>a+(b-a)*t;const g=1.15;
+ const rays=base.map((q,i)=>{const a=top[i]+(i?g:0),b=top[i+1]-(i<4?g:0);const y=lerp(vy,-2,q);const A=lerp(vx,a,q),B=lerp(vx,b,q);const m=(B-A)/2;
+  return `<path d="M${a} -2L${A.toFixed(2)} ${y.toFixed(2)}L${lerp(A,B,.5).toFixed(2)} ${(y+m*1.5).toFixed(2)}L${B.toFixed(2)} ${y.toFixed(2)}L${b} -2Z"/>`}).join("");
+ return `<svg width=${s} height=${s} viewBox="0 0 100 100" style="display:block;flex:none"><defs><clipPath id=${id}c><rect width=100 height=100 rx=23 /></clipPath><linearGradient id=${id} gradientUnits=userSpaceOnUse x1=50 y1=0 x2=50 y2=84><stop offset=0 stop-color="#fff"/><stop offset=.4 stop-color="#c6deff"/><stop offset=.78 stop-color="#5a8cff"/><stop offset=1 stop-color="#2440ea"/></linearGradient><linearGradient id=${id}b x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#1d2a58"/><stop offset=1 stop-color="#10172e"/></linearGradient></defs><g clip-path="url(#${id}c)"><rect width=100 height=100 fill="url(#${id}b)"/><path d="M3 -2L50 93L97 -2Z" fill="#1a36d8"/><path d="M7 -2L50 ${vy+1}L93 -2Z" fill="#0f1d7c"/><g fill="url(#${id})">${rays}</g></g></svg>`}
 const item=(t,app,i,time,x,y,w,al="left")=>`<div class="rel item" style="left:${x}px;top:${y}px;width:${w}px"><p>${t}</p><small>${ic(i,14)}${app}, ${time}</small></div>`;
 // A. listening
-{const vx=590,vy=694,l=118,r=1062;A.innerHTML=`<canvas></canvas>${slabs(vx,vy,l,r,W,H,1)}
+{const vx=590,vy=694,l=118,r=1062;A.innerHTML=`<canvas></canvas>${slabs(vx,vy,l,r,W,H)}
 <div class=mark style="left:16px">${logo(26)}</div>
 <div class=cap><span>${ic("minus",16)}</span><span>${ic("x",16)}</span></div>
-<div class=live style="left:230px;width:720px;top:70px;font-size:33px">Add a rate limit to the login route,<br>five tries a minute, and return<br>a clear error when<br>someone hits it</div>
+<div class=live style="left:230px;width:720px;top:70px;font-size:33px;left:230px">Add a rate limit to the login route,<br>five tries a minute, and return<br>a clear error when<br>someone hits it</div>
 <div class=rel style="left:490px;width:200px;top:262px;text-align:center;color:#0a1a4d;font-weight:600;font-size:15px"></div>
 ${item("Can you move tomorrow’s stand-up to ten thirty?","WhatsApp","message-circle","4:02 PM",28,372,214)}
 ${item("Refactor the queue so failed jobs retry twice before they give up.","VS Code","code-xml","3:41 PM",28,482,300)}
@@ -75,31 +84,34 @@ ${item("Thanks, the build is green now. I’ll send the link tonight.","Slack","
 <nav class=dock style="left:18px"><a class=on>${ic("house",17)}Home</a><a>${ic("history",17)}History</a></nav>
 <nav class=dock style="right:18px"><a>${ic("timer",17)}Timers</a><a>${ic("settings",17)}Settings</a></nav>`;
 light(A.querySelector("canvas"),W,H,vx,vy,l,r,3,1)}
-// B. home, closed
-{const vx=590,vy=560,l=572,r=608;B.innerHTML=`<canvas></canvas>${slabs(vx,vy,l,r,W,H,0)}
+// B. home, resting ajar with a calm light
+{const vx=590,vy=694,l=322,r=858;B.innerHTML=`<canvas></canvas>${slabs(vx,vy,l,r,W,H)}
 <div class=mark>${logo(26)}VoicePrompt</div>
 <div class=cap><span>${ic("minus",16)}</span><span>${ic("x",16)}</span></div>
-<div class=rel style="left:28px;top:84px;width:470px"><h1 style="font-size:26px;font-weight:600;letter-spacing:-.01em">Today you said 1,284 words</h1></div>
-${item("Can you move tomorrow’s stand-up to ten thirty?","WhatsApp","message-circle","4:02 PM",28,158,470)}
-${item("Refactor the queue so failed jobs retry twice before they give up. Keep the old log format.","VS Code","code-xml","3:41 PM",28,238,470)}
-${item("Thanks, the build is green now. I’ll send the link tonight.","Slack","hash","3:10 PM",28,340,470)}
-${item("Explain the difference between a left join and an inner join, with one small example.","Chrome","globe","1:25 PM",28,420,470)}
-<div class=rel style="left:680px;top:84px;width:470px"><h1 style="font-size:26px;font-weight:600;letter-spacing:-.01em">Next up</h1>
-<div style="margin-top:42px;display:grid;gap:26px"><div class=item><p style="font-size:19px;font-weight:600">18:24 of focus left</p><small>${ic("timer",14)}Finish the retry queue</small></div>
-<div class=item><p style="font-size:19px;font-weight:600">Codeforces round at 8:05 PM</p><small>${ic("trophy",14)}Reminds you 15 minutes before</small></div>
-<div class=item><p style="font-size:19px;font-weight:600">3 tasks open</p><small>${ic("check",14)}Send the build link is due today</small></div></div></div>
-<div class=rel style="left:0;right:0;top:590px;text-align:center"><p style="font-size:20px;font-weight:600">Hold <span class=key style="font-size:16px;height:32px;padding:0 12px">Ctrl</span> <span class=key style="font-size:16px;height:32px;padding:0 12px">Space</span> and talk</p>
-<p class=dim style="margin-top:12px;display:inline-flex;gap:18px"><span style="display:inline-flex;gap:6px;align-items:center">English ${ic("chevron-down",14)}</span><span style="display:inline-flex;gap:6px;align-items:center">Fast model ${ic("chevron-down",14)}</span><span style="display:inline-flex;gap:6px;align-items:center">Headset mic ${ic("chevron-down",14)}</span></p></div>
+<div class=live style="left:390px;width:400px;top:86px;font-size:40px;line-height:1.12">Hold <span class=kk>Ctrl</span> <span class=kk>Space</span></div>
+<div class=live style="left:440px;width:300px;top:146px;font-size:40px">and talk</div>
+<div class=live style="left:480px;width:220px;top:238px;font-size:15px;line-height:1.95;font-weight:560;letter-spacing:0"><span class=pick>English ${ic("chevron-down",14)}</span><br><span class=pick>Fast model ${ic("chevron-down",14)}</span><br><span class=pick>Headset ${ic("chevron-down",14)}</span></div>
+<div class=rel style="left:28px;top:112px;width:280px"><h2>Said today</h2></div>
+${item("Can you move tomorrow’s stand-up to ten thirty?","WhatsApp","message-circle","4:02 PM",28,166,290)}
+${item("Refactor the queue so failed jobs retry twice before they give up.","VS Code","code-xml","3:41 PM",28,272,330)}
+${item("Thanks, the build is green now. I’ll send the link tonight.","Slack","hash","3:10 PM",28,378,370)}
+${item("Explain the difference between a left join and an inner join, with one small example.","Chrome","globe","1:25 PM",28,484,410)}
+${item("Buy milk, bread and two notebooks.","Keep","pencil","9:12 AM",28,590,440)}
+<div class=rel style="right:28px;top:112px;width:280px;text-align:right"><h2>Next</h2></div>
+<div class=rel style="right:28px;top:166px;width:280px;text-align:right"><p class=big>18:24</p><p class=sub>of focus left on the retry queue</p></div>
+<div class=rel style="right:28px;top:300px;width:330px;text-align:right"><p class=big>8:05 PM</p><p class=sub>Codeforces round, reminder at 7:50</p></div>
+<div class=rel style="right:28px;top:434px;width:380px;text-align:right"><p class=big>3 tasks</p><p class=sub>Send the build link is due today</p></div>
+<div class=rel style="right:28px;top:568px;width:420px;text-align:right"><p class=big>1,284 words</p><p class=sub>spoken today, about 26 minutes of typing saved</p></div>
 <nav class=dock style="left:18px"><a class=on>${ic("house",17)}Home</a><a>${ic("history",17)}History</a></nav>
 <nav class=dock style="right:18px"><a>${ic("timer",17)}Timers</a><a>${ic("settings",17)}Settings</a></nav>`;
-light(B.querySelector("canvas"),W,H,vx,vy,l,r,3,.4)}
+light(B.querySelector("canvas"),W,H,vx,vy,l,r,11,.25)}
 // C. pill states and logo
 function pill(w,h,o){const k=o.k||2.2;w*=k;h*=k;const vx=w/2+(o.dx||0),half=(o.open||0)*h;const id=Math.random().toString(36).slice(2,8);
- const rr=h/2;setTimeout(()=>{const c=document.getElementById(id);light(c,w,h,vx,h*1.02,vx-half,vx+half,o.t||5,1,1)});
- return `<div class=rel style="left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;border-radius:${rr}px;overflow:hidden;box-shadow:0 14px 34px -8px rgba(5,9,25,.75),0 0 0 1px #35467f"><canvas id=${id} style="position:absolute;inset:0;width:100%;height:100%"></canvas>${slabs(vx,h*1.02,vx-half,vx+half,w,h,o.open>.3?1:0)}<div style="position:absolute;inset:0;font-size:${15*k}px;font-weight:600">${o.in||""}</div></div>`}
+ const rr=h/2;setTimeout(()=>{const c=document.getElementById(id);light(c,w,h,vx,h*1.0,vx-half,vx+half,o.t||5,1,1)});
+ return `<div class=rel style="left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;border-radius:${rr}px;overflow:hidden;box-shadow:0 14px 34px -8px rgba(5,9,25,.75),0 0 0 1px #35467f"><canvas id=${id} style="position:absolute;inset:0;width:100%;height:100%"></canvas>${slabs(vx,h*1.0,vx-half,vx+half,w,h,{th:o.th??9,lit:o.open>.3?1:0,reach:w*.3})}<div style="position:absolute;inset:0;font-size:${15*k}px;font-weight:600">${o.in||""}</div></div>`}
 C.innerHTML=`<div class=rel style="left:64px;top:64px">${logo(300)}</div><div class=rel style="left:64px;top:400px;display:flex;gap:20px;align-items:flex-end">${logo(64)}${logo(32)}${logo(20)}</div>
 ${pill(264,46,{x:460,y:64,open:1.35,t:5,in:`<span style="position:absolute;left:38px;top:29px;font-variant-numeric:tabular-nums">0:09</span><span style="position:absolute;right:32px;top:34px;color:#b9c6e6">${ic("x",34,1.8)}</span>`})}
 ${pill(264,46,{x:460,y:196,open:.42,t:8,in:`<span style="position:absolute;left:38px;top:29px;font-size:29px">Writing</span><span style="position:absolute;right:36px;top:29px;font-size:29px;color:#b9c6e6;font-weight:500">VS Code</span>`})}
-${pill(264,46,{x:460,y:328,open:.0,in:`<span style="position:absolute;left:38px;top:29px;font-size:29px">Pasted 22 words</span><span style="position:absolute;right:36px;top:34px;color:#b9c6e6">${ic("copy",32,1.8)}</span>`})}
+${pill(264,46,{x:460,y:328,open:.0,th:3,in:`<span style="position:absolute;left:38px;top:29px;font-size:29px">Pasted 22 words</span><span style="position:absolute;right:36px;top:34px;color:#b9c6e6">${ic("copy",32,1.8)}</span>`})}
 ${pill(156,40,{x:460,y:458,k:1.6,open:.12,in:`<span style="position:absolute;left:26px;top:17px;font-size:20px">Ctrl</span><span style="position:absolute;right:26px;top:17px;font-size:20px">Space</span>`})}`;
 </script>

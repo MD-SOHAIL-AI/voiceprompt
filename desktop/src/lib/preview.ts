@@ -23,6 +23,8 @@ const settings: Settings = {
   preload_model: true,
   idle_unload_minutes: 15,
   paste_injection: true,
+  remove_fillers: false,
+  spoken_line_breaks: false,
   preserve_clipboard: true,
   startup_on_boot: false,
   vad_filter: true,
@@ -122,25 +124,37 @@ const value: Bootstrap = {
 };
 const state = new URLSearchParams(location.search).get("state");
 const sampleModels = bundledModels.models.map((model) => ({
-  ...model, installed: model.id === "whisper-base-en", ownership: model.id === "whisper-base-en" ? "owned" : null,
-  compatible: true, downloadBytes: model.files.reduce((sum, file) => sum + file.size, 0),
+  ...model,
+  installed: model.id === "whisper-base-en",
+  ownership: model.id === "whisper-base-en" ? "owned" : null,
+  compatible: true,
+  downloadBytes: model.files.reduce((sum, file) => sum + file.size, 0),
 }));
 let modelOperation: Record<string, unknown> = { state: "idle" };
 let modelDownload = 0;
-const catalogStatus = { enabled: true, last_checked: 0, message: "Sample model library. No files are downloaded in this preview." };
+const catalogStatus = {
+  enabled: true,
+  last_checked: 0,
+  message: "Sample model library. No files are downloaded in this preview.",
+};
 if (state === "onboarding") {
   settings.onboarding_completed = false;
   value.runtime.ready = false;
-  for (const model of sampleModels) { model.installed = false; model.ownership = null; }
+  for (const model of sampleModels) {
+    model.installed = false;
+    model.ownership = null;
+  }
 }
 if (state === "delivery") {
-  value.runtime.latestText = "This complete transcript needs to be inserted into the previous application.";
+  value.runtime.latestText =
+    "This complete transcript needs to be inserted into the previous application.";
   value.runtime.insertionStatus = "copy";
   value.runtime.deliveryPending = true;
   value.runtime.deliverySessionId = 1;
   value.runtime.canPastePrevious = true;
   value.runtime.insertionReason = "focus_changed";
-  value.runtime.detail = "The active window changed. Use Paste to previous app or Copy.";
+  value.runtime.detail =
+    "The active window changed. Use Paste to previous app or Copy.";
 }
 if (state === "recording") {
   value.runtime.status = "recording";
@@ -238,41 +252,79 @@ export async function previewRequest(
   method: string,
   p: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method === "models.list") return { models: sampleModels.map((model) => ({ ...model, selected: model.id === settings.selected_model_id, diskBytes: model.installed ? model.downloadBytes : 0 })), operation: structuredClone(modelOperation), catalogVersion: bundledModels.version };
-  if (method === "models.catalog.status" || method === "models.refresh") return structuredClone(catalogStatus);
-  if (method === "models.preferences") { catalogStatus.enabled = Boolean(p.enabled); return structuredClone(catalogStatus); }
+  if (method === "models.list")
+    return {
+      models: sampleModels.map((model) => ({
+        ...model,
+        selected: model.id === settings.selected_model_id,
+        diskBytes: model.installed ? model.downloadBytes : 0,
+      })),
+      operation: structuredClone(modelOperation),
+      catalogVersion: bundledModels.version,
+    };
+  if (method === "models.catalog.status" || method === "models.refresh")
+    return structuredClone(catalogStatus);
+  if (method === "models.preferences") {
+    catalogStatus.enabled = Boolean(p.enabled);
+    return structuredClone(catalogStatus);
+  }
   if (method === "models.download") {
     const model = sampleModels.find((m) => m.id === p.id);
     if (!model) throw new Error("Choose a sample model.");
     const generation = ++modelDownload;
-    modelOperation = { state: "downloading", id: model.id, completed: 0, total: model.downloadBytes };
+    modelOperation = {
+      state: "downloading",
+      id: model.id,
+      completed: 0,
+      total: model.downloadBytes,
+    };
     setTimeout(() => {
       if (generation !== modelDownload) return;
-      model.installed = true; model.ownership = "owned";
+      model.installed = true;
+      model.ownership = "owned";
       modelOperation = { state: "complete", id: model.id };
     }, 1200);
     return { ok: true };
   }
-  if (method === "models.cancel") { modelDownload++; modelOperation = { ...modelOperation, state: "cancelled" }; return { ok: true }; }
+  if (method === "models.cancel") {
+    modelDownload++;
+    modelOperation = { ...modelOperation, state: "cancelled" };
+    return { ok: true };
+  }
   if (method === "models.select") {
     const model = sampleModels.find((m) => m.id === p.id && m.installed);
     if (!model) throw new Error("Download the sample model first.");
-    settings.selected_model_id = model.id; settings.backend = model.engine as Settings["backend"];
-    value.runtime.ready = true; value.runtime.status = "ready";
+    settings.selected_model_id = model.id;
+    settings.backend = model.engine as Settings["backend"];
+    value.runtime.ready = true;
+    value.runtime.status = "ready";
     return { ok: true };
   }
   if (method === "models.delete") {
     const model = sampleModels.find((m) => m.id === p.id);
     if (model) {
-      modelOperation = { state: "deleted", id: model.id, freedBytes: model.installed ? model.downloadBytes : 0 };
+      modelOperation = {
+        state: "deleted",
+        id: model.id,
+        freedBytes: model.installed ? model.downloadBytes : 0,
+      };
       model.installed = false;
-      if (settings.selected_model_id === model.id) { settings.selected_model_id = "none"; value.runtime.ready = false; value.runtime.status = "idle"; }
+      if (settings.selected_model_id === model.id) {
+        settings.selected_model_id = "none";
+        value.runtime.ready = false;
+        value.runtime.status = "idle";
+      }
     }
     return { ok: true };
   }
-  if (method === "dictation.paste" || method === "dictation.dismiss" || method === "clipboard.copy") {
+  if (
+    method === "dictation.paste" ||
+    method === "dictation.dismiss" ||
+    method === "clipboard.copy"
+  ) {
     value.runtime.deliveryPending = false;
-    value.runtime.insertionStatus = method === "dictation.paste" ? "sent" : "copied";
+    value.runtime.insertionStatus =
+      method === "dictation.paste" ? "sent" : "copied";
     return { ok: true };
   }
   if (method === "bootstrap") {

@@ -37,6 +37,8 @@ export interface Settings {
   preload_model: boolean;
   idle_unload_minutes: number;
   paste_injection: boolean;
+  remove_fillers: boolean;
+  spoken_line_breaks: boolean;
   preserve_clipboard: boolean;
   startup_on_boot: boolean;
   vad_filter: boolean;
@@ -78,6 +80,7 @@ export interface Runtime {
   download: Record<string, unknown>;
   runtimeInfo: string;
   plannerError: string;
+  today?: { words: number; recordings: number; seconds: number };
 }
 export interface Task {
   id: string;
@@ -202,12 +205,12 @@ export const platformNames: Record<Platform, string> = {
   atcoder: "AtCoder",
 };
 export const statusLabels: Record<SessionStatus, string> = {
-  idle: "Not prepared",
-  ready: "Ready to dictate",
+  idle: "Not ready yet",
+  ready: "Ready",
   "loading model": "Preparing",
-  starting: "Starting microphone",
+  starting: "Starting",
   recording: "Listening",
-  "catching up": "Listening · catching up",
-  transcribing: "Finishing recording",
-  error: "Needs attention",
+  "catching up": "Listening",
+  transcribing: "Finishing",
+  error: "Needs you",
 };

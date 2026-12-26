@@ -1,149 +1,140 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
+  ClipboardPaste,
   Copy,
-  Cpu,
   History,
   Mic,
+  RotateCcw,
   Square,
   X,
 } from "lucide-react";
-import { isNative, native, navigate, request } from "../lib/backend";
-import { countdown, hotkeyName } from "../lib/format";
+import { isPreview, native, navigate, request } from "../lib/backend";
+import {
+  countdown,
+  engineName,
+  hotkeyName,
+  plural,
+  wordCount,
+} from "../lib/format";
+import { isListening, useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
 import { statusLabels } from "../types";
-import { Button, Field, Modal, useAction } from "../components/ui";
-import { Waveform } from "../components/Waveform";
-import { DeliveryActions } from "../components/DeliveryActions";
+import { Button, KeyCap, useAction } from "../components/ui";
+import { VoiceWave } from "../components/VoiceWave";
+
+const previewVoice = [
+  0, 0.02, 0.05, 0.04, 0.1, 0.18, 0.3, 0.22, 0.12, 0.2, 0.42, 0.55, 0.3, 0.16,
+  0.28, 0.6, 0.72, 0.4, 0.2, 0.34, 0.52, 0.8, 0.62, 0.3, 0.44, 0.7, 0.9, 0.66,
+  0.38, 0.5, 0.78, 0.6,
+];
 
 export function DictationPage() {
-  const runtime = useApp((s) => s.runtime)!,
-    settings = useApp((s) => s.settings)!,
-    meter = useApp((s) => s.meter);
-  const action = useAction();
-  const [microphones, setMicrophones] = useState<string[]>([]);
-  useEffect(() => {
-    request<string[]>("microphone.list")
-      .then(setMicrophones)
-      .catch(() => undefined);
-  }, []);
-  const engine =
-    settings.backend === "whisper"
-      ? `Whisper ${settings.model}`
-      : {
-          moonshine: `Moonshine ${settings.streaming_model}`,
-          parakeet: "Parakeet English",
-          nemotron: "Nemotron streaming",
-          cohere: "Cohere Transcribe 2 Nano",
-        }[settings.backend];
-  const previewValues = [
-    0.2, 0.45, 0.6, 0.25, 0.8, 0.52, 0.3, 0.9, 0.65, 0.28, 0.75, 0.45, 0.2, 0.4,
-    0.6, 0.38, 0.17, 0.3, 0.2, 0.1, 0.15, 0.08, 0.12, 0.06, 0.03, 0.04, 0.02, 0,
-    0, 0, 0, 0,
-  ];
   return (
-    <section aria-labelledby="page-title">
-      <header className="page-heading">
-        <h1 id="page-title">Dictation</h1>
-        <span className="engine-name">
-          <Cpu size={19} />
-          {engine} · On this device
-        </span>
-      </header>
-      <div className="recording-panel panel">
-        <div className="status-row">
-          <strong
-            className={`session-label state-${runtime.status.replaceAll(" ", "-")}`}
-            role="status"
-          >
-            <span className="status-dot" />
-            {statusLabels[runtime.status]}
-          </strong>
-          <span className="numeric muted">
-            {countdown(runtime.elapsedSeconds)} / 5:00
-          </span>
-        </div>
-        <Waveform
-          values={!isNative() && runtime.recording ? previewValues : meter}
-          active={runtime.recording}
-        />
-        <p className="shortcut-copy">
-          {settings.recording_mode === "ptt" ? (
-            <>
-              Hold <kbd>{hotkeyName(settings.hotkey)}</kbd> to speak. Release to
-              paste.
-            </>
-          ) : (
-            <>
-              Press <kbd>{hotkeyName(settings.hotkey)}</kbd> to start or finish
-              recording.
-            </>
-          )}
-        </p>
-        <div className="recording-controls">
-          <label className="microphone-select">
-            <Mic size={18} />
-            <span className="sr-only">Microphone</span>
-            <select
-              aria-label="Microphone"
-              value={settings.microphone}
-              disabled={runtime.working || action.pending}
-              onChange={(e) =>
-                void action.run("settings.save", {
-                  settings: { microphone: e.target.value },
-                })
-              }
-            >
-              <option value="">Windows default</option>
-              {Array.from(new Set([settings.microphone, ...microphones]))
-                .filter(Boolean)
-                .map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-            </select>
-          </label>
-          <div className="button-row">
-            {runtime.recording ? (
-              <Button
-                tone="primary"
-                disabled={action.pending}
-                onClick={() => void action.run("record.stop")}
-              >
-                <Square size={15} />
-                Finish recording
-              </Button>
-            ) : !runtime.ready ? (
-              <Button
-                tone="primary"
-                disabled={runtime.working || action.pending}
-                onClick={() => void action.run("prepare")}
-              >
-                Prepare model and microphone
-              </Button>
+    <section aria-labelledby="page-title" className="dictation">
+      <Stage />
+      <div className="dictation-body">
+        <Problem />
+        <Transcript />
+      </div>
+    </section>
+  );
+}
+
+function Elapsed() {
+  const seconds = useApp((s) => Math.floor(s.runtime?.elapsedSeconds ?? 0));
+  return (
+    <p className="elapsed numeric">
+      <strong>{countdown(seconds)}</strong>
+      <span>of 5:00</span>
+    </p>
+  );
+}
+
+/** The status word widens with your voice, so you can see you are heard. */
+function StatusWord({ live, children }: { live: boolean; children: string }) {
+  const word = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const node = word.current;
+    if (!node) return;
+    if (!live || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.style.fontStretch = "";
+      return;
+    }
+    let level = 0;
+    return useApp.subscribe((state, before) => {
+      if (state.meter === before.meter || document.hidden) return;
+      const target = Math.pow(state.meter.at(-1) ?? 0, 0.6);
+      level += (target - level) * (target > level ? 0.5 : 0.18);
+      node.style.fontStretch = `${(100 + 25 * level).toFixed(1)}%`;
+    });
+  }, [live]);
+  return (
+    <h1 id="page-title" ref={word} role="status">
+      {children}
+    </h1>
+  );
+}
+
+function Stage() {
+  const action = useAction();
+  const settings = useApp((s) => s.settings)!;
+  const status = useRuntime("status"),
+    recording = useApp((s) => !!s.runtime && isListening(s.runtime)),
+    ready = useRuntime("ready"),
+    working = useRuntime("working"),
+    detail = useRuntime("detail"),
+    behind = useApp((s) => (s.runtime?.backlogSeconds ?? 0) >= 2),
+    stalled = useApp(
+      (s) =>
+        !!s.runtime?.working &&
+        (s.runtime.operationSeconds ?? 0) >= 5 &&
+        (s.runtime.status === "starting" ||
+          s.runtime.detail.startsWith("Cancelling")),
+    );
+  const key = <KeyCap down={recording}>{hotkeyName(settings.hotkey)}</KeyCap>;
+  const holding = settings.recording_mode === "ptt";
+  const none = settings.selected_model_id === "none";
+  return (
+    <div className={`stage ${recording ? "live" : ""} state-${status}`}>
+      <div className="stage-top">
+        <div>
+          <StatusWord live={recording}>{statusLabels[status]}</StatusWord>
+          <p className="stage-hint">
+            {recording ? (
+              <>
+                {holding ? (
+                  <>Release {key} to paste.</>
+                ) : (
+                  <>Press {key} to finish.</>
+                )}{" "}
+                <KeyCap>Esc</KeyCap> cancels.
+                {behind && " Catching up, your words are being kept."}
+              </>
+            ) : working ? (
+              detail
+            ) : none ? (
+              "Download a speech model to start dictating."
+            ) : !ready ? (
+              "Load the speech model once, then dictate anywhere."
+            ) : holding ? (
+              <>Hold {key} in any app and speak. Release to paste.</>
             ) : (
-              <Button
-                tone="primary"
-                disabled={runtime.working || action.pending}
-                onClick={() => void action.run("record.start")}
-              >
-                <Mic size={16} />
-                Start recording
-              </Button>
+              <>Press {key} in any app to start, and again to finish.</>
             )}
-            <Button
-              disabled={!runtime.working || action.pending}
-              onClick={() => void action.run("record.cancel")}
-            >
-              <X size={16} />
-              Cancel
-            </Button>
-          </div>
+          </p>
         </div>
-        {runtime.working &&
-          (runtime.operationSeconds ?? 0) >= 5 &&
-          (runtime.status === "starting" ||
-            runtime.detail.startsWith("Cancelling")) && (
+        {(recording || status === "transcribing") && <Elapsed />}
+      </div>
+      <VoiceWave
+        mode={recording ? "live" : working ? "busy" : "idle"}
+        sample={recording && isPreview() ? previewVoice : undefined}
+      />
+      <div className="stage-controls">
+        <MicrophonePicker disabled={working || action.pending} />
+        <div className="button-row">
+          {stalled && (
             <Button
               onClick={() =>
                 void native("restart_engine").catch((error) =>
@@ -151,33 +142,134 @@ export function DictationPage() {
                 )
               }
             >
+              <RotateCcw size={16} />
               Restart stalled audio engine
             </Button>
           )}
-        {runtime.working && !runtime.recording && (
-          <div className="preparation">
-            <progress aria-label="Preparation or recognition progress" />
-            <span>{runtime.detail}</span>
-          </div>
-        )}
+          {working && (
+            <Button
+              disabled={action.pending}
+              onClick={() => void action.run("record.cancel")}
+            >
+              <X size={16} />
+              Cancel
+            </Button>
+          )}
+          {recording ? (
+            <Button
+              tone="primary"
+              disabled={action.pending}
+              onClick={() => void action.run("record.stop")}
+            >
+              <Square size={14} fill="currentColor" />
+              Finish recording
+            </Button>
+          ) : none ? (
+            <Button
+              tone="primary"
+              onClick={() =>
+                useApp.setState({ page: "Settings", settingsTab: "Models" })
+              }
+            >
+              Choose a model
+            </Button>
+          ) : !ready && !working ? (
+            <Button
+              tone="primary"
+              disabled={action.pending}
+              onClick={() => void action.run("prepare")}
+            >
+              Load {engineName(settings)}
+            </Button>
+          ) : (
+            !working && (
+              <Button
+                tone="primary"
+                disabled={action.pending}
+                onClick={() => void action.run("record.start")}
+              >
+                <Mic size={16} />
+                Start recording
+              </Button>
+            )
+          )}
+        </div>
       </div>
-      {(runtime.error || runtime.failedAudio) && (
+    </div>
+  );
+}
+
+export function MicrophonePicker({ disabled }: { disabled: boolean }) {
+  const action = useAction();
+  const saved = useApp((s) => s.settings?.microphone ?? "");
+  const names = useMicrophones(saved);
+  return (
+    <label className="microphone-select">
+      <Mic size={16} />
+      <span className="sr-only">Microphone</span>
+      <select
+        aria-label="Microphone"
+        value={saved}
+        disabled={disabled || action.pending}
+        onChange={(e) =>
+          void action.run("settings.save", {
+            settings: { microphone: e.target.value },
+          })
+        }
+      >
+        <option value="">Windows default microphone</option>
+        {names.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function useMicrophones(saved: string) {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    request<string[]>("microphone.list")
+      .then((found) => alive && setNames(found))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return Array.from(new Set([saved, ...names])).filter(Boolean);
+}
+
+function Problem() {
+  const action = useAction();
+  const error = useRuntime("error"),
+    failedAudio = useRuntime("failedAudio"),
+    detail = useRuntime("detail"),
+    working = useRuntime("working"),
+    storage = useRuntime("storageWarning");
+  return (
+    <>
+      {(error || failedAudio) && (
         <div className="notice danger" role="alert">
           <AlertTriangle size={18} />
           <div>
-            <strong>Something needs attention</strong>
-            <p>{runtime.error || runtime.detail}</p>
+            <strong>
+              {failedAudio
+                ? "That recording was not finished"
+                : "Something needs attention"}
+            </strong>
+            <p>{(error || detail).replace(/^\w*(Error|Recording): /, "")}</p>
           </div>
-          {runtime.failedAudio && (
+          {failedAudio && (
             <>
               <Button
-                disabled={runtime.working || action.pending}
+                tone="primary"
+                disabled={working || action.pending}
                 onClick={() => void action.run("record.retry")}
               >
                 Retry recording
               </Button>
               <Button
-                disabled={runtime.working || action.pending}
+                disabled={working || action.pending}
                 onClick={() => void action.run("record.discard")}
               >
                 Discard
@@ -186,168 +278,167 @@ export function DictationPage() {
           )}
         </div>
       )}
-      {runtime.storageWarning && (
+      {storage && (
         <p className="notice warning" role="status">
-          {runtime.storageWarning}
+          {storage}
         </p>
       )}
-      <div className="transcript-panel panel">
-        <h2>Latest transcript</h2>
-        <div
-          className="transcript-text"
-          tabIndex={0}
-          aria-label="Latest transcript"
-        >
-          {runtime.latestText || (
-            <span className="muted">
-              Your completed words will appear here.
-            </span>
-          )}
-        </div>
-        {runtime.insertionStatus === "copy" && runtime.latestText && (
-          <div className="notice warning">
-            <AlertTriangle size={18} />
-            <span>
-              {runtime.detail.includes("active window changed")
-                ? "Destination changed. Text will be ready to copy."
-                : "Your text is ready. Use Copy to insert it where you want."}
-            </span>
-          </div>
-        )}
-        <div className="button-row">
-          <Button
-            tone="primary"
-            disabled={!runtime.latestText || action.pending}
-            onClick={async () => {
-              if (
-                await action.run("clipboard.copy", { text: runtime.latestText })
-              )
-                notify("Text copied.");
-            }}
-          >
-            <Copy size={17} />
-            Copy
-          </Button>
-          <Button onClick={() => navigate("History")}>
-            <History size={17} />
-            Open history
-          </Button>
-          {runtime.insertionStatus === "sent" && (
-            <span className="success-copy">
-              <Check size={16} />
-              Paste sent
-            </span>
-          )}
-        </div>
-        <DeliveryActions />
-      </div>
-      <p className="page-footnote">
-        {!runtime.working && !runtime.error
-          ? runtime.detail
-          : "Speech and transcript processing stay on this device."}
-      </p>
-    </section>
+    </>
   );
 }
 
-export function Onboarding() {
-  const settings = useApp((s) => s.settings),
-    runtime = useApp((s) => s.runtime);
+function Transcript() {
   const action = useAction();
-  const [open, setOpen] = useState(true);
-  const [installedModel, setInstalledModel] = useState<string | null>(null);
-  useEffect(() => {
-    const show = () => setOpen(true);
-    window.addEventListener("voiceprompt:setup", show);
-    return () => window.removeEventListener("voiceprompt:setup", show);
-  }, []);
-  useEffect(() => {
-    if (!open || !settings || settings.onboarding_completed) return;
-    let closed = false;
-    const selected = settings.selected_model_id;
-    const load = async () => {
-      try {
-        const library = await request<{ models: { id: string; installed: boolean }[] }>("models.list");
-        if (!closed) setInstalledModel(selected === "legacy" || library.models.some((model) => model.id === selected && model.installed) ? selected : null);
-      } catch { if (!closed) setInstalledModel(null); }
-    };
-    void load();
-    const timer = setInterval(() => void load(), 1000);
-    return () => { closed = true; clearInterval(timer); };
-  }, [open, settings?.selected_model_id, settings?.onboarding_completed]);
-  if (!settings || !runtime || settings.onboarding_completed) return null;
+  const text = useRuntime("latestText"),
+    working = useRuntime("working"),
+    insertion = useRuntime("insertionStatus"),
+    reason = useRuntime("insertionReason"),
+    pending = useRuntime("deliveryPending"),
+    delivery = useRuntime("deliverySessionId"),
+    canPaste = useRuntime("canPastePrevious"),
+    canRetry = useRuntime("canRetryRecent"),
+    canRestore = useRuntime("canRestoreClipboard"),
+    detail = useRuntime("detail"),
+    today = useRuntime("today");
+  const busy = working || action.pending;
   return (
-    <Modal
-      open={open}
-      onClose={() => setOpen(false)}
-      title="Welcome to VoicePrompt"
-      description="A quick check gets voice typing ready on this computer."
-    >
-      <ol className="onboarding-steps">
-        <li>
-          <strong>Check your microphone</strong>
-          <p>
-            Use your Windows default input, or select another microphone on
-            Dictation.
-          </p>
+    <section className="transcript" aria-labelledby="transcript-title">
+      <header>
+        <h2 id="transcript-title">Latest transcript</h2>
+        {insertion === "sent" && !working && (
+          <span className="outcome good">
+            <Check size={15} strokeWidth={3} />
+            Pasted
+          </span>
+        )}
+        {insertion === "copied" && !working && (
+          <span className="outcome good">
+            <Check size={15} strokeWidth={3} />
+            Copied
+          </span>
+        )}
+        {text && (
+          <span className="muted numeric">
+            {plural(wordCount(text), "word")}
+          </span>
+        )}
+      </header>
+      {pending && !working && (
+        <div className="notice warning delivery-notice" role="status">
+          <AlertTriangle size={18} />
+          <div>
+            <strong>Text needs insertion</strong>
+            <p>{detail}</p>
+          </div>
+        </div>
+      )}
+      <div
+        className={`transcript-text ${text ? "" : "blank"}`}
+        tabIndex={0}
+        role="group"
+        aria-label="Latest transcript"
+      >
+        {text || "Your words land here, and in the app you were typing in."}
+      </div>
+      <div className="button-row delivery-actions">
+        {pending && delivery && canPaste && (
           <Button
-            disabled={runtime.working || action.pending}
-            onClick={() => void action.run("microphone.check")}
+            tone="primary"
+            disabled={busy}
+            onClick={() =>
+              void action.run("dictation.paste", { sessionId: delivery })
+            }
           >
-            Check microphone
+            <ClipboardPaste size={16} />
+            Paste to previous app
           </Button>
-        </li>
-        <li>
-          <strong>Prepare your local speech model</strong>
-          <p>
-            Download a model in Settings, then choose Use model to prepare it.
-            Downloaded models work offline.
-          </p>
-          <Button
-            onClick={() => { setOpen(false); navigate("Settings"); }}
-          >
-            Choose and download a model
-          </Button>
-          <Button
-            disabled={installedModel !== settings.selected_model_id || runtime.working || action.pending}
-            onClick={() => void action.run("prepare")}
-          >
-            Prepare model
-          </Button>
-        </li>
-        <li>
-          <strong>Try your shortcut</strong>
-          <p>
-            Put the cursor in a text editor. Hold{" "}
-            <kbd>{hotkeyName(settings.hotkey)}</kbd>, speak, and release.
-          </p>
-        </li>
-      </ol>
-      <p role="status">{runtime.error || runtime.detail}</p>
-      <div className="button-row">
+        )}
         <Button
-          tone="primary"
-          disabled={!runtime.ready || action.pending}
+          tone={pending && canPaste ? "default" : "primary"}
+          disabled={!text || action.pending}
           onClick={async () => {
-            if (
-              await action.run("settings.save", {
-                settings: { onboarding_completed: true },
-              })
-            )
-              setOpen(false);
+            if (await action.run("clipboard.copy", { text }))
+              notify("Text copied.");
           }}
         >
-          Finish setup
+          <Copy size={16} />
+          Copy
         </Button>
+        {!pending && delivery && canPaste && (
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void action.run("dictation.paste", { sessionId: delivery })
+            }
+          >
+            <ClipboardPaste size={16} />
+            Paste to previous app
+          </Button>
+        )}
+        {reason === "clipboard_preservation" && (
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void action.run("dictation.paste", {
+                sessionId: delivery,
+                replaceClipboard: true,
+              })
+            }
+          >
+            Paste and replace clipboard
+          </Button>
+        )}
+        {canRetry && (
+          <Button
+            disabled={busy}
+            onClick={() => void action.run("record.retry_recent")}
+          >
+            <RotateCcw size={16} />
+            Retry recognition
+          </Button>
+        )}
+        {canRestore && (
+          <Button
+            disabled={busy}
+            onClick={() => void action.run("clipboard.restore")}
+          >
+            Restore previous clipboard
+          </Button>
+        )}
+        {pending && (
+          <Button
+            tone="ghost"
+            disabled={action.pending}
+            onClick={() => void action.run("dictation.dismiss")}
+          >
+            Dismiss notice
+          </Button>
+        )}
         <Button
-          onClick={() => {
-            setOpen(false);
-            void native("open_main");
-          }}
+          tone="ghost"
+          className="push"
+          onClick={() => navigate("History")}
         >
-          Continue setup later
+          <History size={16} />
+          Open history
         </Button>
       </div>
-    </Modal>
+      {!!today?.recordings && (
+        <p className="today">
+          <strong>{plural(today.words, "word")}</strong> today in{" "}
+          {plural(today.recordings, "recording")}
+          {savedMinutes(today) > 0 && (
+            <>
+              , about <strong>{savedMinutes(today)} min</strong> faster than
+              typing at 40 words a minute
+            </>
+          )}
+          .
+        </p>
+      )}
+    </section>
   );
+}
+export function savedMinutes(day: { words: number; seconds: number }) {
+  return Math.floor(day.words / 40 - day.seconds / 60);
 }

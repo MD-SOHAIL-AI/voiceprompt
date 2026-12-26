@@ -7,11 +7,17 @@ import {
   type Preferences,
 } from "./preferences-model";
 
-const storageKey = "voiceprompt.preferences.v1";
+const storageKey = "voiceprompt.preferences.v2";
+// Left in place, so going back to an older version keeps its look.
+const previousKey = "voiceprompt.preferences.v1";
 function readPreferences() {
   try {
     return parsePreferences(
-      JSON.parse(localStorage.getItem(storageKey) ?? "null"),
+      JSON.parse(
+        localStorage.getItem(storageKey) ??
+          localStorage.getItem(previousKey) ??
+          "null",
+      ),
     );
   } catch {
     return parsePreferences(null);

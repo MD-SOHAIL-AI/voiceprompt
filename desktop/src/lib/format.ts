@@ -19,6 +19,61 @@ export function dateTime(timestamp: number | null | undefined, zone?: string) {
     timeZone: zone,
   }).format(new Date(timestamp * 1000));
 }
+export function clockTime(timestamp: number, zone?: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: zone,
+  }).format(new Date(timestamp * 1000));
+}
+/** "Today", "Yesterday", "Tomorrow" or a short date, in the given zone. */
+export function dayName(timestamp: number, now: number, zone?: string) {
+  const key = (value: number) =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(
+      new Date(value * 1000),
+    );
+  const day = key(timestamp);
+  if (day === key(now)) return "Today";
+  if (day === key(now - 86400)) return "Yesterday";
+  if (day === key(now + 86400)) return "Tomorrow";
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: zone,
+  }).format(new Date(timestamp * 1000));
+}
+/** Coarse time left, for schedules: "in 25 min", "in 3 h 10 min", "in 2 days". */
+export function untilText(seconds: number) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  if (minutes < 60) return `in ${minutes} min`;
+  if (minutes < 1440)
+    return `in ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+  const days = Math.floor(minutes / 1440);
+  return `in ${days} day${days === 1 ? "" : "s"}`;
+}
+export const wordCount = (text: string) =>
+  text.trim() ? text.trim().split(/\s+/).length : 0;
+export const plural = (count: number, word: string) =>
+  `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+export function engineName(settings: {
+  backend: string;
+  model: string;
+  streaming_model: string;
+  selected_model_id: string;
+}) {
+  if (settings.selected_model_id === "none") return "No model selected";
+  return (
+    (
+      {
+        moonshine: `Moonshine ${settings.streaming_model}`,
+        parakeet: "Parakeet",
+        nemotron: "Nemotron",
+        cohere: "Cohere Nano",
+      } as Record<string, string>
+    )[settings.backend] ?? `Whisper ${settings.model.split("/").at(-1)}`
+  );
+}
 export function localInput(timestamp?: number | null, zone?: string) {
   const value = timestamp ? new Date(timestamp * 1000) : new Date();
   if (zone)

@@ -6,7 +6,7 @@ import {
 } from "./preferences-model";
 
 describe("saved desktop preferences", () => {
-  it("uses neutral Black unless a saved preference is available", () => {
+  it("uses Umbra unless a saved preference is available", () => {
     expect(parsePreferences(null)).toEqual(defaultPreferences);
     expect(parsePreferences({ version: 99, palette: "ocean" })).toEqual(
       defaultPreferences,
@@ -22,7 +22,7 @@ describe("saved desktop preferences", () => {
         islandEnabled: "false",
       }),
     ).toEqual({
-      version: 1,
+      version: 2,
       appearance: "light",
       palette: "ocean",
       islandPinned: true,
@@ -37,6 +37,19 @@ describe("saved desktop preferences", () => {
         islandPinned: 1,
       }),
     ).toEqual(defaultPreferences);
+  });
+  it("moves the old default to the new look once, and keeps chosen themes", () => {
+    const old = { version: 1, palette: "black", islandPinned: true };
+    expect(parsePreferences(old)).toEqual({
+      ...defaultPreferences,
+      islandPinned: true,
+    });
+    expect(parsePreferences({ version: 1, palette: "sand" }).palette).toBe(
+      "sand",
+    );
+    expect(parsePreferences({ version: 2, palette: "black" }).palette).toBe(
+      "black",
+    );
   });
   it("follows system changes only when System is selected", () => {
     expect(resolveAppearance("system", true)).toBe("dark");

@@ -8,6 +8,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { openLink } from "../lib/backend";
+import { useNow } from "../lib/clock";
 import { dateTime } from "../lib/format";
 import { useApp } from "../store";
 import { platformNames, type Notice } from "../types";
@@ -23,6 +24,7 @@ export function noticeDescription(item: Notice, now: number) {
 export function NotificationList({ compact = false }: { compact?: boolean }) {
   const planner = useApp((s) => s.planner),
     action = useAction();
+  const now = useNow();
   const notices = planner?.notifications ?? [];
   const icons = {
     alarm: AlarmClock,
@@ -33,9 +35,6 @@ export function NotificationList({ compact = false }: { compact?: boolean }) {
   };
   return (
     <div className={`notification-list ${compact ? "compact" : ""}`}>
-      <h2 className="notification-count">
-        {planner?.pendingCount ?? 0} pending
-      </h2>
       {notices.length ? (
         notices.map((item) => {
           const Icon = icons[item.kind] ?? Bell;
@@ -44,12 +43,10 @@ export function NotificationList({ compact = false }: { compact?: boolean }) {
               className={`notification-item kind-${item.kind}`}
               key={`${item.id}:${item.revision}`}
             >
-              <Icon size={21} />
+              <Icon size={18} />
               <div className="notification-content">
                 <strong>{item.title}</strong>
-                <p>
-                  {noticeDescription(item, planner?.now ?? Date.now() / 1000)}
-                </p>
+                <p>{noticeDescription(item, now)}</p>
                 {item.contest && (
                   <small>
                     {dateTime(

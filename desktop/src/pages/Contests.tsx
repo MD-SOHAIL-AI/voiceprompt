@@ -1,7 +1,14 @@
 import { useState } from "react";
-import { ExternalLink, RefreshCw, Settings2 } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  ExternalLink,
+  RefreshCw,
+  Settings2,
+} from "lucide-react";
 import { openLink } from "../lib/backend";
-import { dateTime } from "../lib/format";
+import { clockTime, dateTime, dayName, untilText } from "../lib/format";
+import { useNow } from "../lib/clock";
 import { notify, useApp } from "../store";
 import { platformNames, type Contest, type Platform } from "../types";
 import {
@@ -17,6 +24,7 @@ import { usePaged } from "./Planner";
 export function ContestsPage() {
   const planner = useApp((s) => s.planner),
     action = useAction();
+  const now = useNow();
   const [connection, setConnection] = useState(false),
     [preferences, setPreferences] = useState(false),
     [filter, setFilter] = useState("all");
@@ -28,13 +36,22 @@ export function ContestsPage() {
   if (!planner) return <Empty title="Contest schedules are unavailable" />;
   const items = paged.items
     .filter((c) => filter === "all" || c.platform === filter)
-    .filter((c) => c.end > planner.now);
+    .filter((c) => c.end > now);
+  const zone = planner.preferences.timezone;
+  const days: { name: string; items: Contest[] }[] = [];
+  for (const contest of items) {
+    const name =
+      contest.start <= now ? "Running now" : dayName(contest.start, now, zone);
+    const day = days.find((d) => d.name === name);
+    if (day) day.items.push(contest);
+    else days.push({ name, items: [contest] });
+  }
   return (
     <section>
       <header className="page-heading">
         <h1>Contests</h1>
         <div className="button-row">
-          <Button onClick={() => setPreferences(true)}>
+          <Button tone="ghost" onClick={() => setPreferences(true)}>
             <Settings2 size={16} />
             Reminders
           </Button>
@@ -56,74 +73,82 @@ export function ContestsPage() {
         </div>
       </header>
       <div className="contest-toolbar">
-        <Field label="Platform">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">All platforms</option>
-            {Object.entries(platformNames).map(([key, name]) => (
-              <option key={key} value={key}>
+        <div className="segments" role="group" aria-label="Platform">
+          {[["all", "All"], ...Object.entries(platformNames)].map(
+            ([key, name]) => (
+              <button
+                key={key}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
                 {name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Button onClick={() => setConnection(true)}>
+              </button>
+            ),
+          )}
+        </div>
+        <Button tone="ghost" onClick={() => setConnection(true)}>
           {planner.preferences.clist_username
             ? "Manage CLIST connection"
             : "Connect CLIST"}
         </Button>
       </div>
-      <p className="muted">
-        The island reminds you {planner.preferences.contest_minutes} minutes
-        before a contest and when it starts.
-      </p>
-      <div className="contest-list">
-        {items.map((contest) => (
-          <article className="contest-item" key={contest.id}>
-            <span className={`platform-tag platform-${contest.platform}`}>
-              {platformNames[contest.platform]}
-            </span>
-            <div className="contest-body">
-              <h2>{contest.name}</h2>
-              <p>
-                {dateTime(contest.start, planner.preferences.timezone)} ·{" "}
-                {Math.round((contest.end - contest.start) / 60)} min
-              </p>
-              <small>
-                {contest.start <= planner.now ? "Running now" : "Upcoming"}
-                {contest.muted ? " · Reminders muted" : ""}
-              </small>
-            </div>
-            <div className="contest-actions">
-              <Button
-                disabled={action.pending}
-                onClick={() =>
-                  void action.run("planner.contests.mute", { id: contest.id })
-                }
-              >
-                {contest.muted ? "Enable reminders" : "Mute reminders"}
-              </Button>
-              <Button
-                onClick={() =>
-                  void openLink(contest.url).catch((error) =>
-                    notify(String(error)),
-                  )
-                }
-              >
-                <ExternalLink size={15} />
-                Open contest
-              </Button>
-            </div>
-          </article>
-        ))}
-        {!items.length && (
-          <Empty title="No contests to show">
-            Codeforces needs no key. Connect your CLIST account for LeetCode,
-            CodeChef, and AtCoder.
-          </Empty>
-        )}
-      </div>
+      {days.map((day) => (
+        <section className="contest-day" key={day.name}>
+          <h2>{day.name}</h2>
+          {day.items.map((contest) => (
+            <article className="contest-item" key={contest.id}>
+              <time className="numeric">{clockTime(contest.start, zone)}</time>
+              <div className="contest-body">
+                <h3>{contest.name}</h3>
+                <p>
+                  {platformNames[contest.platform]} ·{" "}
+                  {Math.round((contest.end - contest.start) / 60)} min ·{" "}
+                  {contest.start <= now
+                    ? `ends ${untilText(contest.end - now)}`
+                    : `starts ${untilText(contest.start - now)}`}
+                </p>
+              </div>
+              <div className="row-actions">
+                <Button
+                  tone="ghost"
+                  aria-label={`${contest.muted ? "Enable" : "Mute"} reminders for ${contest.name}`}
+                  title={contest.muted ? "Enable reminders" : "Mute reminders"}
+                  aria-pressed={!contest.muted}
+                  disabled={action.pending}
+                  onClick={() =>
+                    void action.run("planner.contests.mute", { id: contest.id })
+                  }
+                >
+                  {contest.muted ? <BellOff size={16} /> : <Bell size={16} />}
+                </Button>
+                <Button
+                  tone={contest.start <= now ? "primary" : "default"}
+                  onClick={() =>
+                    void openLink(contest.url).catch((error) =>
+                      notify(String(error)),
+                    )
+                  }
+                >
+                  <ExternalLink size={15} />
+                  Open contest
+                </Button>
+              </div>
+            </article>
+          ))}
+        </section>
+      ))}
+      {!items.length && (
+        <Empty title="No contests to show">
+          Codeforces needs no key. Connect your CLIST account for LeetCode,
+          CodeChef, and AtCoder.
+        </Empty>
+      )}
       {paged.footer}
       <div className="source-status">
+        <p>
+          The floating pill reminds you {planner.preferences.contest_minutes}{" "}
+          minutes before a contest and when it starts.
+        </p>
         {planner.sources.map((source) => (
           <p key={source.id}>
             <strong>{source.id === "clist" ? "CLIST" : "Codeforces"}</strong> ·{" "}

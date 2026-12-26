@@ -1,15 +1,17 @@
+/** `live` and `voice` preview each theme's listening colours in Settings. */
 export const palettes = [
-  { id: "black", name: "Black", swatch: "#262626" },
-  { id: "forest", name: "Forest", swatch: "#8bd0af" },
-  { id: "graphite", name: "Graphite", swatch: "#b5c2d0" },
-  { id: "ocean", name: "Ocean", swatch: "#89bde9" },
-  { id: "lavender", name: "Lavender", swatch: "#c4ade8" },
-  { id: "sand", name: "Sand", swatch: "#dfbc85" },
+  { id: "umbra", name: "Umbra", live: "#5b3df5", voice: "#ffffff" },
+  { id: "black", name: "Black", live: "#ececec", voice: "#111112" },
+  { id: "forest", name: "Forest", live: "#1a7a55", voice: "#ffffff" },
+  { id: "graphite", name: "Graphite", live: "#4d6985", voice: "#ffffff" },
+  { id: "ocean", name: "Ocean", live: "#146cab", voice: "#ffffff" },
+  { id: "lavender", name: "Lavender", live: "#8657c4", voice: "#ffffff" },
+  { id: "sand", name: "Sand", live: "#e2ad4b", voice: "#241a08" },
 ] as const;
 export type Palette = (typeof palettes)[number]["id"];
 export type Appearance = "system" | "light" | "dark";
 export interface Preferences {
-  version: 1;
+  version: 2;
   appearance: Appearance;
   palette: Palette;
   islandEnabled: boolean;
@@ -17,9 +19,9 @@ export interface Preferences {
   islandTransparency: number;
 }
 export const defaultPreferences: Preferences = {
-  version: 1,
+  version: 2,
   appearance: "dark",
-  palette: "black",
+  palette: "umbra",
   islandEnabled: true,
   islandPinned: false,
   islandTransparency: 0,
@@ -27,14 +29,18 @@ export const defaultPreferences: Preferences = {
 export function parsePreferences(value: unknown): Preferences {
   if (!value || typeof value !== "object") return { ...defaultPreferences };
   const p = value as Record<string, unknown>;
-  if (p.version !== 1) return { ...defaultPreferences };
+  if (p.version !== 1 && p.version !== 2) return { ...defaultPreferences };
+  // Black was the default before 0.9, so an old "black" is rarely a choice.
+  // Themes that somebody picked on purpose carry over.
+  const palette =
+    p.version === 1 && p.palette === "black" ? undefined : p.palette;
   return {
-    version: 1,
+    version: 2,
     appearance: ["system", "light", "dark"].includes(String(p.appearance))
       ? (p.appearance as Appearance)
       : defaultPreferences.appearance,
-    palette: palettes.some((palette) => palette.id === p.palette)
-      ? (p.palette as Palette)
+    palette: palettes.some((known) => known.id === palette)
+      ? (palette as Palette)
       : defaultPreferences.palette,
     islandEnabled:
       typeof p.islandEnabled === "boolean" ? p.islandEnabled : true,

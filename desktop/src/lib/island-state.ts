@@ -33,6 +33,21 @@ export function islandKind(
   if (hub?.pendingCount) return "notifications";
   return "hidden";
 }
+export type IslandSize = "hidden" | "compact" | "live" | "peek" | "expanded";
+/** The native window has one footprint per size; see `island_view` in Rust. */
+export function islandSize(
+  view: "compact" | "peek" | "expanded",
+  kind: IslandKind | "success",
+): IslandSize {
+  if (view !== "compact") return view;
+  return kind === "recording" || kind === "delivery" ? "live" : "compact";
+}
+/** Growing happens before the pill moves; shrinking waits for it to finish. */
+export function shrinkDelay(from: IslandSize, to: IslandSize) {
+  if (from === "live" && to === "compact") return 200;
+  if ((from === "live" || from === "compact") && to === "hidden") return 170;
+  return 0;
+}
 export function unseenNotices(hub: HubSnapshot | null, defer: boolean) {
   return defer
     ? []

@@ -51,11 +51,7 @@ export function Toggle({
     <label className="toggle-row">
       <span>
         {label}
-        {hint && (
-          <small className="muted" style={{ display: "block" }}>
-            {hint}
-          </small>
-        )}
+        {hint && <small>{hint}</small>}
       </span>
       <input
         className="switch"
@@ -72,12 +68,14 @@ export function Modal({
   onClose,
   title,
   description,
+  className = "",
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   description?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -90,7 +88,7 @@ export function Modal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-backdrop" />
         <DialogPrimitive.Content
-          className="dialog-content"
+          className={`dialog-content ${className}`}
           {...(!description ? { "aria-describedby": undefined } : {})}
         >
           <div className="dialog-heading">
@@ -121,6 +119,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
+      <Mark size={36} />
       <strong>{title}</strong>
       {children && <p>{children}</p>}
     </div>
@@ -143,25 +142,80 @@ export function useAction() {
   }
   return { pending, run };
 }
-export function WaveMark({ size = 24 }: { size?: number }) {
+/** Five blades of a sliced V: the outer ones quiet, the middle one the caret. */
+export const markBlades = (() => {
+  const count = 5,
+    left = 2,
+    pitch = 20 / 4.74,
+    width = pitch * 0.74,
+    slope = 0.86,
+    thick = 8.4;
+  const top = (x: number) => 3.1 + slope * (10 - Math.abs(x - 12));
+  return Array.from({ length: count }, (_, i) => {
+    const a = left + i * pitch,
+      b = a + width;
+    const f = (n: number) => n.toFixed(2);
+    if (i === 2)
+      return `M${f(a)} ${f(top(a) - 2.2)}L12 ${f(top(12) - 2.2)}L${f(b)} ${f(top(b) - 2.2)}V${f(top(b) + thick)}L12 ${f(top(12) + thick)}L${f(a)} ${f(top(a) + thick)}Z`;
+    return `M${f(a)} ${f(top(a))}L${f(b)} ${f(top(b))}V${f(top(b) + thick)}L${f(a)} ${f(top(a) + thick)}Z`;
+  });
+})();
+export function Mark({
+  size = 24,
+  busy = false,
+  className = "",
+}: {
+  size?: number;
+  busy?: boolean;
+  className?: string;
+}) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
       aria-hidden="true"
-      className="wave-mark"
+      className={`mark ${busy ? "busy" : ""} ${className}`}
     >
-      {[8, 16, 22, 12, 6].map((height, i) => (
-        <path
-          key={i}
-          d={`M ${3 + i * 4.5} ${(24 - height) / 2} v ${height}`}
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
+      {markBlades.map((d, i) => (
+        <path key={i} d={d} className={`blade-${Math.abs(i - 2)}`} />
       ))}
     </svg>
   );
+}
+/** The mark filling from its point upwards, for elapsed time. */
+export function MarkProgress({
+  value,
+  size = 20,
+  paused = false,
+}: {
+  value: number;
+  size?: number;
+  paused?: boolean;
+}) {
+  const clear = 100 * (1 - Math.max(0, Math.min(1, value)));
+  return (
+    <span
+      className={`mark-progress ${paused ? "paused" : ""}`}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <Mark size={size} className="mark-track" />
+      <span
+        className="mark-fill"
+        style={{ clipPath: `inset(${clear.toFixed(1)}% 0 0 0)` }}
+      >
+        <Mark size={size} />
+      </span>
+    </span>
+  );
+}
+export function KeyCap({
+  children,
+  down = false,
+}: {
+  children: ReactNode;
+  down?: boolean;
+}) {
+  return <kbd className={down ? "down" : undefined}>{children}</kbd>;
 }

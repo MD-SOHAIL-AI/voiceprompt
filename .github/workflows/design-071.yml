@@ -1,0 +1,38 @@
+# Temporary: updates 0.7.1 to this version. Removed before merge.
+name: Update from 0.7.1
+on:
+  push:
+    branches: ['redesign/from-071']
+permissions:
+  contents: read
+jobs:
+  native-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          cache-on-failure: true
+      - name: Install tested Python dependencies
+        run: python -m pip install -r requirements-lock.txt
+      - name: Build Tauri, frozen engine and unsigned test installer
+        shell: pwsh
+        run: ./scripts/build_desktop.ps1 -Python python -InnoCompiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' -AllowUnsignedPreview
+      - uses: ./.github/actions/previous-stable
+      - name: Verify installation, upgrade, binary rollback and live uninstall
+        shell: pwsh
+        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-0.7.1-x64.exe

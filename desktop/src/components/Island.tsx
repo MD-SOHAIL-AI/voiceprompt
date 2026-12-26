@@ -141,8 +141,19 @@ export function Island() {
     if (deferred && !previousBusy.current) putBack();
     previousBusy.current = deferred;
   }, [deferred]);
+  // Text that still needs a place goes first. A reminder waits its turn, though
+  // never for long.
+  const undelivered = kind === "delivery";
+  const [holding, setHolding] = useState(true);
   useEffect(() => {
-    if (view !== "compact" || !connected || !enabled) return;
+    setHolding(undelivered);
+    if (!undelivered) return;
+    const timer = setTimeout(() => setHolding(false), 20_000);
+    return () => clearTimeout(timer);
+  }, [undelivered, sessionId]);
+  const waiting = undelivered && holding;
+  useEffect(() => {
+    if (view !== "compact" || !connected || !enabled || waiting) return;
     const candidates = unseenNotices(hub, deferred).filter(
       (n) => !presented.current.has(`${n.id}:${n.revision}`),
     );
@@ -151,7 +162,7 @@ export function Island() {
     showing.current = candidates;
     setPeek(candidates[0]);
     setView("peek");
-  }, [hub, deferred, view, connected, enabled]);
+  }, [hub, deferred, view, connected, enabled, waiting]);
   useEffect(() => {
     if (!enabled) putBack();
   }, [enabled]);

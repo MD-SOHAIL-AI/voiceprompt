@@ -1,7 +1,8 @@
 """Small Windows adapters; no UI toolkit or model imports."""
 import ctypes
-import sys
 import os
+import re
+import sys
 
 
 def foreground_window():
@@ -28,6 +29,93 @@ def is_voiceprompt_window(handle):
     except ValueError:
         desktop = 0
     return process.value in {os.getpid(), desktop} or not process.value
+
+
+# What people call their apps, and how they write in them.
+_APPS = {
+    "code": ("VS Code", "code"), "code - insiders": ("VS Code", "code"), "cursor": ("Cursor", "code"),
+    "windsurf": ("Windsurf", "code"), "devenv": ("Visual Studio", "code"), "idea64": ("IntelliJ IDEA", "code"),
+    "pycharm64": ("PyCharm", "code"), "webstorm64": ("WebStorm", "code"), "clion64": ("CLion", "code"),
+    "studio64": ("Android Studio", "code"), "sublime_text": ("Sublime Text", "code"), "notepad++": ("Notepad++", "code"),
+    "windowsterminal": ("Terminal", "code"), "cmd": ("Command Prompt", "code"), "powershell": ("PowerShell", "code"),
+    "pwsh": ("PowerShell", "code"), "wezterm-gui": ("WezTerm", "code"), "alacritty": ("Alacritty", "code"),
+    "mintty": ("Git Bash", "code"), "zed": ("Zed", "code"),
+    "whatsapp": ("WhatsApp", "chat"), "whatsapp.root": ("WhatsApp", "chat"), "slack": ("Slack", "chat"),
+    "discord": ("Discord", "chat"), "telegram": ("Telegram", "chat"), "ms-teams": ("Teams", "chat"),
+    "teams": ("Teams", "chat"), "signal": ("Signal", "chat"), "messenger": ("Messenger", "chat"),
+    "outlook": ("Outlook", "email"), "olk": ("Outlook", "email"), "thunderbird": ("Thunderbird", "email"),
+    "hxoutlook": ("Mail", "email"),
+    "chrome": ("Chrome", "other"), "msedge": ("Edge", "other"), "firefox": ("Firefox", "other"),
+    "brave": ("Brave", "other"), "opera": ("Opera", "other"), "vivaldi": ("Vivaldi", "other"), "arc": ("Arc", "other"),
+    "notepad": ("Notepad", "other"), "winword": ("Word", "other"), "excel": ("Excel", "other"),
+    "powerpnt": ("PowerPoint", "other"), "onenote": ("OneNote", "other"), "obsidian": ("Obsidian", "other"),
+    "notion": ("Notion", "other"), "claude": ("Claude", "other"), "chatgpt": ("ChatGPT", "other"), "explorer": ("Windows", "other"),
+}
+_BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"}
+# Sites named by the last or first part of a tab title. Nothing else of the title is kept.
+_SITES = {
+    "gmail": ("Gmail", "email"), "outlook": ("Outlook", "email"), "whatsapp": ("WhatsApp", "chat"),
+    "whatsapp web": ("WhatsApp", "chat"), "slack": ("Slack", "chat"), "discord": ("Discord", "chat"),
+    "telegram": ("Telegram", "chat"), "telegram web": ("Telegram", "chat"), "microsoft teams": ("Teams", "chat"),
+    "messenger": ("Messenger", "chat"), "instagram": ("Instagram", "chat"), "chatgpt": ("ChatGPT", "other"),
+    "claude": ("Claude", "other"), "gemini": ("Gemini", "other"), "google gemini": ("Gemini", "other"),
+    "github": ("GitHub", "other"), "leetcode": ("LeetCode", "code"), "codeforces": ("Codeforces", "code"),
+    "google docs": ("Google Docs", "other"),
+}
+
+
+def describe_application(program: str, title: str = "") -> dict:
+    """The name and kind of an app, from its program name and window title."""
+    stem = program.replace("/", "\\").rsplit("\\", 1)[-1]
+    stem = stem[:-4] if stem.casefold().endswith(".exe") else stem
+    key = stem.casefold()
+    if key in _BROWSERS or key in {"applicationframehost", "msedgewebview2"}:
+        # "Inbox (3) - me@example.com - Gmail - Google Chrome", "(2) WhatsApp"
+        parts = [part.strip() for part in re.split(r" [-–—|·•/] ", title)]
+        for part in reversed(parts):
+            site = _SITES.get(re.sub(r"^\(\d+\+?\) ", "", part).casefold())
+            if site:
+                return {"name": site[0], "kind": site[1]}
+        if key not in _BROWSERS:
+            return {"name": parts[-1][:40] if key == "applicationframehost" and len(parts) == 1 else "", "kind": "other"}
+    if key in _APPS:
+        name, kind = _APPS[key]
+        return {"name": name, "kind": kind}
+    name = re.sub(r"[\W_]+", " ", stem).strip()[:40]
+    return {"name": name[:1].upper() + name[1:], "kind": "other"}
+
+
+def window_application(handle) -> dict:
+    """Which app a window belongs to. An unknown app has an empty name."""
+    unknown = {"name": "", "kind": "other"}
+    if sys.platform != "win32" or not handle:
+        return unknown
+    try:
+        from ctypes import wintypes
+        user, kernel = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+        user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        process = wintypes.DWORD()
+        user.GetWindowThreadProcessId(handle, ctypes.byref(process))
+        query = kernel.OpenProcess(0x1000, False, process.value)  # Limited information, also for protected apps.
+        if not query:
+            return unknown
+        try:
+            size = wintypes.DWORD(1024)
+            path = ctypes.create_unicode_buffer(size.value)
+            if not kernel.QueryFullProcessImageNameW(query, 0, path, ctypes.byref(size)):
+                return unknown
+        finally:
+            kernel.CloseHandle(query)
+        title = ctypes.create_unicode_buffer(512)
+        user.GetWindowTextW(handle, title, 512)
+        return describe_application(path.value, title.value)
+    except (OSError, AttributeError, ValueError):
+        return unknown
 
 
 def modifiers_down():

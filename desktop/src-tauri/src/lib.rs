@@ -380,6 +380,8 @@ fn interface_command(method: &str) -> bool {
             | "record.discard"
             | "dictation.paste"
             | "dictation.dismiss"
+            | "dictation.correct"
+            | "command.undo"
             | "clipboard.copy"
             | "clipboard.restore"
             | "settings.save"

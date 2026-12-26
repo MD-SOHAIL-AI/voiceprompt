@@ -83,7 +83,13 @@ export interface Runtime {
   spokenText?: string;
   changedBy?: string;
   /** Something VoicePrompt did because you asked it to. */
-  command?: { id: string; kind: string; message: string } | null;
+  command?: {
+    id: string;
+    kind: string;
+    message: string;
+    canUndo?: boolean;
+    page?: Page;
+  } | null;
   error: string;
   detail: string;
   failedAudio: boolean;

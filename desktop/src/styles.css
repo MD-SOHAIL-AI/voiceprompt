@@ -1116,7 +1116,7 @@ summary {
   display: flex;
   align-items: center;
   min-width: 0;
-  max-width: 270px;
+  max-width: 250px;
 }
 .microphone-select > svg {
   position: absolute;
@@ -1195,6 +1195,7 @@ summary {
   .home-recent,
 .home-ahead {
   flex-flow: column wrap;
+  column-gap: 40px !important;
   overflow: clip;
   overflow-clip-margin: 12px;
 }
@@ -1509,6 +1510,9 @@ summary {
 [data-theme="rift"] .is-result .home-words {
   width: 42%;
 }
+[data-theme="rift"] .is-result :is(.home-recent, .home-ahead) {
+  top: 30%;
+}
 /* The doors stand wide open, so the sides keep to their foot. */
 [data-theme="rift"] :is(.is-live, .is-busy) .home-recent {
   top: 48%;
@@ -1520,6 +1524,15 @@ summary {
 [data-theme="rift"] .at-home.voice-live .captions > :not(:nth-last-child(-n + 3)) {
   opacity: 0;
   pointer-events: none;
+}
+/* Over the strip the light fades out before it reaches the buttons. */
+.at-page .captions {
+  height: 96px;
+  background: linear-gradient(
+    var(--scrim) 38%,
+    transparent
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 90px);
 }
 [data-theme="rift"] .at-home .captions {
   --scrim: transparent;
@@ -1704,14 +1717,14 @@ summary {
   --s: min(100cqw / 1180, 100cqh / 760);
 }
 [data-layout="tape"] .home-words {
-  top: calc(50cqh - 258 * var(--s));
+  top: calc(50cqh - 250 * var(--s));
   left: calc(50cqw - 166 * var(--s));
   gap: 6px;
   width: calc(660 * var(--s));
-  max-height: calc(208 * var(--s));
+  max-height: calc(204 * var(--s));
 }
 [data-layout="tape"] .words {
-  font-size: calc(var(--word-size) * var(--s));
+  font-size: calc(var(--word-size) * 0.9 * var(--s));
 }
 [data-layout="tape"] .words.longer {
   font-size: calc(30 * var(--s));
@@ -1842,8 +1855,12 @@ summary {
 [data-theme="deck"] .home-words .outcome .numeric {
   color: #1d2817;
 }
-[data-theme="deck"] .words.headline {
+[data-theme="deck"] .words.headline,
+[data-theme="deck"] .is-rest .hint {
   padding-right: 200px;
+}
+[data-theme="deck"] .at-home .caption {
+  color: #f2f7ff;
 }
 [data-theme="deck"] .home-words .button-row {
   position: fixed;
@@ -3233,7 +3250,7 @@ details.settings-section > * + * {
 }
 .island-status {
   position: relative;
-  height: 76px;
+  height: 60px;
   overflow: hidden;
   border-radius: calc(var(--radius) * 1.5);
   background: var(--island);
@@ -3244,7 +3261,7 @@ details.settings-section > * + * {
   inset: 0 0 auto auto;
   width: 264px;
   height: 46px;
-  transform: scale(1.66);
+  transform: scale(1.304);
   transform-origin: 100% 0;
 }
 .island-status p {
@@ -3256,9 +3273,8 @@ details.settings-section > * + * {
   padding: 0 16px;
   background: linear-gradient(
     90deg,
-    var(--island) 34%,
-    color-mix(in srgb, var(--island) 60%, transparent) 52%,
-    transparent 74%
+    var(--island) 32%,
+    transparent 62%
   );
 }
 .island-status strong {

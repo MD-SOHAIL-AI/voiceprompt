@@ -88,6 +88,9 @@ class DesktopService:
                     "recognitionPhase": app._session.phase if app._session else "",
                     "processingSeconds": max(0, time.perf_counter() - app._session.released_at) if app._session and app._session.released_at else 0,
                     "backlogSeconds": app.backlog_seconds, "latestText": app.latest_text,
+                    "liveText": self.live_text(), "target": self.target(),
+                    "spokenText": getattr(app, "spoken_text", ""), "changedBy": getattr(app, "changed_by", ""),
+                    "command": app.command.public() if getattr(app, "command", None) else None,
                     "storageWarning": getattr(app, "storage_warning", ""),
                     "credentialWarning": getattr(app, "credential_warning", ""),
                     "desiredSettingsRevision": getattr(app, "_settings_revision", 0),
@@ -104,6 +107,18 @@ class DesktopService:
                     "deferReminders": bool(app._reminder_audio_busy()),
                     "acceptanceProfile": bool(os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR")),
                     "download": app.download_progress, "runtimeInfo": app.runtime_info(), "plannerError": app._planner_error}
+
+    def live_text(self):
+        """The last words heard, while a model can already tell."""
+        if self.app._session is None or not self.app._working:
+            return ""
+        text = getattr(self.app.transcriber, "partial_text", "")
+        return text[-1200:] if isinstance(text, str) else ""
+
+    def target(self):
+        """Where the text goes. None is VoicePrompt itself."""
+        session = self.app._session
+        return None if session is None or session.commands else session.target
 
     def planner_snapshot(self):
         try:
@@ -201,6 +216,10 @@ class DesktopService:
             if params.get('sessionId') != app._delivery_session_id or not app._delivery_text:
                 raise ValueError('This transcript was replaced. Use the current transcript.')
             return {'window': app._delivery_target}
+        elif method == "dictation.correct":
+            app.correct_result(params.get("sessionId"), params.get("text"))
+        elif method == "command.undo":
+            app.undo_command(params.get("id"))
         elif method == "dictation.dismiss":
             app.delivery_pending = False
         elif method == "clipboard.restore":

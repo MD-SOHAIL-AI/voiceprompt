@@ -19,6 +19,7 @@ from voiceprompt.instance import ShutdownRequest, SingleInstance
 from voiceprompt.injector import TextInjector
 from voiceprompt.recorder import PushToTalkRecorder, RecorderConfig
 from voiceprompt.cleanup import clean_transcript
+from voiceprompt.commands import run_command
 from voiceprompt.session import DictationSession, IncompleteRecording
 from voiceprompt.usage import DailyUsage
 from voiceprompt.startup import set_startup, startup_enabled
@@ -27,8 +28,9 @@ from voiceprompt.ui import FloatingPill, TrayApp
 from voiceprompt.worker import AudioWorkerContext
 from voiceprompt.planner import PlannerService
 from voiceprompt.state import WAKE_TIMEOUT_SECONDS, SessionState, StopReason
-from voiceprompt.windows import foreground_window, modifiers_down, is_voiceprompt_window, restore_destination
+from voiceprompt.windows import foreground_window, modifiers_down, is_voiceprompt_window, restore_destination, window_application
 from voiceprompt.sounds import SoundFeedback
+from voiceprompt.writing import shape
 
 
 class VoicePromptApp:
@@ -56,6 +58,9 @@ class VoicePromptApp:
         self._delivery_target = 0
         self._delivery_session_id = 0
         self._delivery_text = ""
+        self._history_id = ""
+        self.spoken_text = self.changed_by = ""
+        self.command = None
         self._recent_audio = None
         self.elapsed_seconds = 0.0
         self.backlog_seconds = 0.0
@@ -416,15 +421,21 @@ class VoicePromptApp:
             self.insertion_reason = ""
             self.delivery_pending = False
             self.elapsed_seconds = self.backlog_seconds = 0.0
+            self.command = None
             session = DictationSession(sid)
             if self._asleep():
                 session.waking = True
                 session.finalization_timeout = WAKE_TIMEOUT_SECONDS
             session.target_window = foreground_window()
             if is_voiceprompt_window(session.target_window):
+                # Spoken commands count only in VoicePrompt's own window.
+                session.commands = bool(session.target_window)
                 session.target_window = 0
+            else:
+                session.target = window_application(session.target_window)
             self._session = session
             self._recovery_target = session.target_window
+            self._recovery_application = session.target
             self.sounds.stop()  # Do not capture a reminder that was already playing.
             settings = copy.deepcopy(self.settings)
             self.detail = "Starting microphone…"
@@ -475,6 +486,11 @@ class VoicePromptApp:
             source = self.transcriber.backend_name
             text = clean_transcript(text, settings)
             self._validate_transcript(session, text)
+            if session.commands and self._run_command(session, text, duration):
+                outcome = "command"
+                return
+            shaped = shape(text, settings, kind=session.target["kind"], app=session.target["name"])
+            text = shaped.text
             # Guard final insertion against quit/stale workers. Never paste partials.
             with self._control:
                 if self._quitting or sid != self._current_id or session.cancel.is_set():
@@ -484,8 +500,9 @@ class VoicePromptApp:
                     self._delivery_text = text
                     self._delivery_target = session.target_window
                     self._delivery_session_id = sid
+                    self.spoken_text, self.changed_by = shaped.spoken, shaped.changed_by
                     self._recent_audio = session.audio_queue.retained() or None
-                    self._save_history(text, duration, source)
+                    self._save_history(text, duration, source, session.target["name"])
                     self.usage.add(text, duration)
             if text.strip() and settings.paste_injection:
                 self.detail = "Release the recording key and any modifiers to finish pasting."
@@ -674,6 +691,8 @@ class VoicePromptApp:
             chunks = audio
             session = DictationSession(sid)
             session.target_window = getattr(self, '_recovery_target', 0)
+            session.target = getattr(self, "_recovery_application", session.target)
+            self.command = None
             # Publish the session before submitting work so an immediate Cancel
             # cannot miss the replay and accidentally accept its transcript.
             self._session = session
@@ -693,6 +712,8 @@ class VoicePromptApp:
                                          hotwords=self._hotwords(self.settings), noise_suppression=self.settings.noise_suppression)
             text = clean_transcript(text, self.settings)
             self._validate_transcript(session, text)
+            shaped = shape(text, self.settings, kind=session.target["kind"], app=session.target["name"])
+            text = shaped.text
             with self._control:
                 if not self._quitting and sid == self._current_id and not session.cancel.is_set():
                     self.insertion_status = "copy" if text.strip() else "none"
@@ -701,9 +722,10 @@ class VoicePromptApp:
                         self._delivery_text = text
                         self._delivery_target = session.target_window
                         self._delivery_session_id = sid
+                        self.spoken_text, self.changed_by = shaped.spoken, shaped.changed_by
                         self.delivery_pending = True
                         self.insertion_reason = "recovered"
-                        self._save_history(text, duration, self.transcriber.backend_name)
+                        self._save_history(text, duration, self.transcriber.backend_name, session.target["name"])
                         if chunks is not self._recent_audio:
                             # Recognizing the same words again is not more dictation.
                             self.usage.add(text, duration)
@@ -756,9 +778,62 @@ class VoicePromptApp:
         finally:
             self._complete_work(sid)
 
-    def _save_history(self, text, duration, source):
+    def _run_command(self, session, text, duration) -> bool:
+        """Do what was asked for. False means it was ordinary dictation."""
+        with self._control:
+            if self._quitting or session.session_id != self._current_id or session.cancel.is_set():
+                return True
+            done = run_command(text, self.planner)
+            if done is None:
+                return False
+            self.latest_text = text.strip()
+            self.spoken_text = self.changed_by = ""
+            # Nothing waits to be pasted, and the words stay available to copy.
+            self._delivery_text, self._delivery_target, self._delivery_session_id = "", 0, 0
+            self._recent_audio = None
+            self.delivery_pending = False
+            self.insertion_status, self.insertion_reason = "none", ""
+            self.last_error = ""
+            self.detail = done.message
+            self.command = done
+        session.audio_queue.clear()
+        return True
+
+    def undo_command(self, command_id) -> None:
+        with self._control:
+            done = self.command
+            if done is None or done.id != command_id or done.undo is None:
+                raise ValueError("There is nothing left to undo.")
+            done.undo()
+            self.command = None
+            self.detail = "Undone."
+
+    def correct_result(self, session_id, text) -> None:
+        """Replace the last text with the person's own correction."""
+        if not isinstance(text, str) or not text.strip() or len(text) > 60000:
+            raise ValueError("Write some text first.")
+        text = text.strip()
+        with self._control:
+            if self._working or self._quitting or self._updating:
+                raise ValueError("Finish the current operation first.")
+            if session_id != self._delivery_session_id or not self._delivery_text:
+                raise ValueError("This transcript was replaced. Use the current transcript instead.")
+            import pyperclip
+            self.injector.cancel_restore()
+            pyperclip.copy(text)
+            self.latest_text = self._delivery_text = text
+            self.delivery_pending = False
+            self.insertion_status, self.insertion_reason = "copied", ""
+            self.detail = "Fixed and copied."
+            try:
+                self.history.correct(self._history_id, text)
+            except Exception:
+                self.storage_warning = "History could not be saved. Your corrected text is on the clipboard."
+
+    def _save_history(self, text, duration, source, app=""):
+        self._history_id = ""
         try:
-            self.history.add(text, duration_seconds=duration, source=source)
+            self._history_id = self.history.add(text, duration_seconds=duration, source=source, app=app)
             self.storage_warning = ""
         except Exception:
             self.storage_warning = "History could not be saved. Your completed text is still available to Copy."

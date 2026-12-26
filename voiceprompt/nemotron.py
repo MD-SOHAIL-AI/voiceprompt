@@ -114,6 +114,11 @@ class _NativeApi:
     def finish(self, stream) -> None:
         self._check(self._finish(stream))
 
+    def partial_text(self, result) -> str:
+        """Words so far. They can still change, so they are only ever shown."""
+        text = self._text(result, 0)
+        return text.decode("utf-8", "replace") if text else ""
+
     def final_text(self, result) -> str | None:
         if not self._final(result):
             return None
@@ -164,6 +169,7 @@ class NemotronTranscriber:
         self._stream = None
         self._pending = np.empty(0, dtype=np.float32)
         self._final_text: str | None = None
+        self.partial_text = ""
         self._warmed = False
 
     def preload(self) -> None:
@@ -236,6 +242,8 @@ class NemotronTranscriber:
                 text = self._api.final_text(result)
                 if text is not None:
                     self._final_text = text
+                else:
+                    self.partial_text = self._api.partial_text(result) or self.partial_text
             finally:
                 self._api.destroy_result(result)
 
@@ -261,6 +269,7 @@ class NemotronTranscriber:
         stream, self._stream = self._stream, None
         self._pending = np.empty(0, dtype=np.float32)
         self._final_text = None
+        self.partial_text = ""
         if stream is not None:
             self._api.close_stream(stream)
 

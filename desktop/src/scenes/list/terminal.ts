@@ -2,7 +2,7 @@ import type { ShaderScene } from "../types";
 
 const scene: ShaderScene = {
   kind: "shader",
-  pose: ({ w, h }) => [44, h - 114, w - 88, 18],
+  pose: ({ w, h }) => [44, h - 196, w - 88, 18],
   pillPose: [74, 38, 130, 9],
   code: /* glsl */ `
 vec3 scene(vec2 q) {

@@ -84,6 +84,12 @@ export default function App() {
     document.getElementById("main-content")?.scrollTo({ top: 0 });
     if ((timerPages as readonly Page[]).includes(page)) lastTimer = page;
   }, [page]);
+  // "Open history", said to VoicePrompt itself.
+  const asked = useApp((s) => s.runtime?.command);
+  useEffect(() => {
+    if (asked?.kind === "open" && asked.page)
+      useApp.getState().setPage(asked.page);
+  }, [asked?.id]);
   useEffect(() => {
     const jump = (event: KeyboardEvent) => {
       const place = places[Number(event.key) - 1];

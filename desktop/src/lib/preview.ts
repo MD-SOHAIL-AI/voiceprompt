@@ -310,6 +310,7 @@ if (state === "command") {
       id: "sample",
       kind: "timer",
       message: "Timer started for 25 minutes",
+      canUndo: true,
     };
   }, 700);
 }

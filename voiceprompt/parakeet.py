@@ -134,6 +134,10 @@ class ParakeetTranscriber:
                 start, chunk = self._history.popleft()
                 self._history.appendleft((cutoff, chunk[cutoff - start:].copy()))
 
+    @property
+    def partial_text(self) -> str:
+        return " ".join(self._texts)
+
     def _decode(self, audio: np.ndarray) -> str:
         stream = self._recognizer.create_stream()
         stream.accept_waveform(16000, audio)

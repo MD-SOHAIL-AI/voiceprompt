@@ -348,13 +348,17 @@ function Result() {
           {command.message}
         </div>
         <div className="button-row home-actions">
-          <Button
-            disabled={action.pending}
-            onClick={() => void action.run("command.undo", { id: command.id })}
-          >
-            <Undo2 size={16} />
-            Undo
-          </Button>
+          {command.canUndo && (
+            <Button
+              disabled={action.pending}
+              onClick={() =>
+                void action.run("command.undo", { id: command.id })
+              }
+            >
+              <Undo2 size={16} />
+              Undo
+            </Button>
+          )}
           <Button disabled={action.pending} onClick={() => void copy(text)}>
             <Copy size={16} />
             Copy what I said
@@ -556,7 +560,7 @@ function Status({ live, busy }: { live: boolean; busy: boolean }) {
               kind={target?.kind ?? "other"}
               size={20}
             />
-            {target === null ? "VoicePrompt" : (target?.name ?? "your app")}
+            {target === null ? "VoicePrompt" : target?.name || "your app"}
           </strong>
         </div>
       </div>

@@ -43,7 +43,7 @@ import {
   type IslandKind,
   type IslandSize,
 } from "../lib/island-state";
-import { useRuntime } from "../lib/runtime";
+import { isListening, useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
 import { statusLabels, type Notice } from "../types";
 import { AlarmEditor, TimerComposer, TimerControls } from "../pages/Planner";
@@ -584,12 +584,14 @@ function Pill({
             </button>
           )}
           <button
-            className={`pill-button ${canPaste ? "" : "strong"}`}
+            className={canPaste && session ? "pill-action" : "pill-button strong"}
+            aria-label="Copy"
+            title="Copy"
             disabled={action.pending}
             onClick={() => void action.run("clipboard.copy", { text })}
           >
-            <Copy size={14} />
-            Copy
+            <Copy size={15} />
+            {!(canPaste && session) && "Copy"}
           </button>
         </>
       )}
@@ -804,7 +806,8 @@ function VoiceTab() {
     working = useRuntime("working"),
     text = useRuntime("latestText"),
     session = useRuntime("deliverySessionId"),
-    canPaste = useRuntime("canPastePrevious");
+    canPaste = useRuntime("canPastePrevious"),
+    listening = useApp((s) => !!s.runtime && isListening(s.runtime));
   const busy = working || action.pending,
     theme = useTheme();
   return (
@@ -813,9 +816,7 @@ function VoiceTab() {
         <Scene
           pill
           theme={theme}
-          voice={
-            status === "listening" ? "live" : working ? "busy" : "rest"
-          }
+          voice={listening ? "live" : working ? "busy" : "rest"}
         />
         <p>
           <strong>{statusLabels[status]}</strong>

@@ -99,6 +99,10 @@ class LocalTranscriber:
             text = self.transcribe(phrase, self._hotwords)
             if text: self._texts.append(text)
 
+    @property
+    def partial_text(self) -> str:
+        return " ".join(self._texts) if self._phrases is not None else ""
+
     def finish_session(self) -> str:
         if not self.phrase_decoding:
             frames, self._frames = self._frames, []
@@ -246,6 +250,10 @@ class MoonshineTranscriber:
             while len(self._pending) >= 1600:
                 chunk, self._pending = self._pending[:1600], self._pending[1600:]
                 self._feed(chunk)
+
+    @property
+    def partial_text(self) -> str:
+        return " ".join(list(self._lines.values())).strip()
 
     def _feed(self, audio: np.ndarray) -> None:
         self._stream.add_audio(audio.tolist(), 16000)

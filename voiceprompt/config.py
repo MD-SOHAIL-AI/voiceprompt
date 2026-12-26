@@ -9,6 +9,8 @@ from typing import Any
 
 from platformdirs import user_config_dir
 
+from voiceprompt.writing import APP_KINDS, load_snippets, load_styles, validate_snippets, validate_styles
+
 
 APP_NAME = "VoicePrompt"
 
@@ -62,6 +64,9 @@ class Settings:
     pill_position_x: int = -1
     pill_position_y: int = -1
     replacements: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_REPLACEMENTS))
+    # Older versions ignore these two, so settings stay readable after a step back.
+    snippets: dict[str, str] = field(default_factory=dict)
+    writing_styles: dict[str, str] = field(default_factory=lambda: dict.fromkeys(APP_KINDS, "as_said"))
 
 
 def config_dir() -> Path:
@@ -167,6 +172,8 @@ def load_settings(path: Path | None = None, *, migration_backup=True) -> Setting
         for source, target in DEFAULT_REPLACEMENTS.items():
             normalized_replacements.setdefault(source, target)
     settings.replacements = normalized_replacements
+    settings.snippets = load_snippets(settings.snippets)
+    settings.writing_styles = load_styles(settings.writing_styles)
     if 'selected_model_id' not in data:
         settings.selected_model_id = legacy_model_id(settings)
     return validate_settings(settings, {})
@@ -234,8 +241,10 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
         raise ValueError("Use at most 500 dictionary entries.")
     if any(not isinstance(k, str) or not isinstance(v, str) or not k.strip() or not v.strip() or max(len(k), len(v)) > 240 for k, v in result.replacements.items()):
         raise ValueError("Dictionary entries need a source and replacement of at most 240 characters.")
+    validate_snippets(result.snippets)
+    validate_styles(result.writing_styles)
     if len(json.dumps(asdict(result), ensure_ascii=False).encode("utf-8")) > 128000:
-        raise ValueError("Settings exceed the safe storage size. Shorten the custom dictionary.")
+        raise ValueError("Settings exceed the safe storage size. Shorten the dictionary or the voice shortcuts.")
     return result
 
 

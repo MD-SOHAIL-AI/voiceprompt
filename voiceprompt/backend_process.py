@@ -60,6 +60,8 @@ def run_worker(handle: int):
                 else:
                     method = getattr(backend, command)
                     value = method() if argument is None else method(argument)
+                    if command == "accept_audio":
+                        value = getattr(backend, "partial_text", "")
                 connection.send(("ok", value, backend.loaded_model, backend.fallback_reason))
             except Exception as exc:
                 # Exceptions can contain private paths; report only type and a safe action.
@@ -83,6 +85,7 @@ class ManagedTranscriber:
         self._process = self._connection = None
         self._lock = threading.RLock()
         self._pending = np.empty(0, dtype=np.float32)
+        self.partial_text = ""  # Words heard so far. For the screen only, never pasted.
         self._active = False
         self._deadline = None
         self._lifecycle = threading.RLock()
@@ -235,6 +238,7 @@ class ManagedTranscriber:
     def begin_session(self, hotwords=None):
         self._deadline = None
         self._pending = np.empty(0, dtype=np.float32)
+        self.partial_text = ""
         self._active = False
         with self._lock:
             self.wake()
@@ -250,7 +254,7 @@ class ManagedTranscriber:
             self._pending = np.concatenate((self._pending, np.asarray(audio, dtype=np.float32).reshape(-1)))
             while len(self._pending) >= 1600:
                 chunk, self._pending = self._pending[:1600], self._pending[1600:]
-                self._exchange("accept_audio", chunk, timeout=30)
+                self.partial_text = self._exchange("accept_audio", chunk, timeout=30) or ""
 
     def finish_session(self):
         if not self._active:

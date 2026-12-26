@@ -34,7 +34,7 @@ module.exports = async function verifyAppearance({
   };
   await settings();
   const show = main.getByRole("checkbox", {
-    name: "Show the floating pill",
+    name: "Show the floating window",
     exact: true,
   });
   const pin = main.getByRole("checkbox", {
@@ -44,145 +44,54 @@ module.exports = async function verifyAppearance({
   await pin.check();
   await verifyComposition();
   report.themes = [];
-  for (const palette of [
-    "Umbra",
-    "Black",
-    "Forest",
-    "Graphite",
-    "Ocean",
-    "Lavender",
-    "Sand",
-  ]) {
-    await main.getByText(palette, { exact: true }).click();
-    for (const appearance of ["Light", "Dark"]) {
-      await main.getByText(appearance, { exact: true }).click();
-      for (const page of [main, island]) {
-        await expect(page.locator("html")).toHaveAttribute(
-          "data-palette",
-          palette.toLowerCase(),
-        );
-        await expect(page.locator("html")).toHaveAttribute(
-          "data-appearance",
-          appearance.toLowerCase(),
-        );
-      }
-      const contrast = await main.evaluate(() => {
-        const style = getComputedStyle(document.documentElement);
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 1;
-        const ctx = canvas.getContext("2d");
-        function rgb(token) {
-          ctx.fillStyle = style.getPropertyValue(`--${token}`).trim();
-          ctx.fillRect(0, 0, 1, 1);
-          return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
-        }
-        function luminanceRGB(channels) {
-          const [r, g, b] = channels.map((x) => {
-            const c = x / 255;
-            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-          });
-          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        }
-        function luminance(token) {
-          return luminanceRGB(rgb(token));
-        }
-        const failures = [];
-        function check(fg, bg, minimum) {
-          const a = luminance(fg),
-            b = luminance(bg);
-          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-          if (ratio < minimum) failures.push({ fg, bg, ratio, minimum });
-        }
-        for (const bg of [
-          "background",
-          "rail",
-          "surface",
-          "input",
-          "island",
-          "hover",
-          "selected",
-        ]) {
-          check("text", bg, 4.5);
-          check("muted", bg, 4.5);
-        }
-        for (const bg of ["background", "surface", "input", "island"]) {
-          check("accent", bg, 4.5);
-          check("button-border", bg, 3);
-        }
-        check("accent-ink", "accent", 4.5);
-        check("primary-ink", "primary", 4.5);
-        check("stage-ink", "stage", 4.5);
-        check("stage-muted", "stage", 4.5);
-        check("live-ink", "live", 4.5);
-        check("amber", "warning-bg", 4.5);
-        check("amber-ink", "amber", 4.5);
-        check("danger", "danger-bg", 4.5);
-        // At maximum transparency, test text and status glyphs against both
-        // extremes of the desktop behind the island. Translucent secondary
-        // text uses the stronger text token; controls retain opaque fills.
-        for (const desktop of [0, 255]) {
-          const bg = luminanceRGB(
-            rgb("island").map((c) => c * 0.75 + desktop * 0.25),
-          );
-          for (const [fg, minimum] of [
-            ["text", 4.5],
-            ["accent", 3],
-            ["amber", 3],
-          ]) {
-            const color = luminance(fg);
-            const ratio =
-              (Math.max(color, bg) + 0.05) / (Math.min(color, bg) + 0.05);
-            if (ratio < minimum)
-              failures.push({
-                fg,
-                bg: `25% transparent over ${desktop}`,
-                ratio,
-                minimum,
-              });
-          }
-        }
-        return failures;
-      });
-      assert.deepEqual(
-        contrast,
-        [],
-        `${palette} ${appearance}: ${JSON.stringify(contrast)}`,
+  const choice = main.getByRole("group", { name: "App theme", exact: true });
+  const names = await choice.locator(".theme-name").allInnerTexts();
+  assert.equal(names.length, 32);
+  // Colours of every theme are checked in themes.test.ts. The packaged app
+  // proves the switch itself with one theme of each layout.
+  const chosen = native
+    ? ["Deck", "Aurora", "Eclipse", "Vinyl", "Mixtape", "Terminal", "Rift"]
+    : [...names.filter((name) => name !== "Rift"), "Rift"];
+  for (const name of chosen) {
+    await choice.getByText(name, { exact: true }).click();
+    for (const page of [main, island])
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        name.toLowerCase(),
       );
-      const a11y = await new AxeBuilder({ page: main })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-        .analyze();
-      const violations = a11y.violations.filter((v) =>
-        ["serious", "critical"].includes(v.impact),
-      );
-      assert.equal(
-        violations.length,
-        0,
-        `${palette} ${appearance}: ${JSON.stringify(violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })))}`,
-      );
-      report.themes.push({
-        palette,
-        appearance,
-        contrast: "passed",
-        accessibility: "passed",
-      });
-      await shot(
-        main,
-        `appearance-${palette.toLowerCase()}-${appearance.toLowerCase()}`,
-      );
-    }
+    // Without WebGL the app shows a still picture of the scene instead.
+    const drawn = main.locator(".app-shell > .scene.ready canvas"),
+      still = main.locator(".app-shell > .scene > img");
+    if (native)
+      await expect(drawn.or(still).first()).toBeAttached({ timeout: 15000 });
+    else await expect(drawn).toHaveCount(1, { timeout: 15000 });
+    await main.waitForTimeout(700);
+    const a11y = await new AxeBuilder({ page: main })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    const violations = a11y.violations.filter((v) =>
+      ["serious", "critical"].includes(v.impact),
+    );
+    assert.equal(
+      violations.length,
+      0,
+      `${name}: ${JSON.stringify(violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })))}`,
+    );
+    report.themes.push({
+      name,
+      scene: (await drawn.count()) ? "drawn" : "still",
+      accessibility: "passed",
+    });
+    await shot(main, `appearance-${name.toLowerCase()}`);
   }
   // The native window stays transparent; only the surface fill changes, never text opacity.
   const transparency = main.getByRole("slider", {
-    name: /^Pill transparency/,
+    name: /^Transparency/,
   });
   await transparency.focus();
   await transparency.press("End");
   await expect(transparency).toHaveValue("25");
   for (const page of [main, island]) {
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-island-translucent",
-      "true",
-    );
     assert.equal(
       await page.evaluate(() =>
         getComputedStyle(document.documentElement)
@@ -193,27 +102,29 @@ module.exports = async function verifyAppearance({
     );
   }
   // Keyboard selection, saved choices, and the island's independently loaded document.
-  await main.getByRole("radio", { name: "Light", exact: true }).focus();
-  await main.getByRole("radio", { name: "Light", exact: true }).press("Space");
-  await main.getByText("Ocean", { exact: true }).click();
+  await main.getByRole("radio", { name: "Aurora", exact: true }).focus();
+  await main.getByRole("radio", { name: "Aurora", exact: true }).press("Space");
+  await expect(main.locator("html")).toHaveAttribute("data-theme", "aurora");
+  await choice.getByText("Tide", { exact: true }).click();
+  // The floating window can have a theme of its own.
+  await main.getByText("Floating window", { exact: true }).first().click();
+  await main.getByRole("checkbox", { name: /^Match the app/ }).uncheck();
+  await main
+    .getByRole("group", { name: "Floating window theme", exact: true })
+    .getByText("Vinyl", { exact: true })
+    .click();
+  await expect(island.locator("html")).toHaveAttribute("data-theme", "vinyl");
+  await expect(main.locator("html")).toHaveAttribute("data-theme", "tide");
   await main.reload();
-  await expect(main.locator("html")).toHaveAttribute("data-palette", "ocean");
-  await expect(main.locator("html")).toHaveAttribute(
-    "data-appearance",
-    "light",
-  );
+  await expect(main.locator("html")).toHaveAttribute("data-theme", "tide");
   await settings();
   await expect(pin).toBeChecked();
   await expect(transparency).toHaveValue("25");
   await island.reload();
-  await expect(island.locator("html")).toHaveAttribute(
-    "data-appearance",
-    "light",
-  );
-  await expect(island.locator("html")).toHaveAttribute("data-palette", "ocean");
+  await expect(island.locator("html")).toHaveAttribute("data-theme", "vinyl");
   await expand("Focus");
   await verifyComposition();
-  await shot(island, "appearance-island-light");
+  await shot(island, "appearance-island-own-theme");
   await expect(island.locator(".island-panel")).toHaveCSS("opacity", "1");
   await island
     .getByRole("button", { name: "Keep island visible", exact: true })
@@ -298,31 +209,40 @@ module.exports = async function verifyAppearance({
       "Pinned idle island stays visible without taking focus, also when the app closes to the tray or is minimized; auto-hide and explicit hide/reveal work",
     );
   }
-  await main.getByText("System", { exact: true }).click();
-  for (const colorScheme of ["light", "dark"]) {
+  const windows = main.getByRole("checkbox", {
+    name: /^Change with Windows light and dark/,
+  });
+  await main.getByText("Floating window", { exact: true }).first().click();
+  await main.getByRole("checkbox", { name: /^Match the app/ }).check();
+  await windows.check();
+  const day = await main.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem("voiceprompt.preferences.v2")).dayTheme,
+  );
+  for (const [colorScheme, theme] of [
+    ["light", day],
+    ["dark", "tide"],
+  ]) {
     await Promise.all([
       main.emulateMedia({ colorScheme }),
       island.emulateMedia({ colorScheme }),
     ]);
     for (const page of [main, island])
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-appearance",
-        colorScheme,
-      );
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   }
   await Promise.all([
     main.emulateMedia({ colorScheme: null }),
     island.emulateMedia({ colorScheme: null }),
   ]);
-  await main.getByText("Black", { exact: true }).click();
-  await main.getByText("Dark", { exact: true }).click();
-  await shot(island, "appearance-island-black-translucent");
+  await windows.uncheck();
+  await choice.getByText("Rift", { exact: true }).click();
+  await shot(island, "appearance-island-translucent");
   await transparency.focus();
   await transparency.press("Home");
   await expect(transparency).toHaveValue("0");
   await pin.uncheck();
   report.checks.push(
-    "Fourteen theme variants pass contrast and accessibility; keyboard, System changes, persistence, user-controlled transparency and two-window synchronization verified",
+    "Themes draw their scenes and pass accessibility; keyboard, Windows light and dark, a floating window theme of its own, persistence, transparency and two-window synchronization verified",
   );
   if (native)
     report.checks.push(

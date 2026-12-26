@@ -5,9 +5,10 @@ dependencies, native libraries, model weights, or bundled public warmup speech.
 
 - Tauri, React, Zustand, Radix UI and Lucide retain their MIT / Apache-2.0 / ISC
   upstream terms. The desktop dependency lockfiles identify the exact versions.
-- Mona Sans by GitHub is bundled under the SIL Open Font License 1.1.
-  Its complete license is in desktop/src/assets/fonts/OFL.txt and licenses/ in
-  the packaged application. The font is loaded locally, without a font service.
+- The typefaces of the themes (Saira, Archivo, Urbanist, Lexend and others) are
+  bundled under the SIL Open Font License 1.1. Their copyright notices and the
+  complete license are in desktop/src/assets/fonts/OFL.txt and licenses/ in the
+  packaged application. Fonts are loaded locally, without a font service.
 - Qt / PySide6 / Shiboken are used only by the explicit legacy source interface,
   under LGPLv3 / GPLv3 / commercial terms as applicable. The new native package
   excludes Qt. Legacy builds keep their Qt libraries as separate replaceable DLLs.

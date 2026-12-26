@@ -585,7 +585,9 @@ function Pill({
             </button>
           )}
           <button
-            className={canPaste && session ? "pill-action" : "pill-button strong"}
+            className={
+              canPaste && session ? "pill-action" : "pill-button strong"
+            }
             aria-label="Copy"
             title="Copy"
             disabled={action.pending}
@@ -893,7 +895,7 @@ function VoiceTab() {
               </Button>
             )}
           </div>
-          {!busy && <Recent count={3} />}
+          {!busy && <Recent count={2} inPanel />}
         </>
       ) : (
         <Empty title="Nothing said yet">

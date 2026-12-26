@@ -1,83 +1,93 @@
 # VoicePrompt design
 
-The identity is called **Umbra**: your voice is the only bright thing in a dark
-room. Everything rests in indigo ink; when VoicePrompt listens, the Dictation
-stage and the floating pill light up ultraviolet and the voice turns ice white.
+Your voice moves a scene. That is the whole idea: the app at rest is a calm place,
+and when you talk, the place answers. Every theme is one such place, with its own
+subject, type and floating window. **Rift** is the main one: two dark doors open
+into light, and your words appear in it.
 
 ## The mark
 
-A V sliced into five blades, quiet violet at the sides and ice in the middle.
-The middle blade stands taller, like a text cursor. The same V is the shape of
-the live waveform, the focus timer's sixty blades and the progress glyph, so the
-logo is what the app does. `scripts/generate_icons.py` draws every file from one
-set of numbers: the Windows icon, the tray icons (hinted for 16, 20, 24 and
-32 px), the installer pictures and `docs/images/logo.png`. `Mark` in
-`desktop/src/components/ui.tsx` is the same drawing as SVG.
+Light through two open doors, in five rays of different length. Below 40 px three
+wider rays. `scripts/generate_icons.py` draws every file from one set of numbers:
+the Windows icon, the tray icons, the installer pictures and `docs/images/logo.png`
+(`logo.svg` is the same drawing). `Mark` in `desktop/src/components/ui.tsx` draws it
+in the interface, in the colours of the theme.
 
-Keep the blades in order, never recolour single ones, and give the mark at least
-one blade width of free space. Below 24 px use the hinted drawing.
+Keep the rays in order, and give the mark one ray's width of free space.
 
-## Colour
+## Themes
 
-`desktop/src/tokens.css` holds seven palettes (Umbra, Black, Forest, Graphite,
-Ocean, Lavender, Sand), each in dark and light. Roles, not colours, are used in
-`styles.css`:
+`desktop/src/themes.ts` holds all 32. A theme names its group, layout, typefaces,
+word size, six colours and the colours of its mark; `themeTokens` works out every
+other shade. `themes.test.ts` checks the contrast of all of them: 4.5:1 for text,
+3:1 for the edges of controls.
 
 | Token | Role |
 | --- | --- |
-| `rail`, `background`, `surface`, `input` | Window frame, page, raised, sunken |
-| `stage`, `live` | The Dictation field at rest, and while it listens |
-| `v-low`, `v-mid`, `v-high` | The voice at rest, quiet to loud |
-| `l-low`, `l-mid`, `l-high` | The voice on `live` |
-| `primary` | The one main action on a view |
+| `background`, `surface`, `input`, `rail` | Page, raised, sunken, behind dialogs |
+| `word-ink` | Spoken words, on the scene |
+| `scene-muted` | Quiet text on the scene |
+| `primary` | The one main action on a view, and the place you are in |
+| `live` | On: an enabled switch |
 | `accent` | Selection, focus and links |
 | `amber` | Something is due. Nothing else is amber |
 | `danger` | Something failed or will be deleted |
+| `island`, `island-ink`, `rim` | The floating window |
 
-`live` is reserved for "this is on": listening, a running focus session, an
-enabled switch, unsaved changes. Text needs 4.5:1 and control edges 3:1 in every
-palette; `desktop/scripts/verify-appearance.cjs` measures both.
+To add one: a scene in `desktop/src/scenes/list/<id>.ts`, an entry in `themes.ts`,
+and its two still pictures in `assets/stills` and `assets/pills`. Subjects are
+places, instruments and phenomena, drawn from scratch. No film, game, brand or
+character, and no recolour of another theme.
 
-## Type
+## Scenes
 
-Mona Sans, bundled, variable in weight and width. Width carries expression: page
-titles are wide, and the status word on Dictation stretches with your voice.
-Body text is 14 px, transcripts 17 px. Running clocks use fixed digit cells so
-they never shift.
+A scene is a WebGL2 fragment shader or a canvas drawing, 1 to 3 kB, loaded only
+when its theme is chosen. It gets 32 voice levels, a clock, and a pose: where its
+subject stands on Home, while you talk, or on the strip beside a page.
+`scenes/runner.ts` decides when to draw:
+
+- 60 frames a second only while someone talks to the large window, 30 in the
+  floating window and while the scene drifts.
+- After 25 seconds without a pointer or key, or when the window loses focus, the
+  scene comes to rest and the drawing loop ends. A window that is hidden or in the
+  tray draws nothing.
+- Slow graphics get a softer picture instead of a stuttering one. Without WebGL, the
+  still picture stands in.
+- Reduced motion in Windows, or the switch in Settings, shows one still frame.
 
 ## Layout
 
-- A 40 px title bar and a 208 px rail share one dark frame; the page is a sheet
-  with one rounded corner.
-- Dictation is flush: the stage fills the top, the transcript sits below.
-- Lists are open rows with hairlines or hover, not boxes. Boxes are for things
-  that interrupt: notices, dialogs, the voice tile.
-- Settings has six tabs. Changes that are not saved show a bar with Discard and
-  Save settings.
+- No sidebar. Home fills the window, and four places sit at the bottom: Home,
+  History, Timers, Settings. A page opens over the scene like a door and leaves a
+  strip of it on the right, which leads back Home.
+- Home has the same blocks in every theme: the words, a clock or today's count, and
+  recent texts. A layout (`centre`, `side`, `top`, `low`, `tape`, `deck`) only says
+  where they go, so that text never sits on the subject.
+- While you talk, everything but your words, the clock and the destination leaves.
+- Lists are open rows. Boxes are for things that interrupt.
 - The smallest window is 800 by 560.
 
-## The floating pill
+## The floating window
 
 Sizes are shared by `styles.css` and `desktop/src-tauri/src/island.rs`:
 
 | State | Size | Shows |
 | --- | --- | --- |
-| Compact | 156 × 40 | Key hint, timer, alarm, reminders, Finishing, Pasted |
-| Live | 264 × 46 | Voice, elapsed time and Cancel; or Not pasted with Paste and Copy |
+| Compact | 156 × 40 | Key hint, timer, alarm, reminders |
+| Live | 264 × 46 | The scene, elapsed time and Cancel; Writing and the app; Pasted; or Not pasted with Paste and Copy |
 | Peek | 344 × 108 | A reminder for eight seconds, with Dismiss and Snooze |
 | Panel | 360 × 460 | Voice, Focus, Alarms, Reminders |
 
-The pill grows upwards from a fixed bottom edge. The native window grows before
-the pill and shrinks after it. While listening, a click never opens the panel,
-because that would take the cursor away from the app that is about to receive the
-text.
+It grows upwards from a fixed bottom edge. The native window grows before the pill
+and shrinks after it. While listening, a click never opens the panel, because that
+would take the cursor away from the app that is about to receive the text.
 
 ## Motion
 
-Motion reports state: the stage lights in 240 ms, the pill changes size in
-190 ms, the mark ripples while work runs. Nothing loops while the app is idle.
-The waveform is drawn on a canvas only when a new microphone level arrives, with
-no blur, no filters and no React render. Reduced motion turns all of it off.
+Motion reports state. The scene opens when you talk and closes when the text is
+done, words settle in as they are heard, the lit plate glides to the place you
+chose, a page opens like a door, and a new theme spreads from the card you pressed.
+Only `transform`, `opacity` and the canvas move.
 
 ## Words
 

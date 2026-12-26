@@ -1,6 +1,6 @@
 # VoicePrompt
 
-<img src="docs/images/logo.png" alt="The VoicePrompt logo: a V made of five voice bars" width="96">
+<img src="docs/images/logo.png" alt="The VoicePrompt logo: five rays of light through two open doors" width="96">
 
 Local voice typing and daily focus tools for Windows 10/11 x64.
 
@@ -11,8 +11,8 @@ Hold **Right Ctrl**, speak, then release. VoicePrompt finishes the complete reco
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
 [VoicePrompt 2.0](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.0.0)
-is a complete redesign with a new logo and floating pill, Esc to cancel, optional
-text clean-up and many fixes, through the signed in-app update channel once the
+is a complete redesign with 32 living themes, a new logo and floating window, voice
+shortcuts, writing styles, spoken tasks and timers, and many fixes, through the signed in-app update channel once the
 release workflow publishes it.
 On installed versions 0.6.1 or later, open **Settings → App → Check for updates**, choose
 **Update now**, then **Restart to update**. Older versions need one manual
@@ -51,16 +51,21 @@ Version 0.7.1 adds a downloadable model library and persistent insertion
 recovery. See [model library and recovery](docs/model-library.md) for operation,
 catalog publication, and verification limits.
 
-In **Settings → Look**, choose Light, Dark or System brightness and one of seven
-themes: Umbra (the default), Black, Forest, Graphite, Ocean, Lavender or Sand.
-Changes save automatically and update both windows. **Show the floating pill**
-hides or reveals it; **Keep it visible when idle** keeps it on screen, as does the
+In **Settings → Look**, choose one of 32 themes for the app and for the floating
+window, or a pair that follows light and dark in Windows. Changes save
+automatically. **Moving scenes and transitions** keeps the app still when it is
+off, and so does the reduced motion setting in Windows. **Show the floating
+window** hides or reveals it; **Keep it visible when idle** keeps it on screen, as does the
 pin in its panel. Recordings, timers, alarms and reminders show it either way.
 Drag it anywhere, on any display.
 
 In **Settings → Text**, your dictionary fixes names and terms, **Leave out "um"**
 drops hesitations in English, and **Say "new line"** turns those words into line
-breaks. Both are off until you choose them. The Dictation page counts today's
+breaks. Both are off until you choose them. **Settings → Shortcuts** holds phrases
+that type saved text, and a writing style for code tools, chats, email and
+everything else. With VoicePrompt itself in front, you can say "add a task", "start
+a 25 minute timer", "set an alarm for 7 30 am" or "open history"; dictation into
+any other app is never read as a command. The home screen counts today's
 words. That is three numbers in `usage.json` on this computer, and never text.
 
 1. Open **Settings → Models**, download a model, then choose **Use model**. Choose a microphone and use **Check microphone**.
@@ -83,7 +88,7 @@ text becomes available to copy and the app can accept another recording.
 
 ## What is included
 
-- Dictation, local transcript history, custom dictionary, microphone setup, tray, and a floating status indicator.
+- Dictation, local transcript history, custom dictionary, voice shortcuts, writing styles, microphone setup, tray, and a floating status indicator.
 - Whisper, Moonshine, Parakeet, Nemotron, and Cohere recognition options. New profiles use Whisper base.en on CPU; existing choices are preserved.
 - Tasks with notes and reminders; activity timers of any duration; configurable Pomodoro cycles.
 - One-time and repeating alarms, dismiss/snooze reminders, and a pending-reminders inbox.
@@ -98,7 +103,7 @@ Settings, history, planner data, runtime caches, and bounded diagnostics live un
 
 Audio and transcript processing remain local. Gemini and OpenRouter integrations and key-entry controls have been removed. Upgrading retires VoicePrompt's old provider credentials from Windows Credential Manager; a failed removal can be retried in Settings. Version 0.7.1 downloads models only on request and can refresh signed model metadata from GitHub. Contest schedules use their existing online services. CLIST credentials remain in Windows Credential Manager, separate from settings and SQLite.
 
-History contains transcript text on this device. Set its limit to zero to disable future persistence, or use **Clear history**. Diagnostic metrics contain timestamps, duration, backlog, stop reason, engine, and outcome, without transcript text or audio. No telemetry is uploaded automatically.
+History contains transcript text and the name of the app it went to, on this device. Window titles are only read to tell, for example, Gmail from another site in a browser, and are never stored. Set its limit to zero to disable future persistence, or use **Clear history**. Diagnostic metrics contain timestamps, duration, backlog, stop reason, engine, and outcome, without transcript text or audio. No telemetry is uploaded automatically.
 
 Automatic app update checks contact GitHub for release metadata and can be disabled
 in Settings. Installers download only when you choose Update now. Audio,

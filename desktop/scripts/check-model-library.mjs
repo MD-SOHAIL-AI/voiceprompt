@@ -78,10 +78,10 @@ try {
   const overflow = await library.evaluate((element) => element.scrollWidth > element.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.goto(`${base}/?preview=1&state=delivery`);
-  await expect(page.getByText('Text needs insertion', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not pasted yet')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Paste to previous app' })).toBeVisible();
   await page.getByRole('button', { name: 'Paste to previous app' }).click();
-  await expect(page.getByText('Text needs insertion', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Not pasted yet')).toHaveCount(0);
   await page.goto(`${base}/?surface=island&preview=1&state=delivery`);
   await page.waitForTimeout(1300);
   await expect(page.getByRole('button', { name: /Text needs insertion/ })).toBeVisible();

@@ -9,8 +9,8 @@ bugs, and ship it through the in-app update channel.
 The matching `v2.0.0` tag must refer to main. The stable workflow rebuilds the
 app, reruns the automated release checks, signs metadata with the existing update
 key and tests installation, upgrade from 0.8.0 and rollback. The browser and
-packaged-app checks open every screen and settings tab, measure contrast in all
-fourteen theme variants and run accessibility rules on each.
+packaged-app checks open every screen and settings tab, draw every theme, measure
+its contrast and run accessibility rules on each.
 
 Track the source, job results and hosted verification in the
 [stable workflow](https://github.com/MD-SOHAIL-AI/voiceprompt/actions/workflows/release.yml)
@@ -18,16 +18,17 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
 
 ## Outstanding device acceptance
 
-Unverified on real hardware: the pill's transparency and motion on AMD, Intel and
+Unverified on real hardware: the scenes' speed and the floating window's transparency on AMD, Intel and
 NVIDIA graphics, Esc on a physical keyboard, physical microphones, mixed display
 scales, screen readers, and the destination-app matrix. Windows publisher signing
 remains deferred.
 
 ## Data compatibility
 
-Settings stay at version 8 with two new optional switches, which 0.8.0 ignores.
-The pill position keeps its stored meaning. Appearance moves to a new key: the old
-default Black becomes Umbra, and every other choice is kept. `usage.json` is new
+Settings stay at version 8 with two new optional switches, voice shortcuts and
+writing styles, which 0.8.0 ignores. History items may name an app.
+The pill position keeps its stored meaning. Appearance moves to a new key. Each old
+palette becomes the closest new theme: Black opens as Rift. `usage.json` is new
 and optional.
 
 ## Model catalog

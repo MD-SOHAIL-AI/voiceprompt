@@ -1,42 +1,56 @@
 # VoicePrompt 2.0
 
-A complete redesign: every screen, the logo and the floating window are new, and
-dictation got more comfortable and more reliable.
+A new app to look at and to talk to: 32 living themes, a new logo, a floating
+window that moves with your voice, and features that save you typing.
 
 ## Update your app
 
-Open **Settings → Check for updates**, choose **Update now**, then select
+Open **Settings → App → Check for updates**, choose **Update now**, then select
 **Restart to update**. New installations use **VoicePrompt-Setup-2.0.0-x64.exe**
 from this release. Your settings, chosen model, history, dictionary, tasks,
 timers, alarms and downloaded models are kept.
 
 ## The new look
 
-- **Dictation** is one large stage that lights up while you speak. Your voice
-  moves the bars, and the status word widens with it.
-- **The floating pill** shows your voice, the time and a cancel button while you
-  record. If the text could not be pasted, Paste and Copy are right on the pill.
-  Reminders open with Dismiss and Snooze.
-- **A new logo**, drawn from the same voice bars, in the window, the tray, the
-  taskbar and the installer.
-- **Umbra** is the new default theme. Black, Forest, Graphite, Ocean, Lavender and
-  Sand are redrawn, each in light and dark. If you had chosen a colour theme, you
-  keep it.
-- **Settings** has six short tabs, and setup is three steps: microphone, model,
-  first words.
+- **Rift** is the new main look. Two dark doors stand ajar, and when you talk they
+  open into light. Your words appear in it, and your voice moves the rays.
+- **32 themes**, each with its own moving scene, type and floating window: Deck,
+  Aurora, Tide, Ember, Eclipse, Vinyl, Monsoon, Kolam, Bloom, Ink, Metro, Orbit,
+  Nebula, Singularity, Lunar, Helix, Culture, Cymatic, Magnet, Warp, Holo,
+  Reactor, Skyline, Neural, Latent, Circuit, Terminal, Pixel, Mixtape, Sunset and
+  Seventies. Choose one in **Settings → Look**.
+- **The floating window can have a theme of its own**, and a pair of themes can
+  follow light and dark in Windows.
+- **Motion that reports something.** Scenes answer your voice, words settle in as
+  they are heard, and screens slide open like a door. Everything stops when you
+  do, and one switch keeps the whole app still.
+- **A new logo:** light falling through the open doors, in five rays.
+- **Home, History, Timers and Settings** are the four places, on Ctrl+1 to Ctrl+4.
 
 ## What is new
 
+- **Voice shortcuts.** Say a phrase on its own, like "my address", and VoicePrompt
+  types the text you saved for it.
+- **A writing style for each kind of app.** Code tools, chats, email and everything
+  else can each get your words as you said them, relaxed, on one line, or as full
+  sentences. Your exact words stay one click away.
+- **Ask VoicePrompt itself.** With its window in front, say "add a task, send the
+  report tomorrow at 5 pm", "start a 25 minute timer", "set an alarm for 7 30 am"
+  or "open history". Undo takes it back. In any other app, the same words are only
+  dictation.
+- **Fix** corrects your last text, copies it, and can teach your dictionary the
+  right word for next time.
+- **Your words while you talk**, with the Moonshine, Parakeet and Nemotron models.
+- **See where your text goes** before you finish, and in History afterwards.
 - Press **Esc** while recording to cancel. Nothing is pasted, and the key does not
   reach the app you are in.
 - **Leave out "um", "uh" and "hmm"**, and **say "new line"** to break the text.
-  Both are in **Settings → Text** and off until you turn them on.
-- The Dictation page counts today's words. Only three numbers are stored, on this
-  computer.
+- The home screen counts today's words and the minutes they saved.
 - The tray icon opens the app with one click, and its menu can copy your last
   transcript.
-- History is grouped by day and shows new dictations as you make them.
-- Ctrl+1 to Ctrl+7 switch pages.
+
+Shortcuts, styles and text clean-up are off until you set them up. All of it runs
+on your computer.
 
 ## What is fixed
 
@@ -60,12 +74,13 @@ timers, alarms and downloaded models are kept.
   It is a list now.
 - Opening the app from the tray left a minimized window minimized.
 - The interface can reach only the engine commands it needs.
+- The app name History shows is the only thing kept about the app you dictated into.
 
 ## Validation limits
 
 The release checks run on hosted Windows computers and include the packaged app,
 an upgrade from 0.8.0 and a return to it. They have no microphone, keyboard or
-graphics processor, so the look and speed of the pill on real AMD, Intel or NVIDIA
+graphics processor, so the look and speed of the scenes on real AMD, Intel or NVIDIA
 graphics, Esc on a physical keyboard, and mixed display scales are unverified. See
 the [release record](release-acceptance-2.0.0.md).
 
@@ -76,4 +91,4 @@ and SHA-256 before installing.
 ## Going back
 
 Version 0.8.0 stays available on the releases page and reads the same settings and
-data. It ignores the two new text options.
+data. It ignores the new text options, shortcuts and styles.

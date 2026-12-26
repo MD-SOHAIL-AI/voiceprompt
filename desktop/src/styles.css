@@ -1215,7 +1215,7 @@ summary {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.home-recent > button {
+:is(.home-recent, .panel-recent) > button {
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -1225,10 +1225,10 @@ summary {
   text-align: left;
   transition: background-color 0.16s;
 }
-.home-recent > button:hover {
+:is(.home-recent, .panel-recent) > button:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.home-recent span {
+:is(.home-recent, .panel-recent) span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -1236,7 +1236,7 @@ summary {
   line-height: 1.38;
   overflow-wrap: anywhere;
 }
-.home-recent small {
+:is(.home-recent, .panel-recent) small {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1521,17 +1521,17 @@ summary {
   display: none;
 }
 [data-theme="rift"] .voice-live .brand strong,
-[data-theme="rift"] .at-home.voice-live .captions > :not(:nth-last-child(-n + 3)) {
+[data-theme="rift"]
+  .at-home.voice-live
+  .captions
+  > :not(:nth-last-child(-n + 3)) {
   opacity: 0;
   pointer-events: none;
 }
 /* Over the strip the light fades out before it reaches the buttons. */
 .at-page .captions {
   height: 96px;
-  background: linear-gradient(
-    var(--scrim) 38%,
-    transparent
-  );
+  background: linear-gradient(var(--scrim) 38%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 90px);
 }
 [data-theme="rift"] .at-home .captions {
@@ -3262,11 +3262,7 @@ details.settings-section > * + * {
   flex-direction: column;
   justify-content: center;
   padding: 0 16px;
-  background: linear-gradient(
-    90deg,
-    var(--island) 32%,
-    transparent 62%
-  );
+  background: linear-gradient(90deg, var(--island) 32%, transparent 62%);
 }
 .island-status strong {
   font-family: var(--display);
@@ -3287,22 +3283,21 @@ details.settings-section > * + * {
   white-space: pre-wrap;
   user-select: text;
 }
-.island-voice .home-recent {
-  margin-top: 6px;
+.panel-recent {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.island-voice .home-recent h2 {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
-}
-.island-voice .home-recent :is(h2, small) {
+.panel-recent :is(h2, small) {
   color: var(--muted);
 }
-.island-voice .home-recent span {
-  -webkit-line-clamp: 1;
+.panel-recent h2 {
+  font-size: 13.5px;
+}
+.panel-recent > button > span {
+  -webkit-line-clamp: 1 !important;
 }
 .island-error {
   display: grid;

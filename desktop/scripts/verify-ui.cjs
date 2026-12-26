@@ -34,7 +34,7 @@ async function until(fn, timeout = 60000) {
 }
 async function shot(page, name) {
   await page.evaluate(() => document.fonts.ready);
-  await wait(240);
+  await wait(700); // Pages and words settle into place.
   const filename = path.join(out, `${native ? "native-" : ""}${name}.png`);
   const pixels = await page.screenshot();
   for (let attempt = 0; ; attempt++) {
@@ -49,11 +49,18 @@ async function shot(page, name) {
   }
   report.screenshots.push(path.relative(root, filename));
 }
+const timers = ["Tasks", "Focus timer", "Alarms", "Contests"];
 async function navigate(name) {
+  const timer = timers.includes(name);
   await main
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("button", { name: timer ? "Timers" : name, exact: true })
     .click();
+  if (timer)
+    await main
+      .getByRole("navigation", { name: "Timers", exact: true })
+      .getByRole("button", { name, exact: true })
+      .click();
   await expect(
     main.getByRole("heading", { name, exact: true }).first(),
   ).toBeVisible();
@@ -120,6 +127,8 @@ async function expand(tab) {
     );
     browser = await chromium.launch({
       headless: true,
+      // Scenes are drawn with WebGL, also on machines without graphics.
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
       executablePath: process.env.VOICEPROMPT_BROWSER_PATH || undefined,
     });
     const context = await browser.newContext({
@@ -156,7 +165,7 @@ async function expand(tab) {
     );
   }
   await expect(
-    main.getByRole("heading", { name: "Dictation", exact: true }),
+    main.getByRole("heading", { name: "Home", exact: true }),
   ).toBeVisible({ timeout: 60000 });
   if (native) {
     const state = await rpc("bootstrap");
@@ -169,7 +178,7 @@ async function expand(tab) {
     );
   }
   for (const name of [
-    "Dictation",
+    "Home",
     "History",
     "Tasks",
     "Focus timer",
@@ -192,7 +201,14 @@ async function expand(tab) {
     }
     await inspect(name);
     if (name !== "Settings") continue;
-    for (const tab of ["Voice", "Models", "Text", "Look", "Reminders"]) {
+    for (const tab of [
+      "Voice",
+      "Models",
+      "Text",
+      "Shortcuts",
+      "Look",
+      "Reminders",
+    ]) {
       await main.getByRole("tab", { name: tab, exact: true }).click();
       await inspect(`Settings ${tab}`);
     }
@@ -281,20 +297,16 @@ async function expand(tab) {
     await island
       .getByRole("button", { name: "Collapse island", exact: true })
       .click();
-    const ring = island.locator(".mark-fill");
+    const ring = island.locator(".time-ring .left");
     await expect(ring).toBeVisible();
     await shot(island, "island-compact-timer");
     await main.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect(island.locator(".mark-progress")).toHaveClass(/paused/);
+    await expect(island.locator(".time-ring")).toHaveClass(/paused/);
     await wait(200);
-    const paused = await ring.evaluate(
-      (node) => getComputedStyle(node).clipPath,
-    );
+    const remaining = (node) => node.getAttribute("stroke-dasharray");
+    const paused = await ring.evaluate(remaining);
     await wait(600);
-    assert.equal(
-      await ring.evaluate((node) => getComputedStyle(node).clipPath),
-      paused,
-    );
+    assert.equal(await ring.evaluate(remaining), paused);
     await shot(island, "island-compact-paused");
     await island.emulateMedia({ reducedMotion: "reduce" });
     assert(
@@ -457,6 +469,42 @@ async function expand(tab) {
     ).toBeVisible();
     await shot(island, "island-notifications");
   }
+  await navigate("Settings");
+  await main.getByRole("tab", { name: "Shortcuts", exact: true }).click();
+  const before = await main.getByLabel(/^When I say, shortcut/).count();
+  await main.getByRole("button", { name: "Add shortcut", exact: true }).click();
+  await main
+    .getByLabel(/^When I say, shortcut/)
+    .nth(before)
+    .fill("bridge phrase");
+  await main
+    .getByLabel(/^Type this, shortcut/)
+    .nth(before)
+    .fill("Line one\nLine two");
+  await main.getByRole("combobox", { name: /^Chat/ }).selectOption("relaxed");
+  await main
+    .getByRole("button", { name: "Save settings", exact: true })
+    .first()
+    .click();
+  if (native) {
+    await expect
+      .poll(async () => (await rpc("bootstrap")).settings.snippets)
+      .toEqual({ "bridge phrase": "Line one\nLine two" });
+    const { settings } = await rpc("bootstrap");
+    assert.equal(settings.writing_styles.chat, "relaxed");
+    await assert.rejects(rpc("command.undo", { id: "none" }));
+    await assert.rejects(
+      rpc("dictation.correct", { sessionId: 1, text: "nothing to fix" }),
+    );
+    const state = await rpc("runtime");
+    assert.deepEqual(
+      [state.liveText, state.command, state.changedBy],
+      ["", null, ""],
+    );
+  }
+  report.checks.push(
+    "Voice shortcuts and writing styles save and reach the engine",
+  );
   await require("./verify-appearance.cjs")({
     main,
     island,
@@ -468,7 +516,7 @@ async function expand(tab) {
   });
   if (!native) {
     await main.setViewportSize({ width: 800, height: 560 });
-    await navigate("Dictation");
+    await navigate("Home");
     await shot(main, "minimum");
     assert(
       await main.evaluate(
@@ -479,7 +527,12 @@ async function expand(tab) {
     await shot(main, "mobile");
     await main.setViewportSize({ width: 1120, height: 790 });
     await main.goto("http://127.0.0.1:1426/?preview=1&state=recording");
-    await expect(main.locator(".stage-word")).toHaveText("Listening");
+    await expect(main.locator(".home.is-live .words")).toContainText(
+      "rate limit",
+    );
+    await expect(
+      main.getByRole("button", { name: "Finish recording", exact: true }),
+    ).toBeVisible();
     await shot(main, "desktop");
   }
   assert.equal(

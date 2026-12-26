@@ -61,12 +61,16 @@ function StatusWord({ live, children }: { live: boolean; children: string }) {
       node.style.fontStretch = "";
       return;
     }
-    let level = 0;
+    let level = 0,
+      width = 100;
     return useApp.subscribe((state, before) => {
       if (state.meter === before.meter || document.hidden) return;
       const target = Math.pow(state.meter.at(-1) ?? 0, 0.6);
       level += (target - level) * (target > level ? 0.5 : 0.18);
-      node.style.fontStretch = `${(100 + 25 * level).toFixed(1)}%`;
+      const next = Math.round(100 + 25 * level);
+      if (next === width) return; // Too small to see, so not worth a layout.
+      width = next;
+      node.style.fontStretch = `${next}%`;
     });
   }, [live]);
   return (

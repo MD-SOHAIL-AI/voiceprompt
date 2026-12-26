@@ -23,6 +23,8 @@ const settings: Settings = {
   preload_model: true,
   idle_unload_minutes: 15,
   paste_injection: true,
+  remove_fillers: false,
+  spoken_line_breaks: false,
   preserve_clipboard: true,
   startup_on_boot: false,
   vad_filter: true,
@@ -33,6 +35,17 @@ const settings: Settings = {
   pill_position_x: -1,
   pill_position_y: -1,
   replacements: { "chat g p t": "ChatGPT" },
+  snippets: {
+    "my github": "https://github.com/your-name",
+    "code review please":
+      "Review this code. List bugs first, then edge cases, then style. Keep it short.",
+  },
+  writing_styles: {
+    code: "as_said",
+    chat: "relaxed",
+    email: "polished",
+    other: "as_said",
+  },
 };
 let planner: HubSnapshot = {
   tasks: [
@@ -106,7 +119,7 @@ const value: Bootstrap = {
     insertionStatus: "none",
     deferReminders: false,
     download: {},
-    runtimeInfo: "Whisper base.en · CPU",
+    runtimeInfo: "Whisper base.en, CPU",
     plannerError: "",
   },
   planner,
@@ -117,30 +130,153 @@ const value: Bootstrap = {
       created_at: new Date().toISOString(),
       duration_seconds: 14,
       source: "whisper",
+      app: "Notion",
     },
   ],
 };
 const state = new URLSearchParams(location.search).get("state");
+if (new URLSearchParams(location.search).has("full")) fillSamples();
+/** A lived-in week, for design review and release pictures. */
+function fillSamples() {
+  const hour = 3600,
+    day = 24 * hour;
+  const said = (text: string, ago: number, seconds: number, app = "") => ({
+    app,
+    id: id(),
+    text,
+    created_at: new Date((now() - ago) * 1000).toISOString(),
+    duration_seconds: seconds,
+    source: "whisper",
+  });
+  value.history[0].text = "Can you move tomorrow’s stand-up to ten thirty?";
+  value.history[0].app = "WhatsApp";
+  value.history.push(
+    said(
+      "Refactor the queue so failed jobs retry twice before they give up.",
+      1900,
+      6,
+      "VS Code",
+    ),
+    said(
+      "Thanks, the build is green now. I’ll send the link tonight.",
+      4100,
+      5,
+      "Slack",
+    ),
+    said(
+      "Explain the difference between a left join and an inner join, with one small example.",
+      7100,
+      7,
+      "Chrome",
+    ),
+    said("Buy milk, bread and two notebooks.", day, 3, "Notepad"),
+    said(
+      "First point: the sensor reads every thirty seconds. Second point: it only sends when the value moves by more than two degrees, which is what keeps the battery alive for a month.",
+      day + 2 * hour,
+      17,
+      "Word",
+    ),
+    said("Book the seminar hall for Thursday at four.", 3 * day, 4, "Outlook"),
+  );
+  const task = (title: string, notes = "", due?: number, done = false) => ({
+    id: id(),
+    title,
+    notes,
+    due: due === undefined ? null : now() + due,
+    done,
+  });
+  planner.tasks.push(
+    task("Send the project report", "Add the test results first", 5 * hour),
+    task("Return library books", "", -2 * hour),
+    task("Solve two graph problems", "", undefined, true),
+    task("Charge the headset", "", undefined, true),
+  );
+  planner.alarms.push(
+    {
+      ...planner.alarms[0],
+      id: "sample-morning",
+      title: "Wake up",
+      due: now() + 14 * hour,
+      weekdays: [0, 1, 2, 3, 4],
+    },
+    {
+      ...planner.alarms[0],
+      id: "sample-off",
+      title: "Lab session",
+      due: now() + 2 * day,
+      enabled: false,
+    },
+  );
+  const contest = (
+    platform: "codeforces" | "leetcode" | "codechef",
+    name: string,
+    start: number,
+    hours: number,
+  ) => ({
+    ...planner.contests[0],
+    id: id(),
+    platform,
+    name,
+    start: now() + start,
+    end: now() + start + hours * hour,
+  });
+  planner.contests.push(
+    contest("codechef", "CodeChef Starters", day + 3 * hour, 2),
+    contest("leetcode", "LeetCode Weekly Contest", day + 9 * hour, 1.5),
+    contest("codeforces", "Educational Codeforces Round", 3 * day, 2),
+  );
+  value.runtime.today = { words: 1284, recordings: 23, seconds: 512 };
+}
+if (state === "transcribing") {
+  value.runtime.status = "transcribing";
+  value.runtime.working = value.runtime.deferReminders = true;
+  value.runtime.elapsedSeconds = 14;
+  value.runtime.detail = "Turning your speech into text.";
+  value.runtime.target = { name: "VS Code", kind: "code" };
+}
+if (state === "failed") {
+  value.runtime.status = "error";
+  value.runtime.failedAudio = true;
+  value.runtime.error =
+    "RuntimeError: The speech model stopped before it finished. Your recording is kept.";
+}
+if (state === "sleeping") {
+  value.runtime.status = "idle";
+  value.runtime.ready = false;
+  value.runtime.latestText = "";
+}
 const sampleModels = bundledModels.models.map((model) => ({
-  ...model, installed: model.id === "whisper-base-en", ownership: model.id === "whisper-base-en" ? "owned" : null,
-  compatible: true, downloadBytes: model.files.reduce((sum, file) => sum + file.size, 0),
+  ...model,
+  installed: model.id === "whisper-base-en",
+  ownership: model.id === "whisper-base-en" ? "owned" : null,
+  compatible: true,
+  downloadBytes: model.files.reduce((sum, file) => sum + file.size, 0),
 }));
 let modelOperation: Record<string, unknown> = { state: "idle" };
 let modelDownload = 0;
-const catalogStatus = { enabled: true, last_checked: 0, message: "Sample model library. No files are downloaded in this preview." };
+const catalogStatus = {
+  enabled: true,
+  last_checked: 0,
+  message: "Sample model library. No files are downloaded in this preview.",
+};
 if (state === "onboarding") {
   settings.onboarding_completed = false;
   value.runtime.ready = false;
-  for (const model of sampleModels) { model.installed = false; model.ownership = null; }
+  for (const model of sampleModels) {
+    model.installed = false;
+    model.ownership = null;
+  }
 }
 if (state === "delivery") {
-  value.runtime.latestText = "This complete transcript needs to be inserted into the previous application.";
+  value.runtime.latestText =
+    "This complete transcript needs to be inserted into the previous application.";
   value.runtime.insertionStatus = "copy";
   value.runtime.deliveryPending = true;
   value.runtime.deliverySessionId = 1;
   value.runtime.canPastePrevious = true;
   value.runtime.insertionReason = "focus_changed";
-  value.runtime.detail = "The active window changed. Use Paste to previous app or Copy.";
+  value.runtime.detail =
+    "The active window changed. Use Paste to previous app or Copy.";
 }
 if (state === "recording") {
   value.runtime.status = "recording";
@@ -148,10 +284,40 @@ if (state === "recording") {
     value.runtime.working =
     value.runtime.deferReminders =
       true;
-  value.runtime.elapsedSeconds = 14;
+  value.runtime.elapsedSeconds = 9;
   value.runtime.insertionStatus = "copy";
+  value.runtime.target = { name: "VS Code", kind: "code" };
+  if (!new URLSearchParams(location.search).has("silent"))
+    value.runtime.liveText =
+      "Add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it";
 }
-if (new URLSearchParams(location.search).get("surface") === "island") {
+if (state === "result") {
+  setTimeout(() => {
+    value.runtime.latestText =
+      "add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it";
+    value.runtime.spokenText =
+      "Add a rate limit to the login route, five tries a minute, and return a clear error when someone hits it.";
+    value.runtime.changedBy = "Relaxed for WhatsApp";
+    value.runtime.insertionStatus = "sent";
+    value.runtime.deliverySessionId = 2;
+    value.runtime.canPastePrevious = true;
+  }, 700);
+}
+if (state === "command") {
+  setTimeout(() => {
+    value.runtime.latestText = "Start a 25 minute timer.";
+    value.runtime.command = {
+      id: "sample",
+      kind: "timer",
+      message: "Timer started for 25 minutes",
+      canUndo: true,
+    };
+  }, 700);
+}
+if (
+  new URLSearchParams(location.search).get("surface") === "island" &&
+  !new URLSearchParams(location.search).has("quiet")
+) {
   planner.timer = {
     id: "active",
     session: "preview-focus",
@@ -181,7 +347,7 @@ if (new URLSearchParams(location.search).get("surface") === "island") {
       expires: null,
       dismissed: false,
       revision: 0,
-      presented_revision: 0,
+      presented_revision: -1,
       kind: "alarm",
     },
     {
@@ -195,7 +361,7 @@ if (new URLSearchParams(location.search).get("surface") === "island") {
       expires: now() + 8100,
       dismissed: false,
       revision: 0,
-      presented_revision: 0,
+      presented_revision: -1,
       kind: "contest",
       contest: planner.contests[0],
     },
@@ -210,11 +376,12 @@ if (new URLSearchParams(location.search).get("surface") === "island") {
       expires: null,
       dismissed: false,
       revision: 0,
-      presented_revision: 0,
+      presented_revision: -1,
       kind: "task",
     },
   ];
 }
+if (new URLSearchParams(location.search).has("quiet")) planner.alarms = [];
 function snapshot() {
   planner.now = now();
   if (planner.timer?.status === "running")
@@ -238,41 +405,87 @@ export async function previewRequest(
   method: string,
   p: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method === "models.list") return { models: sampleModels.map((model) => ({ ...model, selected: model.id === settings.selected_model_id, diskBytes: model.installed ? model.downloadBytes : 0 })), operation: structuredClone(modelOperation), catalogVersion: bundledModels.version };
-  if (method === "models.catalog.status" || method === "models.refresh") return structuredClone(catalogStatus);
-  if (method === "models.preferences") { catalogStatus.enabled = Boolean(p.enabled); return structuredClone(catalogStatus); }
+  if (method === "models.list")
+    return {
+      models: sampleModels.map((model) => ({
+        ...model,
+        selected: model.id === settings.selected_model_id,
+        diskBytes: model.installed ? model.downloadBytes : 0,
+      })),
+      operation: structuredClone(modelOperation),
+      catalogVersion: bundledModels.version,
+    };
+  if (method === "models.catalog.status" || method === "models.refresh")
+    return structuredClone(catalogStatus);
+  if (method === "models.preferences") {
+    catalogStatus.enabled = Boolean(p.enabled);
+    return structuredClone(catalogStatus);
+  }
   if (method === "models.download") {
     const model = sampleModels.find((m) => m.id === p.id);
     if (!model) throw new Error("Choose a sample model.");
     const generation = ++modelDownload;
-    modelOperation = { state: "downloading", id: model.id, completed: 0, total: model.downloadBytes };
+    modelOperation = {
+      state: "downloading",
+      id: model.id,
+      completed: 0,
+      total: model.downloadBytes,
+    };
     setTimeout(() => {
       if (generation !== modelDownload) return;
-      model.installed = true; model.ownership = "owned";
+      model.installed = true;
+      model.ownership = "owned";
       modelOperation = { state: "complete", id: model.id };
     }, 1200);
     return { ok: true };
   }
-  if (method === "models.cancel") { modelDownload++; modelOperation = { ...modelOperation, state: "cancelled" }; return { ok: true }; }
+  if (method === "models.cancel") {
+    modelDownload++;
+    modelOperation = { ...modelOperation, state: "cancelled" };
+    return { ok: true };
+  }
   if (method === "models.select") {
     const model = sampleModels.find((m) => m.id === p.id && m.installed);
     if (!model) throw new Error("Download the sample model first.");
-    settings.selected_model_id = model.id; settings.backend = model.engine as Settings["backend"];
-    value.runtime.ready = true; value.runtime.status = "ready";
+    settings.selected_model_id = model.id;
+    settings.backend = model.engine as Settings["backend"];
+    value.runtime.ready = true;
+    value.runtime.status = "ready";
     return { ok: true };
   }
   if (method === "models.delete") {
     const model = sampleModels.find((m) => m.id === p.id);
     if (model) {
-      modelOperation = { state: "deleted", id: model.id, freedBytes: model.installed ? model.downloadBytes : 0 };
+      modelOperation = {
+        state: "deleted",
+        id: model.id,
+        freedBytes: model.installed ? model.downloadBytes : 0,
+      };
       model.installed = false;
-      if (settings.selected_model_id === model.id) { settings.selected_model_id = "none"; value.runtime.ready = false; value.runtime.status = "idle"; }
+      if (settings.selected_model_id === model.id) {
+        settings.selected_model_id = "none";
+        value.runtime.ready = false;
+        value.runtime.status = "idle";
+      }
     }
     return { ok: true };
   }
-  if (method === "dictation.paste" || method === "dictation.dismiss" || method === "clipboard.copy") {
+  if (
+    method === "dictation.paste" ||
+    method === "dictation.dismiss" ||
+    method === "clipboard.copy"
+  ) {
     value.runtime.deliveryPending = false;
-    value.runtime.insertionStatus = method === "dictation.paste" ? "sent" : "copied";
+    value.runtime.insertionStatus =
+      method === "dictation.paste" ? "sent" : "copied";
+    return { ok: true };
+  }
+  if (method === "dictation.correct") {
+    value.runtime.latestText = String(p.text);
+    return { ok: true };
+  }
+  if (method === "command.undo") {
+    value.runtime.command = null;
     return { ok: true };
   }
   if (method === "bootstrap") {

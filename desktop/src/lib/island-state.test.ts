@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { islandKind, unseenNotices } from "./island-state";
+import {
+  islandKind,
+  islandSize,
+  shrinkDelay,
+  unseenNotices,
+} from "./island-state";
 import type { HubSnapshot, Runtime } from "../types";
 const runtime = {
   status: "ready",
@@ -15,7 +20,9 @@ const hub = {
 } as HubSnapshot;
 describe("island interaction priority", () => {
   it("keeps uninserted text visible after recording finishes", () =>
-    expect(islandKind({ ...runtime, deliveryPending: true }, null)).toBe("delivery"));
+    expect(islandKind({ ...runtime, deliveryPending: true }, null)).toBe(
+      "delivery",
+    ));
   it("keeps waveform ahead of timer and reminders", () =>
     expect(islandKind({ ...runtime, recording: true }, hub)).toBe("recording"));
   it("returns to focus before next alarm", () =>
@@ -47,4 +54,22 @@ describe("island interaction priority", () => {
     expect(islandKind(runtime, hub, false)).toBe("error"));
   it("keeps empty recognition recoverable even without an error message", () =>
     expect(islandKind({ ...runtime, failedAudio: true }, hub)).toBe("error"));
+  it("keeps one wide pill from the first word until the text has landed", () => {
+    for (const kind of [
+      "recording",
+      "processing",
+      "success",
+      "delivery",
+    ] as const)
+      expect(islandSize("compact", kind)).toBe("live");
+    expect(islandSize("compact", "focus")).toBe("compact");
+    expect(islandSize("expanded", "recording")).toBe("expanded");
+  });
+  it("resizes the window at once except while a pill shrinks", () => {
+    expect(shrinkDelay("compact", "live")).toBe(0);
+    expect(shrinkDelay("hidden", "live")).toBe(0);
+    expect(shrinkDelay("live", "compact")).toBeGreaterThan(0);
+    // The panel holds the keyboard, so it must let go immediately.
+    expect(shrinkDelay("expanded", "compact")).toBe(0);
+  });
 });

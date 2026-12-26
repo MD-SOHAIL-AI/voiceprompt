@@ -105,6 +105,8 @@ class DictationSession:
     finalization_timeout: float = FINALIZATION_TIMEOUT_SECONDS
     stop_reason: StopReason = StopReason.RELEASED
     target_window: int = 0
+    target: dict = field(default_factory=lambda: {"name": "", "kind": "other"})
+    commands: bool = False
     waking: bool = False
     phase: str = "starting"
     _release_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)

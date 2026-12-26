@@ -34,7 +34,7 @@ async function until(fn, timeout = 60000) {
 }
 async function shot(page, name) {
   await page.evaluate(() => document.fonts.ready);
-  await wait(240);
+  await wait(700); // Pages and words settle into place.
   const filename = path.join(out, `${native ? "native-" : ""}${name}.png`);
   const pixels = await page.screenshot();
   for (let attempt = 0; ; attempt++) {
@@ -49,11 +49,18 @@ async function shot(page, name) {
   }
   report.screenshots.push(path.relative(root, filename));
 }
+const timers = ["Tasks", "Focus timer", "Alarms", "Contests"];
 async function navigate(name) {
+  const timer = timers.includes(name);
   await main
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("button", { name: timer ? "Timers" : name, exact: true })
     .click();
+  if (timer)
+    await main
+      .getByRole("navigation", { name: "Timers", exact: true })
+      .getByRole("button", { name, exact: true })
+      .click();
   await expect(
     main.getByRole("heading", { name, exact: true }).first(),
   ).toBeVisible();
@@ -68,15 +75,21 @@ async function rpc(method, params = {}) {
 async function expand(tab) {
   // Theme attributes are available before the reloaded engine snapshot arrives.
   await expect(island.locator(".island-frame")).toBeVisible({ timeout: 30000 });
+  // Chromium drops clicks that arrive before a page has painted anything.
+  await expect
+    .poll(() =>
+      island.evaluate(() => performance.getEntriesByType("paint").length),
+    )
+    .toBeGreaterThan(0);
   if (await island.locator(".island-capsule").isVisible())
     await island.locator(".island-capsule").click();
   else if (
     await island
-      .getByRole("button", { name: "Open notifications", exact: true })
+      .getByRole("button", { name: "Open reminders", exact: true })
       .isVisible()
   )
     await island
-      .getByRole("button", { name: "Open notifications", exact: true })
+      .getByRole("button", { name: "Open reminders", exact: true })
       .click();
   await island.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
 }
@@ -120,6 +133,8 @@ async function expand(tab) {
     );
     browser = await chromium.launch({
       headless: true,
+      // Scenes are drawn with WebGL, also on machines without graphics.
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
       executablePath: process.env.VOICEPROMPT_BROWSER_PATH || undefined,
     });
     const context = await browser.newContext({
@@ -156,7 +171,7 @@ async function expand(tab) {
     );
   }
   await expect(
-    main.getByRole("heading", { name: "Dictation", exact: true }),
+    main.getByRole("heading", { name: "Home", exact: true }),
   ).toBeVisible({ timeout: 60000 });
   if (native) {
     const state = await rpc("bootstrap");
@@ -169,7 +184,7 @@ async function expand(tab) {
     );
   }
   for (const name of [
-    "Dictation",
+    "Home",
     "History",
     "Tasks",
     "Focus timer",
@@ -179,9 +194,10 @@ async function expand(tab) {
   ]) {
     await navigate(name);
     if (name === "Settings") {
+      await main.getByRole("tab", { name: "App", exact: true }).click();
       await expect(
         main.getByText(
-          `Version ${appVersion} · local Windows voice typing and daily focus tools`,
+          `Version ${appVersion}. Speech and text stay on this computer.`,
           { exact: true },
         ),
       ).toBeVisible();
@@ -189,6 +205,21 @@ async function expand(tab) {
         "Settings displays the installed release version from build metadata",
       );
     }
+    await inspect(name);
+    if (name !== "Settings") continue;
+    for (const tab of [
+      "Voice",
+      "Models",
+      "Text",
+      "Shortcuts",
+      "Look",
+      "Reminders",
+    ]) {
+      await main.getByRole("tab", { name: tab, exact: true }).click();
+      await inspect(`Settings ${tab}`);
+    }
+  }
+  async function inspect(name) {
     await shot(main, name.toLowerCase().replaceAll(" ", "-"));
     const result = await new AxeBuilder({ page: main })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -207,11 +238,11 @@ async function expand(tab) {
     assert.equal(
       failures.length,
       0,
-      `${name}: ${JSON.stringify(failures.map((v) => v.id))}`,
+      `${name}: ${JSON.stringify(failures.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })))}`,
     );
   }
   report.checks.push(
-    "All seven screens render and pass serious/critical WCAG checks",
+    "All seven screens and every settings tab render and pass serious/critical WCAG checks",
   );
   await navigate("Tasks");
   await main
@@ -272,24 +303,20 @@ async function expand(tab) {
     await island
       .getByRole("button", { name: "Collapse island", exact: true })
       .click();
-    const ring = island.locator(".mini-progress-value");
+    const ring = island.locator(".time-ring .left");
     await expect(ring).toBeVisible();
     await shot(island, "island-compact-timer");
     await main.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect(island.locator(".mini-progress")).toHaveClass(/paused/);
+    await expect(island.locator(".time-ring")).toHaveClass(/paused/);
     await wait(200);
-    const paused = await ring.evaluate(
-      (node) => getComputedStyle(node).strokeDashoffset,
-    );
+    const remaining = (node) => node.getAttribute("stroke-dasharray");
+    const paused = await ring.evaluate(remaining);
     await wait(600);
-    assert.equal(
-      await ring.evaluate((node) => getComputedStyle(node).strokeDashoffset),
-      paused,
-    );
+    assert.equal(await ring.evaluate(remaining), paused);
     await shot(island, "island-compact-paused");
     await island.emulateMedia({ reducedMotion: "reduce" });
     assert(
-      await ring.evaluate((node) =>
+      await island.locator(".pill").evaluate((node) =>
         getComputedStyle(node)
           .transitionDuration.split(",")
           .every((duration) => parseFloat(duration) < 0.01),
@@ -298,7 +325,7 @@ async function expand(tab) {
     await island.emulateMedia({ reducedMotion: null });
     await main.getByRole("button", { name: "Resume", exact: true }).click();
     report.checks.push(
-      "Compact timer renders, holds its ring while paused, and respects reduced motion",
+      "Compact timer renders, holds its progress while paused, and respects reduced motion",
     );
   } else {
     await main.getByRole("button", { name: "Pause", exact: true }).click();
@@ -311,7 +338,7 @@ async function expand(tab) {
     .click();
   await expect(
     main.getByRole("heading", {
-      name: "Give one activity your attention",
+      name: "Give one thing your attention",
       exact: true,
     }),
   ).toBeVisible();
@@ -358,7 +385,7 @@ async function expand(tab) {
         (n) => n.kind === "contest",
       ),
     );
-    await expand("Notifications");
+    await expand("Reminders");
     await expect(
       island.getByText("Acceptance Codeforces round", { exact: true }),
     ).toBeVisible();
@@ -433,7 +460,7 @@ async function expand(tab) {
     );
   } else {
     island = await main.context().newPage();
-    await island.setViewportSize({ width: 320, height: 400 });
+    await island.setViewportSize({ width: 376, height: 476 });
     await island.goto(
       "http://127.0.0.1:1426/?preview=1&surface=island&panel=focus",
     );
@@ -442,12 +469,48 @@ async function expand(tab) {
     ).toBeVisible();
     await expect(island.locator(".next-alarm")).toBeInViewport({ ratio: 1 });
     await shot(island, "island-focus");
-    await island.getByRole("tab", { name: /^Notifications/ }).click();
+    await island.getByRole("tab", { name: /^Reminders/ }).click();
     await expect(
       island.getByText("Codeforces round", { exact: true }),
     ).toBeVisible();
     await shot(island, "island-notifications");
   }
+  await navigate("Settings");
+  await main.getByRole("tab", { name: "Shortcuts", exact: true }).click();
+  const before = await main.getByLabel(/^When I say, shortcut/).count();
+  await main.getByRole("button", { name: "Add shortcut", exact: true }).click();
+  await main
+    .getByLabel(/^When I say, shortcut/)
+    .nth(before)
+    .fill("bridge phrase");
+  await main
+    .getByLabel(/^Type this, shortcut/)
+    .nth(before)
+    .fill("Line one\nLine two");
+  await main.getByRole("combobox", { name: /^Chat/ }).selectOption("relaxed");
+  await main
+    .getByRole("button", { name: "Save settings", exact: true })
+    .first()
+    .click();
+  if (native) {
+    await expect
+      .poll(async () => (await rpc("bootstrap")).settings.snippets)
+      .toEqual({ "bridge phrase": "Line one\nLine two" });
+    const { settings } = await rpc("bootstrap");
+    assert.equal(settings.writing_styles.chat, "relaxed");
+    await assert.rejects(rpc("command.undo", { id: "none" }));
+    await assert.rejects(
+      rpc("dictation.correct", { sessionId: 1, text: "nothing to fix" }),
+    );
+    const state = await rpc("runtime");
+    assert.deepEqual(
+      [state.liveText, state.command, state.changedBy],
+      ["", null, ""],
+    );
+  }
+  report.checks.push(
+    "Voice shortcuts and writing styles save and reach the engine",
+  );
   await require("./verify-appearance.cjs")({
     main,
     island,
@@ -459,7 +522,7 @@ async function expand(tab) {
   });
   if (!native) {
     await main.setViewportSize({ width: 800, height: 560 });
-    await navigate("Dictation");
+    await navigate("Home");
     await shot(main, "minimum");
     assert(
       await main.evaluate(
@@ -470,7 +533,12 @@ async function expand(tab) {
     await shot(main, "mobile");
     await main.setViewportSize({ width: 1120, height: 790 });
     await main.goto("http://127.0.0.1:1426/?preview=1&state=recording");
-    await expect(main.getByText("Listening", { exact: true })).toBeVisible();
+    await expect(main.locator(".home.is-live .words")).toContainText(
+      "rate limit",
+    );
+    await expect(
+      main.getByRole("button", { name: "Finish recording", exact: true }),
+    ).toBeVisible();
     await shot(main, "desktop");
   }
   assert.equal(

@@ -1,5 +1,7 @@
 # Desktop redesign and repair plan
 
+> Superseded on 26 December 2026 by the Umbra redesign. See [DESIGN.md](../DESIGN.md).
+
 The approved direction keeps all seven tools and replaces the active Qt
 presentation with Tauri 2, React 19 and TypeScript. Forest surfaces, mint actions,
 local Encode Sans and a labeled sidebar follow the approved main concept. The

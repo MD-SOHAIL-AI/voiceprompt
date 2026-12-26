@@ -13,6 +13,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
 
+mod island;
 mod model_catalog;
 mod update_core;
 mod update_http;
@@ -171,7 +172,7 @@ struct DesktopState {
     engine: Mutex<Option<Arc<Engine>>>,
     launch_error: Mutex<Option<String>>,
     quitting: AtomicBool,
-    anchor: Mutex<Option<(f64, f64)>>,
+    anchor: Mutex<Option<island::Point>>,
     previous_focus: Mutex<isize>,
 }
 
@@ -361,18 +362,72 @@ fn spawn_engine(app: &AppHandle) -> Result<Arc<Engine>, String> {
     Ok(engine)
 }
 
+/// Everything the interface may ask the engine to do. Lifecycle, update and
+/// catalog commands belong to the shell and are never forwarded from a page.
+fn interface_command(method: &str) -> bool {
+    matches!(
+        method,
+        "bootstrap"
+            | "runtime"
+            | "prepare"
+            | "microphone.check"
+            | "microphone.list"
+            | "record.start"
+            | "record.stop"
+            | "record.cancel"
+            | "record.retry"
+            | "record.retry_recent"
+            | "record.discard"
+            | "dictation.paste"
+            | "dictation.dismiss"
+            | "dictation.correct"
+            | "command.undo"
+            | "clipboard.copy"
+            | "clipboard.restore"
+            | "settings.save"
+            | "sound.preview"
+            | "privacy.retire_credentials"
+            | "configuration.recover"
+            | "history.list"
+            | "history.item"
+            | "history.clear"
+            | "history.delete"
+            | "models.list"
+            | "models.download"
+            | "models.cancel"
+            | "models.select"
+            | "models.delete"
+            | "models.refresh"
+            | "models.preferences"
+            | "models.catalog.status"
+            | "planner.snapshot"
+            | "planner.page"
+            | "planner.item"
+            | "planner.delete"
+            | "planner.preferences"
+            | "planner.task.save"
+            | "planner.task.complete"
+            | "planner.timer.start"
+            | "planner.timer.action"
+            | "planner.alarm.save"
+            | "planner.alarm.toggle"
+            | "planner.notification.act"
+            | "planner.notification.presented"
+            | "planner.notifications.presented"
+            | "planner.contests.refresh"
+            | "planner.contests.mute"
+            | "planner.contests.connect"
+    )
+}
+
 #[tauri::command]
 async fn engine_request(
     method: String,
     params: Value,
     state: State<'_, DesktopState>,
 ) -> Result<Value, String> {
-    if method == "shutdown"
-        || method.starts_with("update.")
-        || method == "models.catalog.apply"
-        || method == "dictation.destination"
-    {
-        return Err("Use the app's Quit action.".into());
+    if !interface_command(&method) {
+        return Err("This command is not available to the interface.".into());
     }
     let engine = engine(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -469,7 +524,7 @@ fn window_action(window: WebviewWindow, action: &str) -> Result<(), String> {
         return Err("This action requires the main window.".into());
     }
     match action {
-        "minimize" => window.minimize(),
+        "minimize" => without_island(window.app_handle(), || window.minimize()),
         "maximize" => {
             if window.is_maximized().unwrap_or(false) {
                 window.unmaximize()
@@ -477,10 +532,57 @@ fn window_action(window: WebviewWindow, action: &str) -> Result<(), String> {
                 window.maximize()
             }
         }
-        "close" => window.hide(),
+        "close" => {
+            hide_main(&window);
+            Ok(())
+        }
         _ => return Err("Unsupported window action.".into()),
     }
     .map_err(|_| "Cannot update the window.".into())
+}
+
+/// A hidden window does not tell WebView2 that nobody is looking. Saying so
+/// stops layout, painting and animation while the app waits in the tray.
+fn set_rendering(window: &WebviewWindow, visible: bool) {
+    #[cfg(windows)]
+    let _ = window.with_webview(move |webview| unsafe {
+        let _ = webview.controller().SetIsVisible(visible);
+    });
+    #[cfg(not(windows))]
+    let _ = (window, visible);
+}
+
+/// Windows gives the keyboard to the next window in line when one goes away.
+/// That must be the app behind VoicePrompt and never the floating pill, or the
+/// next dictation would have nowhere to go. Disabled windows are passed over.
+fn without_island<T>(app: &AppHandle, action: impl FnOnce() -> T) -> T {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+        let island = app
+            .get_webview_window("overlay")
+            .and_then(|window| window.hwnd().ok())
+            .map(|handle| handle.0);
+        if let Some(island) = island {
+            unsafe { EnableWindow(island as _, 0) };
+        }
+        let result = action();
+        if let Some(island) = island {
+            unsafe { EnableWindow(island as _, 1) };
+        }
+        result
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        action()
+    }
+}
+
+fn hide_main(main: &WebviewWindow) {
+    if without_island(main.app_handle(), || main.hide()).is_ok() {
+        set_rendering(main, false);
+    }
 }
 
 #[tauri::command]
@@ -488,12 +590,44 @@ fn open_main(app: AppHandle, page: Option<String>) -> Result<(), String> {
     let main = app
         .get_webview_window("main")
         .ok_or("Main window unavailable.")?;
+    set_rendering(&main, true);
+    if main.is_minimized().unwrap_or(false) {
+        let _ = main.unminimize();
+    }
     main.show().map_err(|_| "Cannot open the app.")?;
     let _ = main.set_focus();
     if let Some(page) = page {
         let _ = app.emit_to("main", "navigate", json!({"page":page}));
     }
     Ok(())
+}
+
+/// The hinted drawing for this display, not a shrunken large one.
+fn tray_icon(app: &AppHandle) -> tauri::image::Image<'static> {
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or(1.0, |monitor| monitor.scale_factor());
+    match (16.0 * scale).round() as u32 {
+        0..=17 => tauri::include_image!("icons/tray-16.png"),
+        18..=21 => tauri::include_image!("icons/tray-20.png"),
+        22..=27 => tauri::include_image!("icons/tray-24.png"),
+        _ => tauri::include_image!("icons/tray-32.png"),
+    }
+}
+
+fn copy_last(app: &AppHandle) {
+    let Ok(engine) = engine(&app.state::<DesktopState>()) else {
+        return;
+    };
+    thread::spawn(move || {
+        if let Ok(runtime) = engine.request("runtime", json!({})) {
+            if let Some(text) = runtime["latestText"].as_str().filter(|t| !t.is_empty()) {
+                let _ = engine.request("clipboard.copy", json!({"text": text}));
+            }
+        }
+    });
 }
 
 fn allowed_url(text: &str) -> bool {
@@ -601,51 +735,36 @@ fn island_view(
         remove_island_frame(&window)?;
         return Ok(());
     }
-    let (width, height): (f64, f64) = match mode {
-        "compact" => (112.0, 32.0),
-        "peek" => (280.0, 96.0),
-        "expanded" => (320.0, 400.0),
-        _ => return Err("Unsupported island view.".into()),
-    };
-    let monitor = window
-        .current_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| window.primary_monitor().ok().flatten())
-        .ok_or("Display information unavailable.")?;
-    let scale = monitor.scale_factor();
-    let area = monitor.work_area();
-    let left = area.position.x as f64 / scale;
-    let top = area.position.y as f64 / scale;
-    let right = left + area.size.width as f64 / scale;
-    let bottom = top + area.size.height as f64 / scale;
-    let height = height.min((bottom - top - 24.0).max(96.0));
+    let size = island::size(mode).ok_or("Unsupported island view.")?;
+    let screens = screens(&window);
     let mut anchor = state
         .anchor
         .lock()
         .map_err(|_| "Island position unavailable.")?;
-    let (cx, base) = *anchor.get_or_insert(((left + right) / 2.0, bottom - 16.0));
-    let x = (cx - width / 2.0).clamp(left + 8.0, (right - width - 8.0).max(left + 8.0));
-    let y = (base - height).clamp(top + 8.0, (bottom - height - 8.0).max(top + 8.0));
+    let screen = island::screen_for(*anchor, &screens).ok_or("Display information unavailable.")?;
+    let frame = island::place(
+        *anchor.get_or_insert_with(|| island::home(&screen)),
+        size,
+        &screen,
+    );
+    drop(anchor);
     let _ = window.set_focusable(focus && mode == "expanded");
-    window
-        .set_size(tauri::LogicalSize::new(width, height))
-        .map_err(|_| "Cannot resize the island.")?;
-    window
-        .set_position(tauri::LogicalPosition::new(x, y))
-        .map_err(|_| "Cannot move the island.")?;
+    place_island(&window, &frame)?;
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
         if let Ok(hwnd) = window.hwnd() {
-            let radius = if mode == "compact" { 32.0 } else { 24.0 } * scale;
+            // The page draws its own soft edge and shadow well inside this
+            // shape. The region only gives the empty corners back to the
+            // windows underneath.
+            let corner = (island::CORNER * screen.scale) as i32;
             let region = CreateRoundRectRgn(
                 0,
                 0,
-                (width * scale).ceil() as i32 + 1,
-                (height * scale).ceil() as i32 + 1,
-                radius as i32,
-                radius as i32,
+                frame.width as i32 + 1,
+                frame.height as i32 + 1,
+                corner,
+                corner,
             );
             if !region.is_null() {
                 SetWindowRgn(hwnd.0 as _, region, 1);
@@ -744,32 +863,112 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
     )
 }
 
-#[tauri::command]
-fn restore_island(x: f64, y: f64, state: State<'_, DesktopState>) -> Result<(), String> {
-    if x.is_finite() && y.is_finite() && !(x == -1.0 && y == -1.0) {
-        *state
-            .anchor
-            .lock()
-            .map_err(|_| "Island position unavailable.")? = Some((x + 56.0, y + 32.0));
+fn screens(window: &WebviewWindow) -> Vec<island::Screen> {
+    let primary = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| *monitor.position());
+    let mut found: Vec<_> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            let screen = island::Screen {
+                left: area.position.x as f64,
+                top: area.position.y as f64,
+                right: area.position.x as f64 + area.size.width as f64,
+                bottom: area.position.y as f64 + area.size.height as f64,
+                scale: monitor.scale_factor(),
+            };
+            (Some(*monitor.position()) != primary, screen)
+        })
+        .collect();
+    // The primary display is the fallback, so it comes first.
+    found.sort_by_key(|(secondary, _)| *secondary);
+    found.into_iter().map(|(_, screen)| screen).collect()
+}
+
+/// Move and resize in one step, so the pill never flashes in between.
+fn place_island(window: &WebviewWindow, frame: &island::Frame) -> Result<(), String> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
+        };
+        let own = window.hwnd().map_err(|_| "Island unavailable.")?.0;
+        // Crossing to a display with another scale makes Windows resize the
+        // window on the way. The second call then settles the exact frame.
+        for _ in 0..2 {
+            if SetWindowPos(
+                own as _,
+                std::ptr::null_mut(),
+                frame.x as i32,
+                frame.y as i32,
+                frame.width as i32,
+                frame.height as i32,
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER,
+            ) == 0
+            {
+                return Err("Cannot move the island.".into());
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        window
+            .set_size(tauri::PhysicalSize::new(frame.width, frame.height))
+            .and_then(|_| window.set_position(tauri::PhysicalPosition::new(frame.x, frame.y)))
+            .map_err(|_| "Cannot move the island.")?;
     }
     Ok(())
 }
 
 #[tauri::command]
-fn remember_island(x: f64, y: f64, state: State<'_, DesktopState>) -> Result<(), String> {
-    if !x.is_finite() || !y.is_finite() {
-        return Err("Invalid island position.".into());
-    }
+fn restore_island(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    state: State<'_, DesktopState>,
+) -> Result<(), String> {
+    let window = app
+        .get_webview_window("overlay")
+        .ok_or("Island unavailable.")?;
     *state
         .anchor
         .lock()
-        .map_err(|_| "Island position unavailable.")? = Some((x + 56.0, y + 32.0));
+        .map_err(|_| "Island position unavailable.")? = island::from_saved(x, y, &screens(&window));
+    Ok(())
+}
+
+/// Called after a drag: keep the pill where it was dropped.
+#[tauri::command]
+fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<(), String> {
+    let window = app
+        .get_webview_window("overlay")
+        .ok_or("Island unavailable.")?;
+    let position = window
+        .outer_position()
+        .map_err(|_| "Island position unavailable.")?;
+    let size = window
+        .outer_size()
+        .map_err(|_| "Island position unavailable.")?;
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let dropped = island::Point {
+        x: position.x as f64 + size.width as f64 / 2.0,
+        y: position.y as f64 + size.height as f64 - island::MARGIN * scale,
+    };
+    let screen = island::screen_for(Some(dropped), &screens(&window))
+        .ok_or("Display information unavailable.")?;
+    *state
+        .anchor
+        .lock()
+        .map_err(|_| "Island position unavailable.")? = Some(dropped);
+    let (x, y) = island::to_saved(dropped, &screen);
     let engine = engine(&state)?;
     thread::spawn(move || {
-        let _ = engine.request(
-            "island.position",
-            json!({"x":x.round() as i32,"y":y.round() as i32}),
-        );
+        let _ = engine.request("island.position", json!({"x":x,"y":y}));
     });
     Ok(())
 }
@@ -860,30 +1059,56 @@ pub fn run() {
                 }
             }
             use tauri::{
-                menu::{Menu, MenuItem},
-                tray::TrayIconBuilder,
+                menu::{Menu, MenuItem, PredefinedMenuItem},
+                tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
             };
             let open = MenuItem::with_id(app, "open", "Open VoicePrompt", true, None::<&str>)?;
+            let copy = MenuItem::with_id(app, "copy", "Copy last transcript", true, None::<&str>)?;
             let focus = MenuItem::with_id(app, "focus", "Tasks and timers", true, None::<&str>)?;
+            let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit VoicePrompt", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &focus, &quit])?;
-            let mut tray = TrayIconBuilder::new()
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &open,
+                    &copy,
+                    &PredefinedMenuItem::separator(app)?,
+                    &focus,
+                    &settings,
+                    &PredefinedMenuItem::separator(app)?,
+                    &quit,
+                ],
+            )?;
+            TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("VoicePrompt · Local dictation and daily focus");
-            if let Some(icon) = app.default_window_icon() {
-                tray = tray.icon(icon.clone());
-            }
-            tray.on_menu_event(|app, event| match event.id.as_ref() {
-                "open" => {
-                    let _ = open_main(app.clone(), None);
-                }
-                "focus" => {
-                    let _ = open_main(app.clone(), Some("Tasks".into()));
-                }
-                "quit" => app.exit(0),
-                _ => (),
-            })
-            .build(app)?;
+                .show_menu_on_left_click(false)
+                .icon(tray_icon(app.handle()))
+                .tooltip("VoicePrompt")
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let _ = open_main(tray.app_handle().clone(), None);
+                    }
+                })
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => {
+                        let _ = open_main(app.clone(), None);
+                    }
+                    "focus" => {
+                        let _ = open_main(app.clone(), Some("Tasks".into()));
+                    }
+                    "settings" => {
+                        let _ = open_main(app.clone(), Some("Settings".into()));
+                    }
+                    "copy" => copy_last(app),
+                    "quit" => app.exit(0),
+                    _ => (),
+                })
+                .build(app)?;
             let handle = app.handle().clone();
             match spawn_engine(&handle) {
                 Ok(engine) => {
@@ -942,7 +1167,9 @@ pub fn run() {
             if window.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if let Some(main) = window.app_handle().get_webview_window("main") {
+                        hide_main(&main);
+                    }
                 }
             }
         })
@@ -1031,6 +1258,31 @@ mod tests {
             engine.request("bootstrap", json!({})),
             Err(ENGINE_STOPPED.into())
         );
+    }
+
+    #[test]
+    fn the_interface_cannot_reach_shell_commands() {
+        for method in [
+            "bootstrap",
+            "record.start",
+            "settings.save",
+            "planner.timer.start",
+            "models.select",
+        ] {
+            assert!(interface_command(method), "{method}");
+        }
+        for method in [
+            "shutdown",
+            "update.prepare",
+            "update.cancel",
+            "models.catalog.apply",
+            "dictation.destination",
+            "island.position",
+            "planner.unknown",
+            "",
+        ] {
+            assert!(!interface_command(method), "{method}");
+        }
     }
 
     #[test]

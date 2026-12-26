@@ -84,7 +84,7 @@ try {
     Get-ChildItem -LiteralPath 'dist\VoicePromptEngine' | Copy-Item -Destination $engineStage -Recurse -Force
     Copy-Item -LiteralPath LICENSE,THIRD_PARTY_NOTICES.md -Destination $stage -Force
     if (Test-Path -LiteralPath 'build\licenses') { Copy-Item -LiteralPath 'build\licenses' -Destination $stage -Recurse -Force }
-    $fontLicenses = Join-Path $stage 'licenses\encode-sans'
+    $fontLicenses = Join-Path $stage 'licenses\mona-sans'
     New-Item -ItemType Directory -Force -Path $fontLicenses | Out-Null
     Copy-Item -LiteralPath 'desktop\src\assets\fonts\OFL.txt' -Destination $fontLicenses
     $verifierLicenses = Join-Path $stage 'licenses\minisign-verify'

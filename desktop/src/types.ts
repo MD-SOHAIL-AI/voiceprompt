@@ -8,6 +8,12 @@ export const pages = [
   "Settings",
 ] as const;
 export type Page = (typeof pages)[number];
+export const timerPages = [
+  "Tasks",
+  "Focus timer",
+  "Alarms",
+  "Contests",
+] as const satisfies readonly Page[];
 export type SessionStatus =
   | "idle"
   | "ready"
@@ -37,6 +43,8 @@ export interface Settings {
   preload_model: boolean;
   idle_unload_minutes: number;
   paste_injection: boolean;
+  remove_fillers: boolean;
+  spoken_line_breaks: boolean;
   preserve_clipboard: boolean;
   startup_on_boot: boolean;
   vad_filter: boolean;
@@ -47,7 +55,11 @@ export interface Settings {
   pill_position_x: number;
   pill_position_y: number;
   replacements: Record<string, string>;
+  snippets: Record<string, string>;
+  writing_styles: Record<AppKind, WritingStyle>;
 }
+export type AppKind = "code" | "chat" | "email" | "other";
+export type WritingStyle = "as_said" | "relaxed" | "one_line" | "polished";
 export interface Runtime {
   status: SessionStatus;
   ready: boolean;
@@ -63,11 +75,34 @@ export interface Runtime {
   desiredSettingsRevision?: number;
   appliedSettingsRevision?: number;
   latestText: string;
+  /** Words heard so far, from models that can tell while you talk. */
+  liveText?: string;
+  /** The app that will receive the text. */
+  target?: { name: string; kind: AppKind } | null;
+  /** What was said before a shortcut or a writing style changed it. */
+  spokenText?: string;
+  changedBy?: string;
+  /** Something VoicePrompt did because you asked it to. */
+  command?: {
+    id: string;
+    kind: string;
+    message: string;
+    canUndo?: boolean;
+    page?: Page;
+  } | null;
   error: string;
   detail: string;
   failedAudio: boolean;
   recording: boolean;
-  insertionStatus: "none" | "pending" | "pasted" | "sent" | "copy" | "copied" | "failed" | "cancelled";
+  insertionStatus:
+    | "none"
+    | "pending"
+    | "pasted"
+    | "sent"
+    | "copy"
+    | "copied"
+    | "failed"
+    | "cancelled";
   insertionReason?: string;
   deliveryPending?: boolean;
   deliverySessionId?: number;
@@ -78,6 +113,7 @@ export interface Runtime {
   download: Record<string, unknown>;
   runtimeInfo: string;
   plannerError: string;
+  today?: { words: number; recordings: number; seconds: number };
 }
 export interface Task {
   id: string;
@@ -170,6 +206,7 @@ export interface HistoryItem {
   created_at: string;
   duration_seconds: number;
   source: string;
+  app?: string;
 }
 export interface Bootstrap {
   version: 2;
@@ -202,12 +239,12 @@ export const platformNames: Record<Platform, string> = {
   atcoder: "AtCoder",
 };
 export const statusLabels: Record<SessionStatus, string> = {
-  idle: "Not prepared",
-  ready: "Ready to dictate",
+  idle: "Not ready yet",
+  ready: "Ready",
   "loading model": "Preparing",
-  starting: "Starting microphone",
+  starting: "Starting",
   recording: "Listening",
-  "catching up": "Listening · catching up",
-  transcribing: "Finishing recording",
-  error: "Needs attention",
+  "catching up": "Listening",
+  transcribing: "Finishing",
+  error: "Needs you",
 };

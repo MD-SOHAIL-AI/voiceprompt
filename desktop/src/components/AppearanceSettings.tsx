@@ -1,94 +1,193 @@
-import { Monitor, Moon, Sun } from "lucide-react";
-import { palettes, type Appearance } from "../lib/preferences-model";
-import { updatePreferences, usePreferences } from "../lib/preferences";
+import { useState, type MouseEvent } from "react";
+import {
+  themeStyle,
+  updatePreferences,
+  usePreferences,
+} from "../lib/preferences";
+import type { Preferences } from "../lib/preferences-model";
+import { pillStills, stills } from "../lib/stills";
+import { themeGroups, themeList, themes, type ThemeId } from "../themes";
 import { Toggle } from "./ui";
 
-const modes = [
-  { id: "light", name: "Light", Icon: Sun },
-  { id: "dark", name: "Dark", Icon: Moon },
-  { id: "system", name: "System", Icon: Monitor },
-] as const;
+type Target = "app" | "night" | "day" | "island";
+
+/** Which saved choice each tab changes. */
+function chosen(p: Preferences, target: Target): ThemeId | "same" {
+  if (target === "island") return p.islandTheme;
+  return target === "day" ? p.dayTheme : p.theme;
+}
+
 export function AppearanceSettings() {
-  const appearance = usePreferences((p) => p.appearance);
-  const palette = usePreferences((p) => p.palette);
-  const enabled = usePreferences((p) => p.islandEnabled);
-  const pinned = usePreferences((p) => p.islandPinned);
-  const transparency = usePreferences((p) => p.islandTransparency);
+  const preferences = usePreferences();
+  const { followWindows, islandTheme } = preferences;
+  const targets: { id: Target; name: string }[] = [
+    ...(followWindows
+      ? [
+          { id: "night" as const, name: "App in dark mode" },
+          { id: "day" as const, name: "App in light mode" },
+        ]
+      : [{ id: "app" as const, name: "App" }]),
+    { id: "island", name: "Floating window" },
+  ];
+  const [picked, setTarget] = useState<Target>("app"),
+    [group, setGroup] = useState<string>("All");
+  const target = targets.some(({ id }) => id === picked)
+    ? picked
+    : targets[0].id;
+  const current = chosen(preferences, target);
+  const matching = target === "island" && islandTheme === "same";
+  const pick = (id: ThemeId, event?: MouseEvent) => {
+    const from = event?.clientX
+      ? { x: event.clientX, y: event.clientY }
+      : undefined;
+    updatePreferences(
+      target === "island"
+        ? { islandTheme: id }
+        : target === "day"
+          ? { dayTheme: id }
+          : { theme: id },
+      from,
+    );
+  };
+  const shown = themeList.filter(
+    (theme) => group === "All" || theme.group === group,
+  );
   return (
-    <section className="settings-section appearance-settings">
-      <h2>Appearance</h2>
-      <p className="muted">
-        Make it yours. Changes apply instantly to both windows and save
-        automatically.
-      </p>
-      <fieldset className="appearance-fieldset">
-        <legend>Brightness</legend>
-        <div className="appearance-modes">
-          {modes.map(({ id, name, Icon }) => (
-            <label className="appearance-option" key={id}>
+    <div className="appearance-settings">
+      <section className="settings-section wide">
+        <div
+          className="segments"
+          role="radiogroup"
+          aria-label="Choose a theme for"
+        >
+          {targets.map(({ id, name }) => (
+            <label key={id}>
               <input
                 type="radio"
-                name="appearance"
-                value={id}
-                checked={appearance === id}
-                onChange={() =>
-                  updatePreferences({ appearance: id as Appearance })
-                }
+                name="target"
+                checked={target === id}
+                onChange={() => setTarget(id)}
               />
-              <span>
-                <Icon size={18} />
-                {name}
-              </span>
+              <span>{name}</span>
             </label>
           ))}
         </div>
-        <small>System follows your Windows light or dark setting.</small>
-      </fieldset>
-      <fieldset className="appearance-fieldset">
-        <legend>Color theme</legend>
-        <div className="theme-options">
-          {palettes.map((p) => (
-            <label className="appearance-option theme-option" key={p.id}>
-              <input
-                type="radio"
-                name="palette"
-                value={p.id}
-                checked={palette === p.id}
-                onChange={() => updatePreferences({ palette: p.id })}
-              />
-              <span>
-                <i
-                  className="theme-swatch"
-                  style={{ backgroundColor: p.swatch }}
-                  aria-hidden="true"
-                />
-                {p.name}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <h3>Floating island</h3>
+        {target === "island" && (
+          <Toggle
+            label="Match the app"
+            hint="Turn this off to give the floating window a theme of its own."
+            checked={matching}
+            onChange={(same) =>
+              updatePreferences({
+                islandTheme: same ? "same" : preferences.theme,
+              })
+            }
+          />
+        )}
+        {!matching && (
+          <>
+            <div
+              className="chips"
+              role="group"
+              aria-label="Show one kind of theme"
+            >
+              {["All", ...themeGroups].map((name) => (
+                <button
+                  key={name}
+                  aria-pressed={group === name}
+                  onClick={() => setGroup(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <fieldset className="theme-grid" key={group}>
+              <legend className="sr-only">
+                {target === "island" ? "Floating window theme" : "App theme"}
+              </legend>
+              {shown.map((theme) => (
+                <label className="theme-card" key={theme.id}>
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={theme.id}
+                    checked={current === theme.id}
+                    onClick={(event) => pick(theme.id, event)}
+                    onChange={() => undefined}
+                  />
+                  <span className="theme-picture" style={themeStyle(theme.id)}>
+                    {target === "island" ? (
+                      <PillSample id={theme.id} />
+                    ) : (
+                      <img
+                        src={stills[theme.id]}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                  </span>
+                  <span className="theme-name">{theme.name}</span>
+                </label>
+              ))}
+            </fieldset>
+          </>
+        )}
+        <Toggle
+          label="Change with Windows light and dark"
+          hint="Pick one theme for each, and VoicePrompt follows Windows."
+          checked={followWindows}
+          onChange={(on) => {
+            updatePreferences({ followWindows: on });
+            setTarget(on ? "night" : "app");
+          }}
+        />
+      </section>
+      <section className="settings-section">
+        <h2>Motion</h2>
+        <Toggle
+          label="Moving scenes and transitions"
+          hint="They rest when you do. Turn them off for a completely still app."
+          checked={preferences.motion === "full"}
+          onChange={(on) => updatePreferences({ motion: on ? "full" : "calm" })}
+        />
+      </section>
+      <FloatingWindow />
+    </div>
+  );
+}
+
+function PillSample({ id }: { id: ThemeId }) {
+  return (
+    <span className="pill-sample" data-square={themes[id].square || undefined}>
+      <img src={pillStills[id]} alt="" loading="lazy" decoding="async" />
+    </span>
+  );
+}
+
+function FloatingWindow() {
+  const { islandEnabled, islandPinned, islandTransparency } = usePreferences();
+  const glass = islandTransparency;
+  return (
+    <section className="settings-section">
+      <h2>Floating window</h2>
       <Toggle
-        label="Show floating island"
-        checked={enabled}
-        onChange={(islandEnabled) => updatePreferences({ islandEnabled })}
+        label="Show the floating window"
+        checked={islandEnabled}
+        onChange={(on) => updatePreferences({ islandEnabled: on })}
       />
       <Toggle
-        label="Keep island visible"
-        checked={pinned}
-        disabled={!enabled}
-        onChange={(islandPinned) => updatePreferences({ islandPinned })}
+        label="Keep it visible when idle"
+        hint="Otherwise it appears only when something is happening."
+        checked={islandPinned}
+        disabled={!islandEnabled}
+        onChange={(on) => updatePreferences({ islandPinned: on })}
       />
-      <p className="muted">
-        Keep it visible for quick access, even when idle. Turn this off to hide
-        it automatically when nothing is active.
-      </p>
       <div className="island-transparency">
         <label htmlFor="island-transparency">
-          Island transparency{" "}
+          Transparency{" "}
           <output htmlFor="island-transparency">
-            {transparency === 0 ? "Solid" : `${transparency}%`}
+            {glass === 0 ? "Solid" : `${glass}%`}
           </output>
         </label>
         <input
@@ -97,24 +196,16 @@ export function AppearanceSettings() {
           min="0"
           max="25"
           step="5"
-          value={transparency}
-          disabled={!enabled}
-          aria-valuetext={
-            transparency === 0 ? "Solid" : `${transparency}% transparent`
-          }
+          value={glass}
+          disabled={!islandEnabled}
+          aria-valuetext={glass === 0 ? "Solid" : `${glass}% transparent`}
           onChange={(event) =>
             updatePreferences({
               islandTransparency: Number(event.target.value),
             })
           }
         />
-        <div className="transparency-scale" aria-hidden="true">
-          <span>Solid</span>
-          <span>More transparent</span>
-        </div>
-        <small>
-          Let a little of your desktop through. Text and controls stay clear.
-        </small>
+        <small>Text and controls stay solid. Drag the window to move it.</small>
       </div>
     </section>
   );

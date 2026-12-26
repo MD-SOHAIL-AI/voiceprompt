@@ -51,10 +51,10 @@ export function Updates() {
       className="settings-section app-updates"
       aria-labelledby="updates-title"
     >
-      <h2 id="updates-title">App updates</h2>
+      <h2 id="updates-title">Updates</h2>
       <p className="muted">
         Installed version {status?.installedVersion ?? "…"}
-        {status?.version ? ` · Version ${status.version} available` : ""}
+        {status?.version ? `. Version ${status.version} available` : ""}
       </p>
       <p role="status" aria-live="polite">
         {status?.message ||
@@ -62,7 +62,7 @@ export function Updates() {
             ? "Checking for updates…"
             : status?.phase === "downloading"
               ? "Downloading update…"
-              : "Check for the latest VoicePrompt release.")}
+              : "See if a newer version is out.")}
       </p>
       {status?.phase === "downloading" && (
         <div className="update-progress">
@@ -72,7 +72,7 @@ export function Updates() {
             max={status.total || 1}
           />
           <span>
-            {progress}% · {(status.downloaded / 1000000).toFixed(1)} /{" "}
+            {progress}%, {(status.downloaded / 1000000).toFixed(1)} /{" "}
             {(status.total / 1000000).toFixed(1)} MB
           </span>
         </div>

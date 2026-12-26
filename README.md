@@ -1,5 +1,7 @@
 # VoicePrompt
 
+<img src="docs/images/logo.png" alt="The VoicePrompt logo: five rays of light through two open doors" width="96">
+
 Local voice typing and daily focus tools for Windows 10/11 x64.
 
 Hold **Right Ctrl**, speak, then release. VoicePrompt finishes the complete recording and pastes the text once. Speech recognition and transcript processing run locally. No AI API keys are needed.
@@ -8,18 +10,18 @@ Hold **Right Ctrl**, speak, then release. VoicePrompt finishes the complete reco
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 0.8.0](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v0.8.0)
-adds Cohere Transcribe 2 Nano, frees model memory when idle and fixes lost words
-after a cancelled recording, through the signed in-app update channel once the
+[VoicePrompt 2.0](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.0.0)
+is a complete redesign with 32 living themes, a new logo and floating window, voice
+shortcuts, writing styles, spoken tasks and timers, and many fixes, through the signed in-app update channel once the
 release workflow publishes it.
-On installed versions 0.6.1 or later, open **Settings → Check for updates**, choose
+On installed versions 0.6.1 or later, open **Settings → App → Check for updates**, choose
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-0.8.0.md) for installation and validation limits.
+[release notes](docs/release-notes-2.0.0.md) for installation and validation limits.
 
-The stable release version is **0.8.0**, newer than 0.7.1. See the
-[release record](docs/release-acceptance-0.8.0.md) for automated
+The stable release version is **2.0.0**, newer than 0.8.0. See the
+[release record](docs/release-acceptance-2.0.0.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 
@@ -49,18 +51,28 @@ Version 0.7.1 adds a downloadable model library and persistent insertion
 recovery. See [model library and recovery](docs/model-library.md) for operation,
 catalog publication, and verification limits.
 
-In **Settings → Appearance**, choose Light, Dark, or System brightness and a
-Black, Forest, Graphite, Ocean, Lavender, or Sand color theme. Black is the default. Changes save automatically
-and update both windows. **Show floating island** hides or reveals it;
-**Keep island visible** keeps it available while idle. The pin button in the
-expanded island offers the same control. The Island transparency slider ranges from Solid to 25% transparent; text and controls remain opaque. With pinning off, active recordings,
-timers, alarms and pending reminders still keep the island visible.
+In **Settings → Look**, choose one of 32 themes for the app and for the floating
+window, or a pair that follows light and dark in Windows. Changes save
+automatically. **Moving scenes and transitions** keeps the app still when it is
+off, and so does the reduced motion setting in Windows. **Show the floating
+window** hides or reveals it; **Keep it visible when idle** keeps it on screen, as does the
+pin in its panel. Recordings, timers, alarms and reminders show it either way.
+Drag it anywhere, on any display.
+
+In **Settings → Text**, your dictionary fixes names and terms, **Leave out "um"**
+drops hesitations in English, and **Say "new line"** turns those words into line
+breaks. Both are off until you choose them. **Settings → Shortcuts** holds phrases
+that type saved text, and a writing style for code tools, chats, email and
+everything else. With VoicePrompt itself in front, you can say "add a task", "start
+a 25 minute timer", "set an alarm for 7 30 am" or "open history"; dictation into
+any other app is never read as a command. The home screen counts today's
+words. That is three numbers in `usage.json` on this computer, and never text.
 
 1. Open **Settings → Models**, download a model, then choose **Use model**. Choose a microphone and use **Check microphone**.
-2. Wait for **Ready to dictate**.
+2. Wait for **Ready**.
 3. Put the cursor in the destination application.
-4. Hold Right Ctrl, speak, and release. Settings also offers press-to-start/stop mode and alternative keys.
-5. The final text appears at the cursor and in VoicePrompt. The floating window says **Done** after insertion. If insertion needs attention, use **Paste to previous app** or **Copy**, with the transcript kept available.
+4. Hold Right Ctrl, speak, and release. Press Esc to cancel. Settings also offers press-to-start/stop mode and alternative keys.
+5. The final text appears at the cursor and in VoicePrompt. The floating pill says **Pasted** after insertion. If insertion needs attention, the pill offers **Paste** and **Copy**, with the transcript kept available.
 
 Recordings support five minutes, with an elapsed timer and a warning during the last ten seconds. A 180 ms release tail preserves final syllables. When recognition falls behind, capture continues and the indicator says it is catching up. Microphone failures, recognition timeouts, and duration limits have explicit messages.
 
@@ -68,7 +80,7 @@ Failed recognition can be retried from memory. This audio is cleared when recove
 
 After 15 minutes without dictation, VoicePrompt ends the speech model and returns
 its memory to Windows. The next recording starts at once and keeps your words while
-the model reloads. Change this in **Settings → Free model memory when idle**.
+the model reloads. Change this in **Settings → Models → Free the model's memory when idle**.
 
 If recognition returns no text, the recording is also kept for **Retry recording**.
 If recording keys or modifiers remain held for two seconds after recognition, the
@@ -76,7 +88,7 @@ text becomes available to copy and the app can accept another recording.
 
 ## What is included
 
-- Dictation, local transcript history, custom dictionary, microphone setup, tray, and a floating status indicator.
+- Dictation, local transcript history, custom dictionary, voice shortcuts, writing styles, microphone setup, tray, and a floating status indicator.
 - Whisper, Moonshine, Parakeet, Nemotron, and Cohere recognition options. New profiles use Whisper base.en on CPU; existing choices are preserved.
 - Tasks with notes and reminders; activity timers of any duration; configurable Pomodoro cycles.
 - One-time and repeating alarms, dismiss/snooze reminders, and a pending-reminders inbox.
@@ -91,7 +103,7 @@ Settings, history, planner data, runtime caches, and bounded diagnostics live un
 
 Audio and transcript processing remain local. Gemini and OpenRouter integrations and key-entry controls have been removed. Upgrading retires VoicePrompt's old provider credentials from Windows Credential Manager; a failed removal can be retried in Settings. Version 0.7.1 downloads models only on request and can refresh signed model metadata from GitHub. Contest schedules use their existing online services. CLIST credentials remain in Windows Credential Manager, separate from settings and SQLite.
 
-History contains transcript text on this device. Set its limit to zero to disable future persistence, or use **Clear history**. Diagnostic metrics contain timestamps, duration, backlog, stop reason, engine, and outcome, without transcript text or audio. No telemetry is uploaded automatically.
+History contains transcript text and the name of the app it went to, on this device. Window titles are only read to tell, for example, Gmail from another site in a browser, and are never stored. Set its limit to zero to disable future persistence, or use **Clear history**. Diagnostic metrics contain timestamps, duration, backlog, stop reason, engine, and outcome, without transcript text or audio. No telemetry is uploaded automatically.
 
 Automatic app update checks contact GitHub for release metadata and can be disabled
 in Settings. Installers download only when you choose Update now. Audio,

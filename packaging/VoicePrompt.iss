@@ -47,6 +47,8 @@ SignedUninstallerDir={#SignedUninstallerPath}
 #endif
 #endif
 SetupIconFile={#RepoRoot}\build\VoicePrompt.ico
+WizardImageFile={#RepoRoot}\packaging\art\wizard-100.bmp,{#RepoRoot}\packaging\art\wizard-150.bmp,{#RepoRoot}\packaging\art\wizard-200.bmp
+WizardSmallImageFile={#RepoRoot}\packaging\art\badge-100.bmp,{#RepoRoot}\packaging\art\badge-150.bmp,{#RepoRoot}\packaging\art\badge-200.bmp
 UninstallDisplayIcon={app}\VoicePrompt.exe
 Compression=lzma2/normal
 SolidCompression=yes

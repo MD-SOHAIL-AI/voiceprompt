@@ -121,6 +121,9 @@ class FakeApi:
     def final_text(self, result):
         return result["text"] if result["final"] else None
 
+    def partial_text(self, result):
+        return result["text"]
+
     def finish(self, stream):
         if self.fail_finish:
             raise RuntimeError("native finalization failed")
@@ -189,6 +192,15 @@ class NemotronTests(unittest.TestCase):
             self.backend.finish_session()
         self.assertIsNone(self.backend._stream)
         self.assertFalse(self.backend._warmed)
+
+    def test_interim_words_can_be_shown_but_are_gone_after_the_session(self):
+        self.backend.preload()
+        self.backend.begin_session()
+        self.assertEqual(self.backend.partial_text, "")
+        self.backend.accept_audio(np.zeros(1600, dtype=np.float32))
+        self.assertEqual(self.backend.partial_text, "partial must never be returned")
+        self.assertEqual(self.backend.finish_session(), "complete dictation")
+        self.assertEqual(self.backend.partial_text, "")
 
     def test_empty_final_overrides_interim_speech(self):
         self.backend.begin_session()

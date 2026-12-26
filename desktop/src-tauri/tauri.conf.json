@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "VoicePrompt",
-  "version": "0.8.0",
+  "version": "2.0.0",
   "identifier": "app.voiceprompt.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -19,16 +19,17 @@
         "minWidth": 800,
         "minHeight": 560,
         "center": true,
+        "preventOverflow": { "width": 24, "height": 24 },
         "decorations": false,
-        "backgroundColor": "#0D0D0DFF",
+        "backgroundColor": "#141C34FF",
         "visible": true
       },
       {
         "label": "overlay",
         "title": "VoicePrompt island",
         "url": "index.html?surface=island",
-        "width": 112,
-        "height": 32,
+        "width": 172,
+        "height": 56,
         "resizable": false,
         "minimizable": false,
         "maximizable": false,

@@ -125,6 +125,25 @@ class ReliabilityTests(unittest.TestCase):
         self.assertEqual(sum(received), 1600)
         self.assertEqual(recorder._frames, [])
 
+    def test_escape_is_taken_only_while_a_recording_can_be_cancelled(self):
+        recording = False
+        key = PushToTalkHotkey("right_ctrl", Mock(), Mock(), on_cancel=Mock(), can_cancel=lambda: recording)
+        escape, other = SimpleNamespace(vkCode=0x1B, flags=0), SimpleNamespace(vkCode=0x41, flags=0)
+        injected = SimpleNamespace(vkCode=0x1B, flags=0x10)
+        down, up = 0x0100, 0x0101
+        self.assertFalse(key._takes_escape(down, escape))
+        self.assertFalse(key._takes_escape(up, escape))
+        recording = True
+        self.assertFalse(key._takes_escape(down, injected))
+        self.assertFalse(key._takes_escape(down, other))
+        self.assertTrue(key._takes_escape(down, escape))
+        recording = False  # Cancelled. The held key and its release still belong to us.
+        self.assertTrue(key._takes_escape(down, escape))
+        self.assertTrue(key._takes_escape(up, escape))
+        self.assertFalse(key._takes_escape(down, escape))
+        self.assertEqual(key._events.get_nowait(), "cancel")
+        self.assertTrue(key._events.empty())
+
     def test_injected_keys_and_repeats_do_not_create_extra_actions(self):
         key = PushToTalkHotkey("right_ctrl", Mock(), Mock())
         key._handle_press(KEYS["right_ctrl"], injected=True)

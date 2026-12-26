@@ -12,11 +12,25 @@ import {
   Trash2,
 } from "lucide-react";
 import { act, navigate, request } from "../lib/backend";
-import { countdown, dateTime, localInput } from "../lib/format";
+import {
+  clockTime,
+  countdown,
+  dateTime,
+  dayName,
+  localInput,
+  untilText,
+} from "../lib/format";
+import {
+  timerActive,
+  timerProgress,
+  timerRemaining,
+  useNow,
+} from "../lib/clock";
 import { notify, useApp } from "../store";
 import type { Alarm, Task } from "../types";
 import {
   Button,
+  Clock,
   Empty,
   Field,
   Modal,
@@ -84,6 +98,7 @@ export function usePaged<T>(kind: string, initial: T[], total: number) {
 export function TasksPage() {
   const planner = useApp((s) => s.planner);
   const action = useAction();
+  const now = useNow();
   const [quick, setQuick] = useState(""),
     [editing, setEditing] = useState<Task | "new" | null>(null),
     [removing, setRemoving] = useState<Task | null>(null);
@@ -99,11 +114,75 @@ export function TasksPage() {
         Your planner data has been kept. Check Dictation for the storage error.
       </Empty>
     );
+  const open = paged.items.filter((task) => !task.done),
+    done = paged.items.filter((task) => task.done);
+  const row = (task: Task) => (
+    <li key={task.id} className={task.done ? "done" : ""}>
+      <button
+        className="task-check"
+        aria-label={`${task.done ? "Reopen" : "Complete"} ${task.title}`}
+        disabled={action.pending}
+        onClick={() =>
+          void action.run("planner.task.complete", { id: task.id })
+        }
+      >
+        <Check size={14} strokeWidth={3.2} />
+      </button>
+      <div className="task-body">
+        <strong>{task.title}</strong>
+        {task.notes && <p>{task.notes}</p>}
+      </div>
+      {task.due !== null && (
+        <span
+          className={`task-due numeric ${!task.done && task.due < now ? "late" : ""}`}
+        >
+          {dateTime(task.due, planner.preferences.timezone)}
+        </span>
+      )}
+      <div className="row-actions">
+        {!task.done && (
+          <Button
+            tone="ghost"
+            aria-label={`Start timer for ${task.title}`}
+            title="Focus on this"
+            onClick={() => {
+              useApp.setState({ focusTask: task });
+              navigate("Focus timer");
+            }}
+          >
+            <TimerIcon size={16} />
+          </Button>
+        )}
+        <Button
+          tone="ghost"
+          aria-label={`Edit ${task.title}`}
+          title="Edit"
+          onClick={async () => {
+            const detail = await action.run<Task>("planner.item", {
+              kind: "task",
+              id: task.id,
+            });
+            if (detail) setEditing(detail);
+          }}
+        >
+          <Edit3 size={16} />
+        </Button>
+        <Button
+          tone="ghost"
+          aria-label={`Delete ${task.title}`}
+          title="Delete"
+          onClick={() => setRemoving(task)}
+        >
+          <Trash2 size={16} />
+        </Button>
+      </div>
+    </li>
+  );
   return (
     <section>
       <header className="page-heading">
         <h1>Tasks</h1>
-        <Button onClick={() => setEditing("new")}>
+        <Button tone="ghost" onClick={() => setEditing("new")}>
           <Plus size={16} />
           Add with details
         </Button>
@@ -120,7 +199,7 @@ export function TasksPage() {
           aria-label="New task"
           value={quick}
           onChange={(e) => setQuick(e.target.value)}
-          placeholder="What would you like to work on?"
+          placeholder="What do you need to do?"
           required
           maxLength={240}
         />
@@ -132,86 +211,18 @@ export function TasksPage() {
           Add task
         </Button>
       </form>
-      <div className="table-frame">
-        <table>
-          <thead>
-            <tr>
-              <th className="check-column">
-                <span className="sr-only">Complete</span>
-              </th>
-              <th>Task</th>
-              <th>Reminder</th>
-              <th className="actions-heading">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paged.items.map((task) => (
-              <tr key={task.id}>
-                <td>
-                  <button
-                    className={`task-check ${task.done ? "done" : ""}`}
-                    aria-label={`${task.done ? "Reopen" : "Complete"} ${task.title}`}
-                    disabled={action.pending}
-                    onClick={() =>
-                      void action.run("planner.task.complete", { id: task.id })
-                    }
-                  >
-                    {task.done && <Check size={14} />}
-                  </button>
-                </td>
-                <td>
-                  <strong className={task.done ? "completed-task" : ""}>
-                    {task.title}
-                  </strong>
-                  {task.notes && <p className="row-detail">{task.notes}</p>}
-                </td>
-                <td className="muted nowrap">
-                  {dateTime(task.due, planner.preferences.timezone)}
-                </td>
-                <td>
-                  <div className="row-actions">
-                    <Button
-                      tone="ghost"
-                      aria-label={`Start timer for ${task.title}`}
-                      onClick={() => {
-                        useApp.setState({ focusTask: task });
-                        navigate("Focus timer");
-                      }}
-                    >
-                      <TimerIcon size={16} />
-                    </Button>
-                    <Button
-                      tone="ghost"
-                      aria-label={`Edit ${task.title}`}
-                      onClick={async () => {
-                        const detail = await action.run<Task>("planner.item", {
-                          kind: "task",
-                          id: task.id,
-                        });
-                        if (detail) setEditing(detail);
-                      }}
-                    >
-                      <Edit3 size={16} />
-                    </Button>
-                    <Button
-                      tone="ghost"
-                      aria-label={`Delete ${task.title}`}
-                      onClick={() => setRemoving(task)}
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!paged.items.length && (
-          <Empty title="Make room for your next task">
-            Add a task above. You can link it to a focus session.
-          </Empty>
-        )}
-      </div>
+      {open.length > 0 && <ul className="task-list">{open.map(row)}</ul>}
+      {done.length > 0 && (
+        <>
+          <h2 className="task-done-heading">Done</h2>
+          <ul className="task-list">{done.map(row)}</ul>
+        </>
+      )}
+      {!paged.items.length && (
+        <Empty title="Nothing on your list">
+          Add a task above. You can start a focus timer from any of them.
+        </Empty>
+      )}
       {paged.footer}
       {editing && (
         <TaskEditor
@@ -296,7 +307,7 @@ function TaskEditor({
             onChange={(e) => setNotes(e.target.value)}
           />
         </Field>
-        <Field label="Reminder" hint={`Optional · ${zone}`}>
+        <Field label="Reminder" hint={`Optional, ${zone}`}>
           <input
             type="datetime-local"
             value={due}
@@ -318,7 +329,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
   const timer = useApp((s) => s.planner?.timer);
   const action = useAction();
   const [ending, setEnding] = useState(false);
-  if (!timer || !["running", "paused"].includes(timer.status)) return null;
+  if (!timer || !timerActive(timer)) return null;
   const change = (name: string) =>
     action.run("planner.timer.action", {
       action: name,
@@ -335,9 +346,9 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
           }
         >
           {timer.status === "running" ? (
-            <Pause size={16} />
+            <Pause size={16} fill="currentColor" />
           ) : (
-            <Play size={16} />
+            <Play size={16} fill="currentColor" />
           )}
           {timer.status === "running" ? "Pause" : "Resume"}
         </Button>
@@ -440,7 +451,9 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
               <Button disabled={action.pending} onClick={() => void begin(50)}>
                 50 min
               </Button>
-              <Button onClick={() => setCustom(!custom)}>Custom</Button>
+              <Button aria-expanded={custom} onClick={() => setCustom(!custom)}>
+                Custom
+              </Button>
             </div>
           </>
         )}
@@ -451,6 +464,23 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
               void begin();
             }}
           >
+            {!compact && (
+              <div
+                className="preset-row"
+                role="group"
+                aria-label="Common durations"
+              >
+                {[15, 25, 45, 60, 90].map((value) => (
+                  <Button
+                    key={value}
+                    aria-pressed={minutes === value}
+                    onClick={() => setMinutes(value)}
+                  >
+                    {value} min
+                  </Button>
+                ))}
+              </div>
+            )}
             <Field label="Session name">
               <input
                 required
@@ -516,7 +546,7 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
             )}
             {focusTask && <p className="muted">Linked to {focusTask.title}</p>}
             <Button tone="primary" type="submit" disabled={action.pending}>
-              <Play size={15} />
+              <Play size={15} fill="currentColor" />
               Start focus session
             </Button>
           </form>
@@ -557,69 +587,90 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
   );
 }
 
+const phaseNames: Record<string, string> = {
+  work: "Focus",
+  short_break: "Short break",
+  long_break: "Long break",
+  finished: "Finished",
+};
+const beats = 60;
+/** Sixty ticks, one going dark for each sixtieth of the session. */
+function TimeTicks({ value }: { value: number }) {
+  const spent = Math.floor(value * beats);
+  return (
+    <div
+      className="time-ticks"
+      role="progressbar"
+      aria-label="Focus session progress"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(value * 100)}
+    >
+      {Array.from({ length: beats }, (_, i) => (
+        <i
+          key={i}
+          className={
+            i < spent ? "spent" : i === spent && value > 0 ? "now" : ""
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 export function FocusPage() {
-  const planner = useApp((s) => s.planner);
+  const planner = useApp((s) => s.planner),
+    task = useApp((s) => s.focusTask);
   const timer = planner?.timer;
-  const active = timer && ["running", "paused"].includes(timer.status);
+  const active = timerActive(timer);
+  const now = useNow(active && timer?.status === "running");
   if (!planner) return <Empty title="Focus timer is unavailable" />;
-  const duration = active
-    ? timer[
-        timer.phase === "short_break"
-          ? "short_break"
-          : timer.phase === "long_break"
-            ? "long_break"
-            : "work"
-      ]
-    : 1;
+  const left = active && timer ? timerRemaining(timer, now) : 0;
   return (
     <section>
       <header className="page-heading">
         <h1>Focus timer</h1>
+        {active && timer?.mode === "pomodoro" && (
+          <span className="muted">
+            Round {Math.min(timer.rounds, timer.completed + 1)} of{" "}
+            {timer.rounds}
+          </span>
+        )}
       </header>
-      <div className="focus-session panel">
-        {active && (
+      {active && timer ? (
+        <div className={`focus-session ${timer.status} phase-${timer.phase}`}>
+          <h2>{timer.title}</h2>
           <p className="muted">
-            {timer.phase.replaceAll("_", " ")} · {timer.status}
+            {timer.status === "paused"
+              ? "Paused"
+              : `${phaseNames[timer.phase]} until ${clockTime(timer.ends_at, planner.preferences.timezone)}`}
           </p>
-        )}
-        <h2>{active ? timer.title : "Give one activity your attention"}</h2>
-        <div
-          className="timer-digits numeric"
-          aria-label={
-            active
-              ? `${countdown(timer.remaining)} remaining`
-              : "No active timer"
-          }
-        >
-          {active ? countdown(timer.remaining) : "25:00"}
-        </div>
-        <progress
-          max={1}
-          value={
-            active
-              ? Math.max(0, Math.min(1, 1 - timer.remaining / duration))
-              : 0
-          }
-          aria-label="Focus session progress"
-        />
-        {active ? (
+          <div
+            className="timer-digits numeric"
+            role="timer"
+            aria-label={`${countdown(left)} remaining`}
+          >
+            <Clock seconds={left} />
+          </div>
+          <TimeTicks value={timerProgress(timer, now)} />
           <TimerControls />
-        ) : (
-          <p className="muted">Choose a duration below to begin.</p>
-        )}
-        {active && timer.mode === "pomodoro" && (
+        </div>
+      ) : (
+        <div className="focus-start">
+          <h2>{task ? task.title : "Give one thing your attention"}</h2>
           <p className="muted">
-            {timer.completed} of {timer.rounds} work rounds completed
+            The countdown stays on the floating window while you work.
           </p>
-        )}
-      </div>
-      <div className="section-heading">
-        <h2>{active ? "Start another session" : "Your next session"}</h2>
-        <p className="muted">
-          Your floating island keeps the countdown visible while you work.
-        </p>
-      </div>
-      <TimerComposer />
+        </div>
+      )}
+      {active ? (
+        <details className="next-session">
+          <summary>Start a different session</summary>
+          <TimerComposer />
+        </details>
+      ) : (
+        <TimerComposer />
+      )}
     </section>
   );
 }
@@ -627,6 +678,7 @@ export function FocusPage() {
 export function AlarmsPage() {
   const planner = useApp((s) => s.planner),
     action = useAction();
+  const now = useNow();
   const [editing, setEditing] = useState<Alarm | "new" | null>(null),
     [removing, setRemoving] = useState<Alarm | null>(null);
   const paged = usePaged<Alarm>(
@@ -646,21 +698,32 @@ export function AlarmsPage() {
       </header>
       <div className="alarm-list">
         {paged.items.map((alarm) => (
-          <article className="alarm-item" key={alarm.id}>
+          <article
+            className={`alarm-item ${alarm.enabled ? "" : "off"}`}
+            key={alarm.id}
+          >
+            <time className="numeric">
+              {clockTime(alarm.due, alarm.timezone)}
+            </time>
             <div>
               <strong>{alarm.title}</strong>
               <p className="muted">
-                {dateTime(alarm.due, alarm.timezone)} ·{" "}
-                {alarm.weekdays.length
-                  ? alarm.weekdays
-                      .map(
-                        (day) =>
-                          ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][
-                            day
-                          ],
-                      )
-                      .join(", ")
-                  : "One time"}
+                {alarm.enabled && alarm.due > now
+                  ? `${dayName(alarm.due, now, alarm.timezone)}, ${untilText(alarm.due - now)}`
+                  : "Off"}
+                {". "}
+                {alarm.weekdays.length === 7
+                  ? "Every day"
+                  : alarm.weekdays.length
+                    ? alarm.weekdays
+                        .map(
+                          (day) =>
+                            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][
+                              day
+                            ],
+                        )
+                        .join(", ")
+                    : "One time"}
               </p>
             </div>
             <Toggle
@@ -689,7 +752,7 @@ export function AlarmsPage() {
         ))}
         {!paged.items.length && (
           <Empty title="No alarms scheduled">
-            Add an alarm and the island will show its countdown.
+            Add one and the floating window counts down to it.
           </Empty>
         )}
       </div>

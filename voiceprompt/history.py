@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,6 +17,7 @@ class HistoryItem:
     duration_seconds: float = 0.0
     source: str = "local"
     id: str = ""
+    app: str = ""
 
 
 class TranscriptionHistory:
@@ -25,10 +26,10 @@ class TranscriptionHistory:
         self.limit = limit
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
-    def add(self, text: str, duration_seconds: float = 0.0, source: str = "local") -> None:
+    def add(self, text: str, duration_seconds: float = 0.0, source: str = "local", app: str = "") -> str:
         text = text.strip()
         if not text or self.limit <= 0:
-            return
+            return ""
         items = self.load()
         items.insert(
             0,
@@ -38,12 +39,14 @@ class TranscriptionHistory:
                 duration_seconds=duration_seconds,
                 source=source,
                 id=uuid.uuid4().hex,
+                app=app[:60],
             ),
         )
         data = [asdict(item) for item in items[: self.limit]]
         temporary = self.path.with_suffix(".tmp")
         temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
         temporary.replace(self.path)
+        return items[0].id
 
     def clear(self):
         try:
@@ -60,6 +63,10 @@ class TranscriptionHistory:
 
     def delete(self, item_id: str):
         self._write([item for item in self.load() if item.id != item_id])
+
+    def correct(self, item_id: str, text: str):
+        """Replace the words of one item. A deleted item stays deleted."""
+        self._write([replace(item, text=text) if item.id == item_id else item for item in self.load()])
 
     def last(self) -> str:
         items = self.load()
@@ -92,6 +99,7 @@ class TranscriptionHistory:
                     duration_seconds=duration,
                     source=str(item.get("source", "local")),
                     id=str(item.get("id") or hashlib.sha256(f"{index}:{item.get('created_at', '')}:{item.get('text', '')}".encode()).hexdigest()[:32]),
+                    app=str(item.get("app") or "")[:60],
                 )
             )
         return loaded_items

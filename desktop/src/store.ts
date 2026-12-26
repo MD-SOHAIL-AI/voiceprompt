@@ -8,6 +8,16 @@ import type {
   Task,
 } from "./types";
 
+export const settingsTabs = [
+  "Voice",
+  "Models",
+  "Text",
+  "Shortcuts",
+  "Look",
+  "Reminders",
+  "App",
+] as const;
+export type SettingsTab = (typeof settingsTabs)[number];
 interface Store {
   data: Bootstrap | null;
   runtime: Runtime | null;
@@ -22,6 +32,9 @@ interface Store {
   mutation: number;
   focusTask: Task | null;
   inboxOpen: boolean;
+  /** A finished text is up on Home and needs room. */
+  reading: boolean;
+  settingsTab: SettingsTab;
   hydrate: (value: Bootstrap) => void;
   setPage: (page: Page) => void;
 }
@@ -39,6 +52,8 @@ export const useApp = create<Store>((set) => ({
   mutation: 0,
   focusTask: null,
   inboxOpen: false,
+  reading: false,
+  settingsTab: "Voice",
   hydrate: (value) =>
     set({
       data: value,

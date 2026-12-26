@@ -4,23 +4,45 @@ import { request } from "../lib/backend";
 import { useApp } from "../store";
 import { Button, Modal, Toggle } from "./ui";
 
-interface Model {
-  id: string; name: string; engine: string; languages: string[];
-  installed: boolean; selected: boolean; compatible: boolean;
+export interface Model {
+  id: string;
+  name: string;
+  engine: string;
+  languages: string[];
+  installed: boolean;
+  selected: boolean;
+  compatible: boolean;
   hasFiles?: boolean;
-  ownership: "owned" | "shared" | null; downloadBytes: number; diskBytes: number;
-  license: string; ram_mb?: number; performance?: string;
+  ownership: "owned" | "shared" | null;
+  downloadBytes: number;
+  diskBytes: number;
+  license: string;
+  ram_mb?: number;
+  performance?: string;
   measurement?: { peakRamMb?: number; lastFinishSeconds?: number };
 }
-interface Library {
+export interface Library {
   models: Model[];
-  operation: { state: string; id?: string; completed?: number; total?: number; error?: string; freedBytes?: number };
+  operation: {
+    state: string;
+    id?: string;
+    completed?: number;
+    total?: number;
+    error?: string;
+    freedBytes?: number;
+  };
   catalogVersion: number;
   storageWarning?: string;
 }
-interface CatalogStatus { enabled: boolean; last_checked: number; message: string }
+interface CatalogStatus {
+  enabled: boolean;
+  last_checked: number;
+  message: string;
+}
 export const diskSize = (bytes: number) =>
-  bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(0)} MB` : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  bytes < 1024 ** 3
+    ? `${(bytes / 1024 ** 2).toFixed(0)} MB`
+    : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
 export function ModelLibrary() {
   const working = useApp((s) => s.runtime?.working ?? false);
@@ -39,74 +61,323 @@ export function ModelLibrary() {
     const load = async () => {
       try {
         const [state, status] = await Promise.all([
-          request<Library>("models.list"), request<CatalogStatus>("models.catalog.status"),
+          request<Library>("models.list"),
+          request<CatalogStatus>("models.catalog.status"),
         ]);
-        if (!closed) { setLibrary(state); setCatalog(status); }
-      } catch (cause) { if (!closed) setError(String(cause).replace(/^Error: /, "")); }
+        if (!closed) {
+          setLibrary(state);
+          setCatalog(status);
+        }
+      } catch (cause) {
+        if (!closed) setError(String(cause).replace(/^Error: /, ""));
+      }
     };
     void load();
     const timer = setInterval(() => void load(), 1000);
-    return () => { closed = true; clearInterval(timer); };
+    return () => {
+      closed = true;
+      clearInterval(timer);
+    };
   }, []);
   async function run(method: string, params: Record<string, unknown> = {}) {
-    setPending(true); setError("");
+    setPending(true);
+    setError("");
     try {
       const result = await request<CatalogStatus>(method, params);
-      if (method === "models.refresh" || method === "models.preferences") setCatalog(result);
+      if (method === "models.refresh" || method === "models.preferences")
+        setCatalog(result);
       setLibrary(await request<Library>("models.list"));
       return true;
-    } catch (cause) { setError(String(cause).replace(/^Error: /, "")); return false; }
-    finally { setPending(false); }
+    } catch (cause) {
+      setError(String(cause).replace(/^Error: /, ""));
+      return false;
+    } finally {
+      setPending(false);
+    }
   }
   const operation = library?.operation;
-  const downloading = ["downloading", "paused", "cancelling"].includes(operation?.state ?? "");
+  const downloading = ["downloading", "paused", "cancelling"].includes(
+    operation?.state ?? "",
+  );
+  const shown = (library?.models ?? [])
+    .filter((model) => filter === "available" || model.installed)
+    .sort(
+      (a, b) =>
+        Number(b.selected) - Number(a.selected) ||
+        Number(b.installed) - Number(a.installed),
+    );
+  const usage = (model: Model) => model.measurement?.peakRamMb ?? model.ram_mb;
   return (
-    <section className="settings-section model-library" aria-labelledby="model-library-title">
+    <section
+      className="settings-section model-library"
+      aria-labelledby="model-library-title"
+    >
       <div className="section-actions">
-        <div><h2 id="model-library-title">Models</h2><p className="muted">Download the speech models you want. Delete unused models to recover disk space.</p></div>
-        <Button disabled={pending || downloading} onClick={() => void run("models.refresh", { manual: true })}><RefreshCw size={16} />Refresh list</Button>
+        <div>
+          <h2 id="model-library-title">Speech models</h2>
+          <p className="muted">
+            Everything runs on this computer. Delete the ones you don't use to
+            get disk space back.
+          </p>
+        </div>
+        <Button
+          tone="ghost"
+          disabled={pending || downloading}
+          onClick={() => void run("models.refresh", { manual: true })}
+        >
+          <RefreshCw size={16} className={pending ? "spin" : ""} />
+          Refresh list
+        </Button>
       </div>
-      <div className="button-row" role="group" aria-label="Show models">
-        <Button aria-pressed={filter === "available"} onClick={() => setFilter("available")}>Available</Button>
-        <Button aria-pressed={filter === "installed"} onClick={() => setFilter("installed")}>Installed</Button>
+      <div className="segments" role="group" aria-label="Show models">
+        <button
+          aria-pressed={filter === "available"}
+          onClick={() => setFilter("available")}
+        >
+          All
+        </button>
+        <button
+          aria-pressed={filter === "installed"}
+          onClick={() => setFilter("installed")}
+        >
+          Installed
+        </button>
       </div>
-      {selected === "none" && <p role="status">No model selected. Download a model, then choose Use model to enable dictation.</p>}
-      {preparing && <p role="status">Preparing the selected model and microphone…</p>}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {library?.storageWarning && <p role="status">{library.storageWarning}</p>}
-      {catalog?.message && <p className="muted" role="status">{catalog.message}</p>}
-      {operation && downloading && <div className="model-progress" role="status">
-        <span>{operation.state === "cancelling" ? "Stopping download…" : operation.state === "paused" ? "Download paused while dictating" : "Downloading model"} · {diskSize(operation.completed ?? 0)} of {diskSize(operation.total ?? 0)}</span>
-        <progress value={operation.completed ?? 0} max={operation.total || 1} aria-label="Model download progress" />
-        <Button onClick={() => void run("models.cancel")} disabled={pending || operation.state === "cancelling"}>Cancel download</Button>
-      </div>}
-      {operation?.state === "error" && <p className="form-error" role="alert">{operation.error} Select Download to retry, or Delete partial download to reclaim its space.</p>}
-      {operation?.state === "cancelled" && <p role="status">Download cancelled. Select Download to resume, or delete the partial download.</p>}
-      {operation?.state === "deleted" && <p role="status">Deleted model files. Recovered {diskSize(operation.freedBytes ?? 0)}.</p>}
-      {!library && !error && <p role="status">Loading model library…</p>}
+      {selected === "none" && (
+        <p className="notice warning" role="status">
+          No model selected. Download one, then choose Use model.
+        </p>
+      )}
+      {preparing && (
+        <p className="notice" role="status">
+          Loading the selected model and microphone…
+        </p>
+      )}
+      {error && (
+        <p className="notice danger" role="alert">
+          {error}
+        </p>
+      )}
+      {library?.storageWarning && (
+        <p className="notice warning" role="status">
+          {library.storageWarning}
+        </p>
+      )}
+      {catalog?.message && (
+        <p className="muted" role="status">
+          {catalog.message}
+        </p>
+      )}
+      {operation?.state === "error" && (
+        <p className="notice danger" role="alert">
+          {operation.error} Select Download to retry, or Delete partial download
+          to reclaim its space.
+        </p>
+      )}
+      {operation?.state === "cancelled" && (
+        <p className="muted" role="status">
+          Download cancelled. Select Download to resume, or delete the partial
+          download.
+        </p>
+      )}
+      {operation?.state === "deleted" && (
+        <p className="muted" role="status">
+          Deleted model files. Recovered {diskSize(operation.freedBytes ?? 0)}.
+        </p>
+      )}
+      {!library && !error && (
+        <p className="muted" role="status">
+          Loading model library…
+        </p>
+      )}
       <ul className="model-list">
-        {library?.models.filter((model) => filter === "available" || model.installed).map((model) => <li key={model.id}>
-          <div className="model-description">
-            <strong>{model.name}{model.selected ? " · Selected" : ""}</strong>
-            <p className="muted">{model.installed ? `${diskSize(model.diskBytes)} on disk` : model.hasFiles ? `${diskSize(model.diskBytes)} incomplete files · ${diskSize(model.downloadBytes)} full download` : `${diskSize(model.downloadBytes)} download`} · {model.languages.join(", ")} · {model.license}</p>
-            <small className="muted">{model.measurement?.peakRamMb ? `Peak RAM on this device: ${model.measurement.peakRamMb} MB${graphics && ["nemotron", "cohere"].includes(model.engine) ? ", plus graphics memory" : ""}` : model.ram_mb ? `Estimated RAM: ${model.ram_mb} MB` : "RAM not measured"} · {model.measurement?.lastFinishSeconds !== undefined ? `Last transcript finished in ${model.measurement.lastFinishSeconds}s` : model.performance ?? "Performance not measured"}{model.ownership === "shared" ? " · Shared cache" : ""}</small>
-          </div>
-          <div className="button-row">
-            {!model.compatible ? <span className="muted">App update required</span> : model.installed ?
-              <Button disabled={working || pending} onClick={() => void run("models.select", { id: model.id })}>{model.selected ? "Prepare model" : "Use model"}</Button> :
-              <Button disabled={pending || downloading} onClick={() => void run("models.download", { id: model.id })}><Download size={15} />Download</Button>}
-            {(model.installed || model.hasFiles || (operation?.id === model.id && ["error", "cancelled"].includes(operation.state))) && <Button tone="ghost" disabled={pending || working || downloading} onClick={() => { setRemoving(model); setSharedConfirmed(false); }}><Trash2 size={15} />{model.installed ? "Delete" : "Delete partial download"}</Button>}
-          </div>
-        </li>)}
+        {shown.map((model) => {
+          const ram = usage(model),
+            current = operation?.id === model.id;
+          return (
+            <li key={model.id} className={model.selected ? "in-use" : ""}>
+              <div className="model-description">
+                <strong>{model.name}</strong>
+                {model.selected && <span className="tag">In use</span>}
+                <p>
+                  {model.languages.join(", ") === "en"
+                    ? "English"
+                    : model.languages.includes("multilingual")
+                      ? "Many languages"
+                      : model.languages.join(", ")}
+                  , {model.license} license
+                  {model.ownership === "shared"
+                    ? ", shared with other apps"
+                    : ""}
+                </p>
+                <small>
+                  {model.measurement?.lastFinishSeconds !== undefined
+                    ? `Last transcript finished in ${model.measurement.lastFinishSeconds} s here`
+                    : model.performance &&
+                        !model.performance.startsWith("Not benchmarked")
+                      ? model.performance
+                      : "Not timed on this computer yet"}
+                </small>
+                {current && downloading && operation && (
+                  <div className="model-progress" role="status">
+                    <progress
+                      value={operation.completed ?? 0}
+                      max={operation.total || 1}
+                      aria-label="Model download progress"
+                    />
+                    <span className="numeric">
+                      {operation.state === "cancelling"
+                        ? "Stopping…"
+                        : operation.state === "paused"
+                          ? "Paused while you dictate"
+                          : `${diskSize(operation.completed ?? 0)} of ${diskSize(operation.total ?? 0)}`}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <dl className="model-facts numeric">
+                <div>
+                  <dt>
+                    {model.installed
+                      ? "On disk"
+                      : model.hasFiles
+                        ? "Partly here"
+                        : "Download"}
+                  </dt>
+                  <dd>
+                    {model.installed
+                      ? diskSize(model.diskBytes)
+                      : model.hasFiles
+                        ? `${diskSize(model.diskBytes)} of ${diskSize(model.downloadBytes)}`
+                        : diskSize(model.downloadBytes)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{model.measurement?.peakRamMb ? "RAM here" : "RAM"}</dt>
+                  <dd
+                    title={
+                      graphics && ["nemotron", "cohere"].includes(model.engine)
+                        ? "Graphics memory comes on top"
+                        : undefined
+                    }
+                  >
+                    {ram
+                      ? `${ram} MB${graphics && ["nemotron", "cohere"].includes(model.engine) ? " +" : ""}`
+                      : "Unknown"}
+                  </dd>
+                </div>
+              </dl>
+              <div className="button-row">
+                {!model.compatible ? (
+                  <span className="muted">App update required</span>
+                ) : current && downloading ? (
+                  <Button
+                    onClick={() => void run("models.cancel")}
+                    disabled={pending || operation?.state === "cancelling"}
+                  >
+                    Cancel download
+                  </Button>
+                ) : model.installed ? (
+                  <Button
+                    tone={model.selected ? "default" : "primary"}
+                    disabled={working || pending}
+                    onClick={() => void run("models.select", { id: model.id })}
+                  >
+                    {model.selected ? "Reload" : "Use model"}
+                  </Button>
+                ) : (
+                  <Button
+                    disabled={pending || downloading}
+                    onClick={() =>
+                      void run("models.download", { id: model.id })
+                    }
+                  >
+                    <Download size={15} />
+                    Download
+                  </Button>
+                )}
+                {(model.installed ||
+                  model.hasFiles ||
+                  (current &&
+                    ["error", "cancelled"].includes(operation?.state ?? ""))) &&
+                  !(current && downloading) && (
+                    <Button
+                      tone="ghost"
+                      aria-label={
+                        model.installed ? "Delete" : "Delete partial download"
+                      }
+                      title={
+                        model.installed ? "Delete" : "Delete partial download"
+                      }
+                      disabled={pending || working || downloading}
+                      onClick={() => {
+                        setRemoving(model);
+                        setSharedConfirmed(false);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
-      {library && filter === "installed" && !library.models.some((model) => model.installed) && <p>No models installed. Open Available to download one.</p>}
-      {catalog && <Toggle label="Check for new supported models automatically" hint="Checks the list at most once a day. Models download only when you choose Download." checked={catalog.enabled} disabled={pending} onChange={(enabled) => void run("models.preferences", { enabled })} />}
-      <Modal open={!!removing} onClose={() => setRemoving(null)} title={`Delete ${removing?.name ?? "model"}?`} description={`This removes downloaded files${removing?.installed ? ` and recovers up to ${diskSize(removing.diskBytes)}` : ""}. The model stays available to download again.`}>
-        {removing?.selected && <p>This is your selected model. Dictation will pause until you prepare another model.</p>}
-        {removing?.ownership === "shared" && <Toggle label="Remove these shared cached files" hint="Other apps using this exact cached model may need to download it again." checked={sharedConfirmed} onChange={setSharedConfirmed} />}
-        <div className="button-row"><Button onClick={() => setRemoving(null)} disabled={pending}>Keep model</Button><Button tone="danger" disabled={pending || (removing?.ownership === "shared" && !sharedConfirmed)} onClick={async () => {
-          if (removing && await run("models.delete", { id: removing.id, allowShared: sharedConfirmed })) setRemoving(null);
-        }}>Delete model files</Button></div>
+      {library && filter === "installed" && !shown.length && (
+        <p className="muted">No models installed yet. Choose one from All.</p>
+      )}
+      {catalog && (
+        <Toggle
+          label="Check for new models automatically"
+          hint="At most once a day. Nothing downloads until you choose Download."
+          checked={catalog.enabled}
+          disabled={pending}
+          onChange={(enabled) => void run("models.preferences", { enabled })}
+        />
+      )}
+      <Modal
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        title={`Delete ${removing?.name ?? "model"}?`}
+        description={`This removes downloaded files${removing?.installed ? ` and recovers up to ${diskSize(removing.diskBytes)}` : ""}. The model stays available to download again.`}
+      >
+        {removing?.selected && (
+          <p>
+            This is your selected model. Dictation will pause until you prepare
+            another model.
+          </p>
+        )}
+        {removing?.ownership === "shared" && (
+          <Toggle
+            label="Remove these shared cached files"
+            hint="Other apps using this exact cached model may need to download it again."
+            checked={sharedConfirmed}
+            onChange={setSharedConfirmed}
+          />
+        )}
+        <div className="button-row">
+          <Button onClick={() => setRemoving(null)} disabled={pending}>
+            Keep model
+          </Button>
+          <Button
+            tone="danger"
+            disabled={
+              pending || (removing?.ownership === "shared" && !sharedConfirmed)
+            }
+            onClick={async () => {
+              if (
+                removing &&
+                (await run("models.delete", {
+                  id: removing.id,
+                  allowShared: sharedConfirmed,
+                }))
+              )
+                setRemoving(null);
+            }}
+          >
+            Delete model files
+          </Button>
+        </div>
       </Modal>
     </section>
   );

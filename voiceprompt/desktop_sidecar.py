@@ -56,6 +56,17 @@ def wire_page(kind, items, offset=0, limit=50):
     return result
 
 
+def without_clock(snapshot):
+    """What the interface cannot work out by itself. It counts down from the end
+    time, so sending the whole planner twice a second would only burn power."""
+    if snapshot is None:
+        return None
+    timer = snapshot.get("timer")
+    if timer and timer.get("status") == "running":
+        timer = {key: value for key, value in timer.items() if key != "remaining"}
+    return {**snapshot, "now": None, "timer": timer}
+
+
 class DesktopService:
     def __init__(self, controller, writer):
         self.app, self.writer = controller, writer
@@ -77,10 +88,14 @@ class DesktopService:
                     "recognitionPhase": app._session.phase if app._session else "",
                     "processingSeconds": max(0, time.perf_counter() - app._session.released_at) if app._session and app._session.released_at else 0,
                     "backlogSeconds": app.backlog_seconds, "latestText": app.latest_text,
+                    "liveText": self.live_text(), "target": self.target(),
+                    "spokenText": getattr(app, "spoken_text", ""), "changedBy": getattr(app, "changed_by", ""),
+                    "command": app.command.public() if getattr(app, "command", None) else None,
                     "storageWarning": getattr(app, "storage_warning", ""),
                     "credentialWarning": getattr(app, "credential_warning", ""),
                     "desiredSettingsRevision": getattr(app, "_settings_revision", 0),
                     "appliedSettingsRevision": getattr(app, "_applied_settings_revision", 0),
+                    "today": app.usage.snapshot() if getattr(app, "usage", None) else None,
                     "error": app.last_error, "detail": app.detail, "failedAudio": bool(app._failed_audio),
                     "recording": bool(app.recorder.is_recording), "insertionStatus": getattr(app, "insertion_status", "none"),
                     "insertionReason": getattr(app, "insertion_reason", ""),
@@ -92,6 +107,18 @@ class DesktopService:
                     "deferReminders": bool(app._reminder_audio_busy()),
                     "acceptanceProfile": bool(os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR")),
                     "download": app.download_progress, "runtimeInfo": app.runtime_info(), "plannerError": app._planner_error}
+
+    def live_text(self):
+        """The last words heard, while a model can already tell."""
+        if self.app._session is None or not self.app._working:
+            return ""
+        text = getattr(self.app.transcriber, "partial_text", "")
+        return text[-1200:] if isinstance(text, str) else ""
+
+    def target(self):
+        """Where the text goes. None is VoicePrompt itself."""
+        session = self.app._session
+        return None if session is None or session.commands else session.target
 
     def planner_snapshot(self):
         try:
@@ -189,6 +216,10 @@ class DesktopService:
             if params.get('sessionId') != app._delivery_session_id or not app._delivery_text:
                 raise ValueError('This transcript was replaced. Use the current transcript.')
             return {'window': app._delivery_target}
+        elif method == "dictation.correct":
+            app.correct_result(params.get("sessionId"), params.get("text"))
+        elif method == "command.undo":
+            app.undo_command(params.get("id"))
         elif method == "dictation.dismiss":
             app.delivery_pending = False
         elif method == "clipboard.restore":
@@ -335,9 +366,10 @@ class DesktopService:
                         self.emit("settings", settings)
                         last_settings = settings
                     snapshot = self.planner_snapshot()
-                    if snapshot != last_planner:
+                    settled = without_clock(snapshot)
+                    if settled != last_planner:
                         self.emit("planner", snapshot)
-                        last_planner = snapshot
+                        last_planner = settled
                     planner = self.app.planner
                     if snapshot is not None and planner and not self.app._reminder_audio_busy() and planner.claim_reminder_sound():
                         self.app._play_reminder_sound()

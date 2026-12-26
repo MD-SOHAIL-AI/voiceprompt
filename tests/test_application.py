@@ -463,6 +463,113 @@ class ApplicationTests(unittest.TestCase):
             self.wait_idle()
         self.app.sounds.stop.assert_called_once()
 
+    def test_everyday_settings_leave_a_resting_model_alone(self):
+        self.app.update_settings(replace(self.app.settings, sound_feedback=False, max_history=5))
+        self.assertNotEqual(self.app.status, "loading model")
+        self.wait_idle()
+        self.backend.preload.assert_not_called()
+        self.backend.close.assert_not_called()
+        self.assertTrue(self.app._ready)
+        self.assertFalse(self.app.settings.sound_feedback)
+
+    def test_changing_the_microphone_reopens_only_the_microphone(self):
+        self.app.update_settings(replace(self.app.settings, microphone="Headset"))
+        self.wait_idle()
+        self.app.recorder.prepare.assert_called_once()
+        self.backend.preload.assert_not_called()
+        self.assertTrue(self.app._ready)
+
+    def test_a_failed_save_keeps_dictation_working(self):
+        with patch("voiceprompt.main.save_settings", side_effect=OSError("disk full")):
+            self.app.update_settings(replace(self.app.settings, max_history=5))
+            self.wait_idle()
+        self.assertTrue(self.app._ready)
+        self.assertIn("disk full", self.app.last_error)
+
+    def test_first_run_does_not_load_a_model_that_was_never_chosen(self):
+        self.app._ready = False
+        self.app.settings.onboarding_completed = False
+        self.app.update_settings(replace(self.app.settings, microphone="Headset"))
+        self.wait_idle()
+        self.backend.preload.assert_not_called()
+        self.assertEqual(self.app.last_error, "")
+
+    def test_escape_cancels_only_while_listening(self):
+        self.assertFalse(self.app._recording_active())
+        self.app._hotkey_cancelled()
+        self.assertTrue(self.app._ready)
+        self.app._session = session = DictationSession(1)
+        self.assertTrue(self.app._recording_active())
+        self.app._hotkey_cancelled()
+        self.assertTrue(session.cancel.is_set())
+        self.assertFalse(self.app._recording_active())
+        self.app._session = None
+
+    def dictate(self, text, settings=None, **session):
+        self.app._working, self.app._current_id = True, self.app._current_id + 1
+        current = DictationSession(self.app._current_id)
+        for name, value in session.items():
+            setattr(current, name, value)
+        self.app._session = current
+        with patch.object(DictationSession, "run", return_value=(text, 2.0)):
+            self.app._dictation_worker(current, settings or self.app.settings)
+
+    def test_a_command_is_done_and_never_pasted_or_saved(self):
+        self.dictate("Start a 25 minute timer.", commands=True)
+        self.assertEqual(self.app.command.message, "Timer started for 25 minutes")
+        self.assertEqual(self.app.latest_text, "Start a 25 minute timer.")
+        self.app.injector.inject.assert_not_called()
+        self.assertEqual(self.app.history.load(), [])
+        self.assertFalse(self.app.delivery_pending)
+        with self.assertRaises(ValueError):
+            self.app.undo_command("something else")
+        self.app.undo_command(self.app.command.id)
+        self.assertEqual(self.app.planner.store.get("timer", "active")["status"], "cancelled")
+        self.assertIsNone(self.app.command)
+
+    def test_the_same_words_said_to_another_app_are_only_text(self):
+        self.dictate("Start a 25 minute timer.", target_window=123, target={"name": "Notepad", "kind": "other"})
+        self.assertIsNone(self.app.command)
+        self.assertIsNone(self.app.planner.store.get("timer", "active"))
+        self.app.injector.inject.assert_called_once()
+        self.assertEqual(self.app.history.load()[0].app, "Notepad")
+
+    def test_ordinary_words_in_our_own_window_wait_to_be_copied(self):
+        self.dictate("This is only a note.", commands=True)
+        self.assertIsNone(self.app.command)
+        self.assertTrue(self.app.delivery_pending)
+        self.assertEqual(self.app.history.last(), "This is only a note.")
+
+    def test_style_and_shortcut_reach_the_app_and_keep_the_spoken_words(self):
+        settings = replace(self.app.settings, snippets={"my address": "12 Lake Road"},
+                           writing_styles={**self.app.settings.writing_styles, "chat": "relaxed"})
+        target = {"target_window": 123, "target": {"name": "Slack", "kind": "chat"}}
+        self.dictate("See you there.", settings, **target)
+        self.assertEqual(self.app.injector.inject.call_args.args[0], "See you there")
+        self.assertEqual((self.app.spoken_text, self.app.changed_by), ("See you there.", "Relaxed for Slack"))
+        self.dictate("My address.", settings, **target)
+        self.assertEqual(self.app.injector.inject.call_args.args[0], "12 Lake Road")
+        self.assertEqual(self.app.spoken_text, "My address.")
+
+    def test_a_correction_replaces_the_last_text_everywhere(self):
+        self.dictate("Open the jason file.", target_window=123)
+        with patch.dict("sys.modules", {"pyperclip": MagicMock()}) as modules:
+            with self.assertRaises(ValueError):
+                self.app.correct_result(999, "x")
+            with self.assertRaises(ValueError):
+                self.app.correct_result(self.app._delivery_session_id, "  ")
+            self.app.correct_result(self.app._delivery_session_id, "Open the JSON file.")
+            modules["pyperclip"].copy.assert_called_once_with("Open the JSON file.")
+        self.assertEqual(self.app.latest_text, "Open the JSON file.")
+        self.assertEqual([item.text for item in self.app.history.load()], ["Open the JSON file."])
+        self.assertEqual(self.app.insertion_status, "copied")
+
+    def test_completed_dictation_counts_towards_today(self):
+        with patch.object(DictationSession, "run", return_value=("three little words", 1.5)):
+            self.app.start_recording()
+            self.wait_idle()
+        self.assertEqual(self.app.usage.snapshot(), {"words": 3, "recordings": 1, "seconds": 1.5})
+
     def test_nemotron_device_change_reloads_and_warms_the_backend(self):
         self.app.settings = replace(self.app.settings, backend="nemotron", nemotron_device="vulkan")
         self.app.update_settings(replace(self.app.settings, nemotron_device="cpu", language="auto"))

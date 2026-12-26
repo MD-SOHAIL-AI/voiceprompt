@@ -1,0 +1,249 @@
+/* A font is only read from disk once a theme uses it. */
+@font-face {
+  font-family: "Saira";
+  src: url("./assets/fonts/saira.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+  font-display: block;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("./assets/fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
+@font-face {
+  font-family: "Doto";
+  src: url("./assets/fonts/doto.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Urbanist";
+  src: url("./assets/fonts/urbanist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Lexend";
+  src: url("./assets/fonts/lexend.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("./assets/fonts/barlow-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("./assets/fonts/barlow-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: block;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("./assets/fonts/barlow-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Josefin Sans";
+  src: url("./assets/fonts/josefin.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("./assets/fonts/bricolage.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "Albert Sans";
+  src: url("./assets/fonts/albert.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Baloo Thambi 2";
+  src: url("./assets/fonts/baloo.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("./assets/fonts/nunito.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: block;
+}
+@font-face {
+  font-family: "Zen Old Mincho";
+  src: url("./assets/fonts/mincho-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Zen Old Mincho";
+  src: url("./assets/fonts/mincho-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Overpass";
+  src: url("./assets/fonts/overpass.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Unbounded";
+  src: url("./assets/fonts/unbounded.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Sora";
+  src: url("./assets/fonts/sora.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "Tektur";
+  src: url("./assets/fonts/tektur.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("./assets/fonts/chakra-petch-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("./assets/fonts/chakra-petch-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: block;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("./assets/fonts/chakra-petch-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("./assets/fonts/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Fredoka";
+  src: url("./assets/fonts/fredoka.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Jost";
+  src: url("./assets/fonts/jost.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Rubik";
+  src: url("./assets/fonts/rubik.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Exo 2";
+  src: url("./assets/fonts/exo-2.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Oxanium";
+  src: url("./assets/fonts/oxanium.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("./assets/fonts/rajdhani-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("./assets/fonts/rajdhani-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: block;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("./assets/fonts/rajdhani-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Kanit";
+  src: url("./assets/fonts/kanit-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Kanit";
+  src: url("./assets/fonts/kanit-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Kanit";
+  src: url("./assets/fonts/kanit-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: block;
+}
+@font-face {
+  font-family: "Onest";
+  src: url("./assets/fonts/onest.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "VT323";
+  src: url("./assets/fonts/vt323-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("./assets/fonts/pixelify-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Kalam";
+  src: url("./assets/fonts/kalam-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Audiowide";
+  src: url("./assets/fonts/audiowide-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Righteous";
+  src: url("./assets/fonts/righteous-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}

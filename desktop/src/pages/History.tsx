@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { Copy, Search, Trash2 } from "lucide-react";
-import { dateTime } from "../lib/format";
+import { clockTime, dayName, plural, wordCount } from "../lib/format";
 import { request } from "../lib/backend";
 import { useApp, notify } from "../store";
 import type { HistoryItem } from "../types";
 import { Button, Empty, Modal, useAction } from "../components/ui";
+import { AppIcon } from "../components/AppIcon";
 
+const sources: Record<string, string> = {
+  whisper: "Whisper",
+  moonshine: "Moonshine",
+  parakeet: "Parakeet",
+  nemotron: "Nemotron",
+  cohere: "Cohere Nano",
+};
 export function HistoryPage() {
   const [query, setQuery] = useState(""),
     [items, setItems] = useState<HistoryItem[]>([]),
@@ -17,6 +25,8 @@ export function HistoryPage() {
     [revision, setRevision] = useState(0);
   const action = useAction();
   const limit = useApp((s) => s.settings?.max_history ?? 0);
+  // A dictation finished while this page is open belongs in the list.
+  const newest = useApp((s) => s.runtime?.latestText ?? "");
   useEffect(() => {
     if (offset && offset >= total) {
       setOffset(0);
@@ -44,21 +54,41 @@ export function HistoryPage() {
       alive = false;
       clearTimeout(timeout);
     };
-  }, [query, offset, revision]);
+  }, [query, offset, revision, newest]);
+  const copy = async (item: HistoryItem) => {
+    const full = item.truncated
+      ? await action.run<HistoryItem>("history.item", { id: item.id })
+      : item;
+    if (full && (await action.run("clipboard.copy", { text: full.text })))
+      notify("Text copied.");
+  };
+  const now = Date.now() / 1000;
+  const days: { name: string; items: HistoryItem[] }[] = [];
+  for (const item of items) {
+    const at = Date.parse(item.created_at) / 1000;
+    const name = Number.isFinite(at) ? dayName(at, now) : "Earlier";
+    if (days.at(-1)?.name === name) days.at(-1)!.items.push(item);
+    else days.push({ name, items: [item] });
+  }
   return (
     <section>
       <header className="page-heading">
         <h1>History</h1>
-        <Button disabled={action.pending} onClick={() => setClear(true)}>
+        <Button
+          tone="ghost"
+          disabled={action.pending || (!total && !query)}
+          onClick={() => setClear(true)}
+        >
           <Trash2 size={16} />
           Clear history
         </Button>
       </header>
       <div className="search-field">
-        <Search size={17} />
+        <Search size={18} />
         <input
+          type="search"
           aria-label="Search history"
-          placeholder="Search your transcripts"
+          placeholder="Search everything you've said"
           value={query}
           onChange={(e) => {
             setOffset(0);
@@ -73,51 +103,60 @@ export function HistoryPage() {
           clear it.
         </p>
       )}
-      <div className="history-list">
-        {items.length ? (
-          items.map((item) => (
+      {days.map((day) => (
+        <section className="history-day" key={day.name}>
+          <h2>{day.name}</h2>
+          {day.items.map((item) => (
             <article className="history-item" key={item.id}>
-              <div className="history-meta">
-                <time>{dateTime(Date.parse(item.created_at) / 1000)}</time>
-                <span>
-                  {item.source} · {Math.round(item.duration_seconds)}s
-                </span>
+              <time dateTime={item.created_at}>
+                {Number.isFinite(Date.parse(item.created_at))
+                  ? clockTime(Date.parse(item.created_at) / 1000)
+                  : ""}
+              </time>
+              <div>
+                <p>
+                  <Highlighted text={item.text} query={query} />
+                  {item.truncated && "…"}
+                </p>
+                <small className="numeric">
+                  {item.app && (
+                    <>
+                      <AppIcon name={item.app} size={14} />
+                      {item.app},{" "}
+                    </>
+                  )}
+                  {!item.truncated &&
+                    `${plural(wordCount(item.text), "word")} in `}
+                  {Math.round(item.duration_seconds)} s with{" "}
+                  {sources[item.source] ?? item.source}
+                </small>
+                {item.truncated && (
+                  <Button
+                    disabled={action.pending}
+                    onClick={async () => {
+                      const full = await action.run<HistoryItem>(
+                        "history.item",
+                        { id: item.id },
+                      );
+                      if (full) setDetail(full);
+                    }}
+                  >
+                    Show full transcript
+                  </Button>
+                )}
               </div>
-              <p>{item.text}</p>
-              {item.truncated && (
+              <div className="row-actions">
                 <Button
                   disabled={action.pending}
-                  onClick={async () => {
-                    const full = await action.run<HistoryItem>("history.item", {
-                      id: item.id,
-                    });
-                    if (full) setDetail(full);
-                  }}
-                >
-                  Show full transcript
-                </Button>
-              )}
-              <div className="button-row">
-                <Button
-                  disabled={action.pending}
-                  onClick={async () => {
-                    const full = item.truncated
-                      ? await action.run<HistoryItem>("history.item", {
-                          id: item.id,
-                        })
-                      : item;
-                    if (
-                      full &&
-                      (await action.run("clipboard.copy", { text: full.text }))
-                    )
-                      notify("Text copied.");
-                  }}
+                  onClick={() => void copy(item)}
                 >
                   <Copy size={15} />
                   Copy
                 </Button>
                 <Button
                   tone="ghost"
+                  aria-label="Delete transcript"
+                  title="Delete transcript"
                   disabled={action.pending}
                   onClick={async () => {
                     if (await action.run("history.delete", { id: item.id }))
@@ -125,51 +164,51 @@ export function HistoryPage() {
                   }}
                 >
                   <Trash2 size={15} />
-                  Delete
                 </Button>
               </div>
             </article>
-          ))
-        ) : (
-          <Empty
-            title={query ? "No matching transcripts" : "No saved transcripts"}
+          ))}
+        </section>
+      ))}
+      {!items.length && (
+        <Empty title={query ? "No matching transcripts" : "Nothing said yet"}>
+          {query
+            ? "Try a shorter word, or clear the search."
+            : "Everything you dictate is kept here, on this computer only."}
+        </Empty>
+      )}
+      {(offset > 0 || offset + items.length < total) && (
+        <div className="pagination">
+          <Button
+            disabled={!offset}
+            onClick={() => {
+              setOffset(previous.at(-1) ?? 0);
+              setPrevious(previous.slice(0, -1));
+            }}
           >
-            Completed recordings appear here when history is enabled.
-          </Empty>
-        )}
-      </div>
-      <div className="pagination">
-        <Button
-          disabled={!offset}
-          onClick={() => {
-            setOffset(previous.at(-1) ?? 0);
-            setPrevious(previous.slice(0, -1));
-          }}
-        >
-          Previous
-        </Button>
-        <span>
-          {total
-            ? `${offset + 1}–${Math.min(offset + items.length, total)} of ${total}`
-            : "0 transcripts"}
-        </span>
-        <Button
-          disabled={!items.length || offset + items.length >= total}
-          onClick={() => {
-            setPrevious([...previous, offset]);
-            setOffset(offset + items.length);
-          }}
-        >
-          Next
-        </Button>
-      </div>
+            Newer
+          </Button>
+          <span className="numeric">
+            {offset + 1}–{Math.min(offset + items.length, total)} of {total}
+          </span>
+          <Button
+            disabled={!items.length || offset + items.length >= total}
+            onClick={() => {
+              setPrevious([...previous, offset]);
+              setOffset(offset + items.length);
+            }}
+          >
+            Older
+          </Button>
+        </div>
+      )}
       <Modal
         open={!!detail}
         onClose={() => setDetail(null)}
         title="Saved transcript"
         description="The complete transcript stored on this device."
       >
-        <p className="transcript-text">{detail?.text}</p>
+        <p className="transcript-text full">{detail?.text}</p>
       </Modal>
       <Modal
         open={clear}
@@ -195,5 +234,18 @@ export function HistoryPage() {
         </div>
       </Modal>
     </section>
+  );
+}
+
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const wanted = query.trim().toLowerCase();
+  const at = wanted ? text.toLowerCase().indexOf(wanted) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark>{text.slice(at, at + wanted.length)}</mark>
+      {text.slice(at + wanted.length)}
+    </>
   );
 }

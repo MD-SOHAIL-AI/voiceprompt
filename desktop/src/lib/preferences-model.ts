@@ -1,51 +1,86 @@
-export const palettes = [
-  { id: "black", name: "Black", swatch: "#262626" },
-  { id: "forest", name: "Forest", swatch: "#8bd0af" },
-  { id: "graphite", name: "Graphite", swatch: "#b5c2d0" },
-  { id: "ocean", name: "Ocean", swatch: "#89bde9" },
-  { id: "lavender", name: "Lavender", swatch: "#c4ade8" },
-  { id: "sand", name: "Sand", swatch: "#dfbc85" },
-] as const;
-export type Palette = (typeof palettes)[number]["id"];
-export type Appearance = "system" | "light" | "dark";
+import { isTheme, type ThemeId } from "../themes";
+
 export interface Preferences {
-  version: 1;
-  appearance: Appearance;
-  palette: Palette;
+  version: 2;
+  /** The app's theme. With `followWindows` it is the one for dark mode. */
+  theme: ThemeId;
+  followWindows: boolean;
+  dayTheme: ThemeId;
+  /** The floating window can wear a theme of its own. */
+  islandTheme: ThemeId | "same";
+  motion: "full" | "calm";
   islandEnabled: boolean;
   islandPinned: boolean;
   islandTransparency: number;
 }
 export const defaultPreferences: Preferences = {
-  version: 1,
-  appearance: "dark",
-  palette: "black",
+  version: 2,
+  theme: "rift",
+  followWindows: false,
+  dayTheme: "metro",
+  islandTheme: "same",
+  motion: "full",
   islandEnabled: true,
   islandPinned: false,
   islandTransparency: 0,
 };
+
+/** The nearest new theme for each palette of 0.8 and older, dark then light. */
+const successors: Record<string, [ThemeId, ThemeId]> = {
+  black: ["rift", "metro"],
+  forest: ["aurora", "culture"],
+  graphite: ["eclipse", "ink"],
+  ocean: ["tide", "helix"],
+  lavender: ["nebula", "bloom"],
+  sand: ["ember", "vinyl"],
+};
+
 export function parsePreferences(value: unknown): Preferences {
-  if (!value || typeof value !== "object") return { ...defaultPreferences };
+  const start = { ...defaultPreferences };
+  if (!value || typeof value !== "object") return start;
   const p = value as Record<string, unknown>;
-  if (p.version !== 1) return { ...defaultPreferences };
-  return {
-    version: 1,
-    appearance: ["system", "light", "dark"].includes(String(p.appearance))
-      ? (p.appearance as Appearance)
-      : defaultPreferences.appearance,
-    palette: palettes.some((palette) => palette.id === p.palette)
-      ? (p.palette as Palette)
-      : defaultPreferences.palette,
-    islandEnabled:
-      typeof p.islandEnabled === "boolean" ? p.islandEnabled : true,
-    islandPinned: typeof p.islandPinned === "boolean" ? p.islandPinned : false,
+  if (p.version !== 1 && p.version !== 2) return start;
+  const flag = (key: keyof Preferences & string, usual: boolean) =>
+    typeof p[key] === "boolean" ? (p[key] as boolean) : usual;
+  const island = {
+    islandEnabled: flag("islandEnabled", true),
+    islandPinned: flag("islandPinned", false),
     islandTransparency:
       typeof p.islandTransparency === "number" &&
       Number.isFinite(p.islandTransparency)
         ? Math.max(0, Math.min(25, Math.round(p.islandTransparency)))
         : 0,
   };
+  if (p.version === 1) {
+    const [dark, light] = successors[String(p.palette)] ?? successors.black;
+    return {
+      ...start,
+      ...island,
+      theme: p.appearance === "light" ? light : dark,
+      dayTheme: light,
+      followWindows: p.appearance === "system",
+    };
+  }
+  return {
+    ...start,
+    ...island,
+    theme: isTheme(p.theme) ? p.theme : start.theme,
+    dayTheme: isTheme(p.dayTheme) ? p.dayTheme : start.dayTheme,
+    followWindows: flag("followWindows", false),
+    islandTheme: isTheme(p.islandTheme) ? p.islandTheme : "same",
+    motion: p.motion === "calm" ? "calm" : "full",
+  };
 }
-export function resolveAppearance(appearance: Appearance, systemDark: boolean) {
-  return appearance === "system" ? (systemDark ? "dark" : "light") : appearance;
+
+/** The theme one window should wear right now. */
+export function activeTheme(
+  preferences: Preferences,
+  systemDark: boolean,
+  island: boolean,
+): ThemeId {
+  if (island && preferences.islandTheme !== "same")
+    return preferences.islandTheme;
+  return preferences.followWindows && !systemDark
+    ? preferences.dayTheme
+    : preferences.theme;
 }

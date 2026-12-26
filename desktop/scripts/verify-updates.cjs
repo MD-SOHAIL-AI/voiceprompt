@@ -41,6 +41,8 @@ let browser;
     .getByRole("navigation")
     .getByRole("button", { name: "Settings", exact: true })
     .click();
+  const tab = (name) => page.getByRole("tab", { name, exact: true }).click();
+  await tab("App");
   const updates = page.locator(".app-updates");
   await updates
     .getByRole("button", { name: "Check for updates", exact: true })
@@ -73,9 +75,11 @@ let browser;
   await expect(
     updates.getByRole("button", { name: "Restart to update", exact: true }),
   ).toBeVisible();
+  await tab("Voice");
   await page
-    .getByRole("textbox", { name: /^Microphone/ })
-    .fill("Unsaved microphone");
+    .getByRole("combobox", { name: "Microphone", exact: true })
+    .selectOption("Sample microphone");
+  await tab("App");
   await updates
     .getByRole("button", { name: "Restart to update", exact: true })
     .click();

@@ -28,6 +28,28 @@ class ConfigMigrationTests(unittest.TestCase):
                 path.write_text('{"sound_feedback": false}')
                 self.assertFalse(load_settings().sound_feedback)
 
+    def test_a_settings_file_from_0_8_gains_shortcuts_and_styles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            with patch("voiceprompt.config.config_path", return_value=path):
+                path.write_text(json.dumps({"config_version": 8, "hotkey": "f8"}))
+                settings = load_settings()
+                self.assertEqual((settings.hotkey, settings.snippets), ("f8", {}))
+                self.assertEqual(set(settings.writing_styles.values()), {"as_said"})
+                path.write_text(json.dumps({"config_version": 8, "snippets": {"hi": "Hello", "": 1}, "writing_styles": {"chat": "relaxed", "code": "loud"}}))
+                settings = load_settings()
+                self.assertEqual(settings.snippets, {"hi": "Hello"})
+                self.assertEqual((settings.writing_styles["chat"], settings.writing_styles["code"]), ("relaxed", "as_said"))
+
+    def test_a_deleted_dictionary_entry_stays_deleted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            with patch("voiceprompt.config.config_path", return_value=path):
+                path.write_text('{"config_version": 8, "replacements": {"my project": "MyProject"}}')
+                self.assertEqual(load_settings().replacements, {"my project": "MyProject"})
+                path.write_text('{"config_version": 7, "replacements": {}}')
+                self.assertIn("g mini", load_settings().replacements)
+
     def test_migrates_model_and_removes_unsafe_replacements(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"

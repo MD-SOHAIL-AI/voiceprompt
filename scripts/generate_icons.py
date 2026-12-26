@@ -110,8 +110,9 @@ def wizard_panel(width: int, height: int) -> Image.Image:
 
 def wizard_badge(size: int) -> Image.Image:
     badge = Image.new("RGB", (size, size), "#FFFFFF")
-    icon = app_icon(size)
-    badge.paste(icon, (0, 0), icon)
+    icon = app_icon(round(size * 0.8))
+    inset = (size - icon.width) // 2
+    badge.paste(icon, (inset, inset), icon)
     return badge
 
 

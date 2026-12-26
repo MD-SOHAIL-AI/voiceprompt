@@ -305,7 +305,7 @@ function Transcript() {
     reason = useRuntime("insertionReason"),
     pending = useRuntime("deliveryPending"),
     delivery = useRuntime("deliverySessionId"),
-    canPaste = useRuntime("canPastePrevious"),
+    canPaste = useRuntime("canPastePrevious") && !!delivery,
     canRetry = useRuntime("canRetryRecent"),
     canRestore = useRuntime("canRestoreClipboard"),
     detail = useRuntime("detail"),
@@ -351,7 +351,7 @@ function Transcript() {
         {text || "Your words land here, and in the app you were typing in."}
       </div>
       <div className="button-row delivery-actions">
-        {pending && delivery && canPaste && (
+        {pending && canPaste && (
           <Button
             tone="primary"
             disabled={busy}
@@ -374,7 +374,7 @@ function Transcript() {
           <Copy size={16} />
           Copy
         </Button>
-        {!pending && delivery && canPaste && (
+        {!pending && canPaste && (
           <Button
             disabled={busy}
             onClick={() =>

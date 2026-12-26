@@ -522,7 +522,7 @@ fn window_action(window: WebviewWindow, action: &str) -> Result<(), String> {
         return Err("This action requires the main window.".into());
     }
     match action {
-        "minimize" => window.minimize(),
+        "minimize" => without_island(window.app_handle(), || window.minimize()),
         "maximize" => {
             if window.is_maximized().unwrap_or(false) {
                 window.unmaximize()
@@ -550,8 +550,35 @@ fn set_rendering(window: &WebviewWindow, visible: bool) {
     let _ = (window, visible);
 }
 
+/// Windows gives the keyboard to the next window in line when one goes away.
+/// That must be the app behind VoicePrompt and never the floating pill, or the
+/// next dictation would have nowhere to go. Disabled windows are passed over.
+fn without_island<T>(app: &AppHandle, action: impl FnOnce() -> T) -> T {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+        let island = app
+            .get_webview_window("overlay")
+            .and_then(|window| window.hwnd().ok())
+            .map(|handle| handle.0);
+        if let Some(island) = island {
+            unsafe { EnableWindow(island as _, 0) };
+        }
+        let result = action();
+        if let Some(island) = island {
+            unsafe { EnableWindow(island as _, 1) };
+        }
+        result
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        action()
+    }
+}
+
 fn hide_main(main: &WebviewWindow) {
-    if main.hide().is_ok() {
+    if without_island(main.app_handle(), || main.hide()).is_ok() {
         set_rendering(main, false);
     }
 }

@@ -533,7 +533,7 @@ function Pill({
       )}
       {kind === "delivery" && (
         <>
-          {canPaste && session && (
+          {canPaste && !!session && (
             <button
               className="pill-button strong"
               disabled={action.pending}
@@ -831,7 +831,7 @@ function VoiceTab() {
               <Copy size={14} />
               Copy
             </Button>
-            {canPaste && session && (
+            {canPaste && !!session && (
               <Button
                 disabled={busy}
                 onClick={() =>

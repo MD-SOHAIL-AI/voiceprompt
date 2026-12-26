@@ -278,8 +278,24 @@ module.exports = async function verifyAppearance({
     );
     assert.equal(focus.foreground, false);
     assert.equal(focus.keyboardFocus, false);
+    // Closing to the tray must hand the keyboard to the app behind, not the pill.
+    const main_action = (command, args) =>
+      main.evaluate(
+        ([command, args]) => window.__TAURI_INTERNALS__.invoke(command, args),
+        [command, args],
+      );
+    for (const action of ["close", "minimize"]) {
+      await main_action("open_main", {});
+      await main_action("window_action", { action });
+      await main.waitForTimeout(400);
+      const after = await main_action("island_status", {});
+      assert.equal(after.visible, true, action);
+      assert.equal(after.foreground, false, `${action} focused the pill`);
+      assert.equal(after.keyboardFocus, false, `${action} focused the pill`);
+    }
+    await main_action("open_main", {});
     report.checks.push(
-      "Pinned idle island stays visible without taking focus; auto-hide and explicit hide/reveal work",
+      "Pinned idle island stays visible without taking focus, also when the app closes to the tray or is minimized; auto-hide and explicit hide/reveal work",
     );
   }
   await main.getByText("System", { exact: true }).click();

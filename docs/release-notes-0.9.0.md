@@ -53,6 +53,8 @@ timers, alarms and downloaded models are kept.
 - A failed settings save made a working microphone and model unavailable.
 - The app sent its whole planner to the window twice a second, even when idle.
   Now it sends only changes. A window hidden in the tray no longer draws.
+- Closing the app to the tray could leave the keyboard on the pill, so the next
+  dictation had nowhere to go.
 - On a second display, the pill jumped back to the first one.
 - The microphone setting was a text field where a typing mistake broke recording.
   It is a list now.

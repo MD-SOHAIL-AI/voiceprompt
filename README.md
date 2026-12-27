@@ -10,9 +10,9 @@ Hold **Right Ctrl**, or the keys you choose, speak, then release. VoicePrompt fi
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 2.1.1](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.1)
-fixes a window that could come back empty after minimizing, and draws everything at its
-normal size with a size setting. Version 2.1 added your own keys, Undo for the last
+[VoicePrompt 2.1.2](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.2)
+checks that your graphics chip writes the right words, makes cloud voices answer sooner,
+and draws every scene in full sharpness. Version 2.1 added your own keys, Undo for the last
 dictation, cloud voices with a usage meter, Tamil and Tanglish, Prompt mode, editing by
 voice, and Voiceprint, your year as one sound wave. It arrives through the signed in-app update
 channel once the release workflow publishes it.
@@ -20,10 +20,10 @@ On installed versions 0.6.1 or later, open **Settings → App → Check for upda
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-2.1.1.md) for installation and validation limits.
+[release notes](docs/release-notes-2.1.2.md) for installation and validation limits.
 
-The stable release version is **2.1.1**. See the
-[release record](docs/release-acceptance-2.1.1.md) for automated
+The stable release version is **2.1.2**. See the
+[release record](docs/release-acceptance-2.1.2.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 
@@ -111,7 +111,7 @@ Timers and planner data work offline. Alarm delivery requires VoicePrompt to be 
 
 Settings, history, planner data, runtime caches, and bounded diagnostics live under `%LOCALAPPDATA%\VoicePrompt`. Existing data stays in place; configuration migration and the first desktop planner upgrade create backups. Uninstall preserves user data and cached models.
 
-With a model on this computer, audio and transcript processing remain local. Two things send data out, and both are off until you agree. A **cloud voice** sends each recording to the provider you chose, under its terms. **Prompt mode** and **editing by voice** send text, never audio, to Google when you press their keys. A local model never falls back to the cloud. A cloud voice falls back to a local model when it cannot be reached. API keys live in Windows Credential Manager for your Windows account. They are never written to settings, logs, history or a backup, and the interface cannot read them back.
+With a model on this computer, audio and transcript processing remain local. Two things send data out, and both are off until you agree. A **cloud voice** sends each recording to the provider you chose, under its terms. Deepgram, Sarvam and ElevenLabs receive it while you speak, so cancelling stops the rest from being sent. The others receive it when you stop. **Prompt mode** and **editing by voice** send text, never audio, to Google when you press their keys. A local model never falls back to the cloud. A cloud voice falls back to a local model when it cannot be reached. API keys live in Windows Credential Manager for your Windows account. They are never written to settings, logs, history or a backup, and the interface cannot read them back.
 
 Upgrading from an old version retires VoicePrompt's earlier Gemini and OpenRouter credentials; a failed removal can be retried in Settings. Version 0.7.1 downloads models only on request and can refresh signed model metadata from GitHub. Contest schedules use their existing online services. CLIST credentials remain in Windows Credential Manager, separate from settings and SQLite.
 

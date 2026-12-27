@@ -121,10 +121,14 @@ export interface Drawn {
   camera: readonly number[];
   /** Device pixels per CSS pixel. */
   density: number;
+  /** The exact number of pixels on screen, when the picture is that sharp. */
+  exact?: { w: number; h: number };
 }
 export interface Painter {
   paint: (w: number, h: number, frame: Drawn) => void;
   dispose: () => void;
+  /** Milliseconds that one picture keeps the graphics busy, once known. */
+  cost: () => number | undefined;
   /** The processor draws this picture, because no graphics card will. */
   soft?: boolean;
 }
@@ -141,6 +145,59 @@ export function createPainter(
 function resize(canvas: HTMLCanvasElement, w: number, h: number) {
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
+}
+
+/** Follows a figure that jumps about, and starts over when the size changes. */
+export function average() {
+  let value: number | undefined,
+    count = 0;
+  return {
+    add(next: number) {
+      count++;
+      if (count < 3) return; // The first pictures also build the shader.
+      value = value === undefined ? next : value + (next - value) * 0.12;
+    },
+    reset() {
+      value = undefined;
+      count = 0;
+    },
+    get: () => (count > 8 ? value : undefined),
+  };
+}
+
+const timeElapsed = 0x88bf,
+  disjoint = 0x8fbb;
+/** Asks the graphics card how long each picture took, without waiting for it. */
+function stopwatch(gl: WebGL2RenderingContext) {
+  const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  const waiting: WebGLQuery[] = [];
+  const mean = average();
+  return {
+    time(draw: () => void) {
+      if (!timer || waiting.length > 3) {
+        draw();
+      } else {
+        const query = gl.createQuery();
+        gl.beginQuery(timeElapsed, query);
+        draw();
+        gl.endQuery(timeElapsed);
+        waiting.push(query);
+      }
+      while (
+        waiting.length &&
+        gl.getQueryParameter(waiting[0], gl.QUERY_RESULT_AVAILABLE)
+      ) {
+        const query = waiting.shift()!;
+        const nanoseconds = Number(
+          gl.getQueryParameter(query, gl.QUERY_RESULT),
+        );
+        if (!gl.getParameter(disjoint) && nanoseconds > 0)
+          mean.add(nanoseconds / 1e6);
+        gl.deleteQuery(query);
+      }
+    },
+    mean,
+  };
 }
 
 function shaderPainter(
@@ -197,11 +254,17 @@ function shaderPainter(
       gl.getUniformLocation(program, name),
     ]),
   );
+  const watch = stopwatch(gl);
   return {
     soft,
-    paint(w, h, { levels, time, pill, pose, camera, density }) {
+    cost: watch.mean.get,
+    paint(w, h, { levels, time, pill, pose, camera, density, exact }) {
       if (gl.isContextLost()) return;
-      resize(canvas, Math.round(w * density), Math.round(h * density));
+      const width = exact?.w ?? Math.round(w * density),
+        height = exact?.h ?? Math.round(h * density);
+      if (canvas.width !== width || canvas.height !== height)
+        watch.mean.reset();
+      resize(canvas, width, height);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(at.R, w, h);
       gl.uniform1f(at.px, density);
@@ -210,7 +273,7 @@ function shaderPainter(
       gl.uniform4f(at.g, pose[0], pose[1], pose[2], pose[3]);
       gl.uniform3f(at.cam, camera[0], camera[1], camera[2]);
       gl.uniform1fv(at.L, levels);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      watch.time(() => gl.drawArrays(gl.TRIANGLES, 0, 3));
     },
     dispose() {
       gl.deleteProgram(program);
@@ -230,10 +293,14 @@ function canvasPainter(
   // The backdrop never moves, so it is drawn once for each size.
   const still = document.createElement("canvas");
   let drawnFor = "";
+  const mean = average();
   return {
-    paint(w, h, { levels, time, pill, camera, density }) {
-      const width = Math.round(w * density),
-        height = Math.round(h * density);
+    cost: mean.get,
+    paint(w, h, { levels, time, pill, camera, density, exact }) {
+      const began = performance.now();
+      const width = exact?.w ?? Math.round(w * density),
+        height = exact?.h ?? Math.round(h * density);
+      if (canvas.width !== width || canvas.height !== height) mean.reset();
       resize(canvas, width, height);
       const key = `${width} ${height}`;
       if (drawnFor !== key) {
@@ -260,6 +327,7 @@ function canvasPainter(
       );
       scene.draw(c, { levels, time, pill });
       c.restore();
+      mean.add(performance.now() - began);
     },
     dispose() {
       canvas.width = canvas.height = still.width = still.height = 0;

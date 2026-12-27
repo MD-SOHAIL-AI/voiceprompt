@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, Window } from "@tauri-apps/api/window";
 import {
   AlarmClock,
   AlertTriangle,
@@ -201,6 +201,7 @@ export function Island() {
   }, [success]);
 
   // A record gets the bigger card once the pill has said that the text landed.
+  // VoicePrompt's own window celebrates by itself when it's in front.
   useEffect(() => {
     if (
       !moment ||
@@ -210,11 +211,18 @@ export function Island() {
       !enabled
     )
       return;
+    let gone = false;
     const show = setTimeout(() => {
-      setWin(moment);
-      setView("peek");
+      void mainInFront().then((front) => {
+        if (gone || front) return;
+        setWin(moment);
+        setView("peek");
+      });
     }, 1500);
-    return () => clearTimeout(show);
+    return () => {
+      gone = true;
+      clearTimeout(show);
+    };
   }, [moment?.id, deferred, enabled]);
   useEffect(() => {
     if (view !== "peek") setWin(null);
@@ -670,6 +678,14 @@ function Pill({
       )}
     </div>
   );
+}
+async function mainInFront() {
+  if (!isNative()) return false;
+  try {
+    return !!(await (await Window.getByLabel("main"))?.isFocused());
+  } catch {
+    return false;
+  }
 }
 /** A record, a streak or a new theme, in the size of a reminder. */
 function WinCard({

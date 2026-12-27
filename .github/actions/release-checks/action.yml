@@ -29,6 +29,11 @@ runs:
       run: |
         python scripts/check_clipboard_handoff.py --allow-hosted-runner-clipboard
         if ($LASTEXITCODE -ne 0) { throw 'Windows clipboard delivery failed.' }
+    - name: Own hotkeys, undo and saved keys
+      shell: pwsh
+      run: |
+        python scripts/check_keys.py
+        if ($LASTEXITCODE -ne 0) { throw 'Keys, undo or the key vault failed on Windows.' }
     - name: Frontend build and dependency checks
       shell: pwsh
       working-directory: desktop

@@ -175,7 +175,7 @@ export function HistoryPage() {
         <Empty title={query ? "No matching transcripts" : "Nothing said yet"}>
           {query
             ? "Try a shorter word, or clear the search."
-            : "Everything you dictate is kept here, on this computer only."}
+            : "Your texts are kept here, on this computer only."}
         </Empty>
       )}
       {(offset > 0 || offset + items.length < total) && (

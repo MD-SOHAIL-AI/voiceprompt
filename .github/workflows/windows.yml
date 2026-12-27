@@ -42,6 +42,7 @@ jobs:
             build/ui-checks.json
             build/python-audit.json
             build/clipboard-handoff.json
+            build/key-checks.json
             build/model-library-review/
             build/source-bridge.json
   model-recognition:

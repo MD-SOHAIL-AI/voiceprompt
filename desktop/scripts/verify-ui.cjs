@@ -142,7 +142,7 @@ async function expand(tab) {
       timezoneId: "Asia/Kolkata",
     });
     main = await context.newPage();
-    await main.goto("http://127.0.0.1:1426/?preview=1");
+    await main.goto("http://127.0.0.1:1426/?preview=1&full");
   }
   const errors = [];
   main.on("pageerror", (error) => errors.push(error.message));
@@ -186,6 +186,7 @@ async function expand(tab) {
   for (const name of [
     "Home",
     "History",
+    "Voiceprint",
     "Tasks",
     "Focus timer",
     "Alarms",
@@ -217,6 +218,7 @@ async function expand(tab) {
       "Voice",
       "Models",
       "Text",
+      "Prompt mode",
       "Shortcuts",
       "Look",
       "Reminders",
@@ -248,7 +250,7 @@ async function expand(tab) {
     );
   }
   report.checks.push(
-    "All seven screens and every settings tab render and pass serious/critical WCAG checks",
+    "All eight screens and every settings tab render and pass serious/critical WCAG checks",
   );
   await navigate("Tasks");
   await main
@@ -517,6 +519,7 @@ async function expand(tab) {
   report.checks.push(
     "Voice shortcuts and writing styles save and reach the engine",
   );
+  await verifyOwnKeys();
   await require("./verify-appearance.cjs")({
     main,
     island,
@@ -574,14 +577,53 @@ async function expand(tab) {
     );
   }
   if (!native) {
-    await main.setViewportSize({ width: 800, height: 560 });
-    await navigate("Home");
-    await shot(main, "minimum");
-    assert(
-      await main.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    );
+    // Laptops at 125 and 150 percent, down to the smallest window there is.
+    for (const [width, height] of [
+      [1101, 640],
+      [1000, 524],
+      [800, 525],
+      [640, 420],
+    ]) {
+      await main.setViewportSize({ width, height });
+      for (const page of [
+        "Home",
+        "History",
+        "Voiceprint",
+        "Tasks",
+        "Settings",
+      ]) {
+        await navigate(page);
+        const wide = await main.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        assert(
+          wide <= 0,
+          `${page} is ${wide} px too wide at ${width}x${height}`,
+        );
+        const lost = await main.evaluate(() =>
+          [
+            ...document.querySelectorAll(
+              ".places button, .captions button, .home-actions button",
+            ),
+          ]
+            .filter((node) => {
+              const box = node.getBoundingClientRect();
+              return (
+                box.width &&
+                (box.left < -1 ||
+                  box.top < -1 ||
+                  box.right > innerWidth + 1 ||
+                  box.bottom > innerHeight + 1)
+              );
+            })
+            .map((node) => node.textContent || node.ariaLabel),
+        );
+        assert.deepEqual(lost, [], `${page} at ${width}x${height}`);
+      }
+      await navigate("Home");
+      await shot(main, `window-${width}x${height}`);
+    }
+    report.checks.push("Every page fits small laptop windows");
     await main.setViewportSize({ width: 390, height: 844 });
     await shot(main, "mobile");
     await main.setViewportSize({ width: 1120, height: 790 });
@@ -593,6 +635,34 @@ async function expand(tab) {
       main.getByRole("button", { name: "Finish recording", exact: true }),
     ).toBeVisible();
     await shot(main, "desktop");
+  }
+  async function verifyOwnKeys() {
+    await navigate("Settings");
+    await main.getByRole("tab", { name: "Voice", exact: true }).click();
+    if (native) {
+      // Capture really listens, says so, and gives the keyboard back.
+      await rpc("hotkey.capture", { role: "hotkey" });
+      assert.equal((await rpc("runtime")).hotkeyCapture?.state, "listening");
+      await rpc("hotkey.capture.stop");
+      const { settings } = await rpc("bootstrap");
+      assert.equal(settings.hotkey, "right ctrl");
+      const cloud = await rpc("cloud.status");
+      assert(cloud.providers.length >= 10);
+      assert(!cloud.providers.some((provider) => provider.hasKey));
+      await assert.rejects(
+        rpc("cloud.key.save", { provider: "groq", key: "no" }),
+      );
+      report.checks.push(
+        "Choosing a key starts and stops in the engine; cloud providers are listed and hold no key",
+      );
+    } else {
+      await main.locator("button.hotkey-box").first().click();
+      await main.keyboard.press("Control+Shift+Space");
+      await expect(main.locator("button.hotkey-box").first()).toContainText(
+        "Space",
+      );
+      report.checks.push("A combination is chosen by pressing it");
+    }
   }
   assert.equal(
     errors.length,

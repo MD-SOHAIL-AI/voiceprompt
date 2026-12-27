@@ -110,8 +110,8 @@ export function dayTones(accent: string, ground: string, spare: string) {
     const tone =
       chroma > 0.045
         ? fromPerceived(
-            Math.max(dark ? 0.74 : 0, Math.min(dark ? 1 : 0.6, light)),
-            Math.max(0.12, chroma),
+            Math.max(dark ? 0.72 : 0, Math.min(dark ? 0.82 : 0.6, light)),
+            Math.max(dark ? 0.145 : 0.12, chroma),
             hue + t * 132,
           )
         : mix(accent, spare, Math.abs(t) * 1.5);

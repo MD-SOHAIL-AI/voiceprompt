@@ -3646,6 +3646,26 @@ details.settings-section > * + * {
   .is-result .home-words {
     gap: 10px;
   }
+  [data-layout="side"] .is-result .home-status {
+    display: none;
+  }
+  [data-layout="side"] .is-result .home-words {
+    max-height: 52% !important;
+  }
+  [data-layout="low"] .is-result .home-words {
+    top: 55%;
+  }
+  [data-theme="eclipse"] .is-result .home-words .button-row {
+    flex-flow: row wrap;
+  }
+  [data-theme="eclipse"] .is-result .so-far,
+  [data-theme="eclipse"] .is-result .home-words .outcome,
+  [data-theme="deck"] .is-result .so-far {
+    display: none;
+  }
+  [data-theme="deck"] .is-result .home-words {
+    gap: 5px;
+  }
   .is-result .words:not(.long, .longest) {
     font-size: clamp(17px, calc(var(--word-size) * 0.8 * var(--u)), 80px);
   }

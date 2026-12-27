@@ -242,9 +242,6 @@ export function SavedLine() {
         />{" "}
         {today.words === 1 ? "word" : "words"} today
       </span>
-      {(today.streak ?? 0) > 1 && (
-        <span>{plural(today.streak!, "day")} in a row</span>
-      )}
     </p>
   );
 }

@@ -372,7 +372,7 @@ class DesktopService:
     def pump(self):
         last_state = last_planner = last_settings = None
         last_model_operation = None
-        planner_at = runtime_at = idle_at = 0.0
+        planner_at = runtime_at = idle_at = meter_at = 0.0
         try:
             while not self.stop.wait(1 / 30) and not self.app._quitting:
                 if self.app.shutdown_requested():
@@ -395,7 +395,9 @@ class DesktopService:
                         if operation != last_model_operation:
                             self.emit('model-operation', operation)
                             last_model_operation = operation
-                if self.app.recorder.is_recording:
+                # Twenty a second. The scenes glide between readings.
+                if self.app.recorder.is_recording and now - meter_at >= .045:
+                    meter_at = now
                     self.emit("meter", {"sessionId": self.app._current_id, "values": self.app.recorder.envelope()})
                 if now - idle_at >= 5:
                     idle_at = now

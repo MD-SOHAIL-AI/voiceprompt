@@ -19,6 +19,60 @@ def release_loading_memory():
         pass  # Only a saving. The model works the same without it.
 
 
+def make_way(quiet):
+    """Let every other app go first, on the processor and on the graphics chip.
+
+    Nothing waits longer unless the computer is busy, and then it is the app in
+    front that should stay smooth. A process may always lower itself.
+    """
+    if sys.platform != "win32": return
+    try:
+        kernel,graphics=c.WinDLL("kernel32"),c.WinDLL("gdi32")
+        kernel.GetCurrentProcess.restype=c.c_void_p
+        kernel.SetPriorityClass.argtypes=[c.c_void_p,c.c_ulong]
+        kernel.SetPriorityClass(kernel.GetCurrentProcess(),0x4000 if quiet else 0x20)
+        change=graphics.D3DKMTSetProcessSchedulingPriorityClass
+        change.argtypes=[c.c_void_p,c.c_int]
+        change(kernel.GetCurrentProcess(),1 if quiet else 2)
+    except (OSError,AttributeError):
+        pass  # Only a courtesy.
+
+
+class Manners:
+    """Decides when a speech worker makes way.
+
+    While you talk, a chunk of sound is ready long before the next one, so the
+    model can wait its turn. As soon as it falls behind, and from the moment you
+    stop, it works at full speed: you are waiting for the text.
+    """
+
+    behind=0.4  # seconds of sound
+
+    def __init__(self, change=make_way):
+        self.change=change
+        self.quiet=False
+        self.late=0.0
+
+    def _set(self, quiet):
+        if quiet != self.quiet:
+            self.quiet=quiet
+            self.change(quiet)
+
+    def before(self, command):
+        if command == "begin_session":
+            self.late=0.0
+        elif command != "accept_audio":
+            self._set(False)
+
+    def after(self, command, seconds, sound):
+        if command == "begin_session":
+            self._set(True)
+        elif command == "accept_audio":
+            self.late=max(0.0,self.late+seconds-len(sound)/16000)
+            if self.late > self.behind: self._set(False)
+            elif self.late < self.behind/4: self._set(True)
+
+
 def memory_metrics(worker_pid=None):
     if sys.platform != "win32": return {}
     try:

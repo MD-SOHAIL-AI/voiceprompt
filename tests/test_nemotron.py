@@ -17,6 +17,7 @@ from voiceprompt.config import Settings
 from voiceprompt.nemotron import NemotronTranscriber
 from voiceprompt.nemotron_process import NemotronProcessTranscriber
 from voiceprompt import nemotron_assets as assets
+from voiceprompt.graphics import KNOWN, GraphicsMistakes
 from voiceprompt.transcriber import create_transcriber
 
 
@@ -91,7 +92,7 @@ class FakeApi:
         self.closed = []
         self.destroyed_results = []
         self.delivered_results = []
-        self.texts = deque(["warmup silence", "warmup speech", " complete   dictation "])
+        self.texts = deque(["warmup silence", KNOWN["nemotron"], " complete   dictation "])
         self.fail_finish = False
         self.missing_final = False
         self.fail_push = False
@@ -172,6 +173,17 @@ class NemotronTests(unittest.TestCase):
         self.assertTrue(all(a.dtype == np.float32 and a.flags.c_contiguous for a in stream["chunks"]))
         self.assertEqual(self.api.destroyed_results, self.api.delivered_results)
 
+    def test_a_graphics_chip_that_writes_other_words_is_refused(self):
+        self.api.texts[1] = "uh because i love every thing under gardens and people"
+        with self.assertRaises(GraphicsMistakes):
+            self.backend.preload()
+        self.assertEqual((self.backend.loaded_model, self.api.destroyed), ("", ["recognizer"]))
+        on_processor = NemotronTranscriber("cpu")
+        self.addCleanup(on_processor.close)
+        self.api.texts = deque(["", "a slightly different build of the processor code"])
+        on_processor.preload()
+        self.assertTrue(on_processor.loaded_model)
+
     def test_cancel_discards_pending_audio_and_does_not_finalize(self):
         self.backend.begin_session()
         self.backend.accept_audio(np.ones(47, dtype=np.float32))
@@ -250,7 +262,7 @@ class NemotronAssetTests(unittest.TestCase):
         self.asset_dir = self.root / "assets"
         self.asset_dir.mkdir()
         self.dll = b"verified test binary"
-        self.hashes = {"nemo_speech_asr_c-3.dll": hashlib.sha256(self.dll).hexdigest()}
+        self.hashes = {"nemo_speech_asr_c.dll": hashlib.sha256(self.dll).hexdigest()}
         import json
         (self.asset_dir / "nemotron-runtime-hashes.json").write_text(json.dumps(self.hashes))
         for name, value in (("config_dir", self.root), ("ASSETS", self.asset_dir)):
@@ -273,19 +285,19 @@ class NemotronAssetTests(unittest.TestCase):
     def test_verified_install_is_reused_without_network_or_archive(self):
         folder = self.root / "runtimes" / assets.RUNTIME_NAME / "bin"
         folder.mkdir(parents=True)
-        (folder / "nemo_speech_asr_c-3.dll").write_bytes(self.dll)
+        (folder / "nemo_speech_asr_c.dll").write_bytes(self.dll)
         with patch.object(assets.urllib.request, "urlopen") as network:
             self.assertEqual(assets.runtime_directory(), folder)
         network.assert_not_called()
 
     def test_corrupt_binary_is_repaired_from_verified_cached_archive(self):
-        path = self.archive({f"{assets.RUNTIME_NAME}/bin/nemo_speech_asr_c-3.dll": self.dll})
+        path = self.archive({f"{assets.RUNTIME_NAME}/bin/nemo_speech_asr_c.dll": self.dll})
         folder = self.root / "runtimes" / assets.RUNTIME_NAME / "bin"
         folder.mkdir(parents=True)
-        (folder / "nemo_speech_asr_c-3.dll").write_bytes(b"bad")
+        (folder / "nemo_speech_asr_c.dll").write_bytes(b"bad")
         with patch.object(assets, "RUNTIME_SHA256", assets.sha256_file(path)), patch.object(assets.urllib.request, "urlopen") as network:
             self.assertEqual(assets.runtime_directory(), folder)
-        self.assertEqual((folder / "nemo_speech_asr_c-3.dll").read_bytes(), self.dll)
+        self.assertEqual((folder / "nemo_speech_asr_c.dll").read_bytes(), self.dll)
         network.assert_not_called()
 
     def test_invalid_download_is_rejected_before_native_install(self):

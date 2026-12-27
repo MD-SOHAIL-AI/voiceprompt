@@ -168,8 +168,28 @@ export interface Runtime {
   /** The cloud provider in use, with its day so far. */
   cloud?: { id: string; name: string; meter: Meter } | null;
   keyCheck?: KeyCheck | null;
+  /** Why the model does not run the way that was chosen. */
+  speechNote?: string;
+  comparison?: Comparison | null;
   /** Why a local model wrote the last text instead of the cloud. */
   writtenBy?: string;
+}
+/** One recording, read by the processor and by the graphics chip. */
+export interface Comparison {
+  source: "recording" | "sample";
+  state: "running" | "done" | "failed";
+  step: string;
+  verdict: "" | "full" | "careful" | "cpu";
+  message: string;
+  /** How long the recording is. */
+  seconds: number;
+  rows: {
+    way: "cpu" | "full" | "careful";
+    text: string;
+    seconds: number;
+    wrong: number;
+    problem: string;
+  }[];
 }
 export interface Moment {
   id: string;

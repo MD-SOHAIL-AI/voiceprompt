@@ -193,6 +193,37 @@ export function AppearanceSettings() {
       </section>
       <ContentsSize />
       <section className="settings-section">
+        <h2>Picture</h2>
+        <div className="wins">
+          <div
+            className="segments"
+            role="radiogroup"
+            aria-label="Picture quality"
+          >
+            {(
+              [
+                ["sharp", "Sharp and smooth"],
+                ["light", "Light"],
+              ] as const
+            ).map(([id, name]) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="detail"
+                  checked={preferences.detail === id}
+                  onChange={() => updatePreferences({ detail: id })}
+                />
+                <span>{name}</span>
+              </label>
+            ))}
+          </div>
+          <small>
+            Sharp draws every scene in your screen&apos;s full quality. Light
+            draws it softer, for a laptop that slows down while you dictate.
+          </small>
+        </div>
+      </section>
+      <section className="settings-section">
         <h2>Motion</h2>
         <Toggle
           label="Moving scenes and transitions"

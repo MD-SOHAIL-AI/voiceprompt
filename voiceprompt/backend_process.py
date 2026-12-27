@@ -12,6 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
+from voiceprompt import graphics
+
+ON_GRAPHICS = frozenset({"nemotron", "cohere", "compact"})
 
 
 def run_worker(handle: int):
@@ -20,6 +23,7 @@ def run_worker(handle: int):
     backend = None
     try:
         settings = connection.recv()
+        graphics.checking = getattr(settings, "graphics_check", True)
         from voiceprompt.downloads import install_hub_progress, set_reporter
         progress_lock = threading.Lock()
         def report(value):
@@ -99,6 +103,28 @@ class ManagedTranscriber:
         self._prepared = False  # The model has loaded here before, so it can be reloaded on demand.
         self._closed = False
         self._graphics_failure = ""
+        self._level = "full"  # How carefully the graphics chip is used.
+        # A comparison wants to see what the chip really writes.
+        self._checks = getattr(settings, "graphics_check", True)
+        if self._uses_graphics() and self._checks:
+            self._use(graphics.trust().level(graphics.engine(settings.backend)))
+        elif self._uses_graphics():
+            self._level = getattr(settings, "graphics_level", "full")
+
+    def _uses_graphics(self):
+        return self.settings.backend in ON_GRAPHICS and self.settings.nemotron_device == "vulkan"
+
+    def _use(self, level):
+        self._level = level
+        if level == "cpu":
+            self.settings.nemotron_device = "cpu"
+            self._graphics_failure = "Your graphics chip isn't reliable with this model, so the processor writes your text"
+
+    def _distrust(self):
+        """The chip wrote wrong words. Try the next way, and remember it."""
+        level = graphics.LEVELS[graphics.LEVELS.index(self._level) + 1]
+        graphics.trust().remember(graphics.engine(self.settings.backend), level)
+        self._use(level)
 
     @property
     def prepared(self):
@@ -134,6 +160,7 @@ class ManagedTranscriber:
                 command = [getattr(sys, "_base_executable", sys.executable), "-c", bootstrap]
             self._process = subprocess.Popen(
                 command, startupinfo=startup, close_fds=True,
+                env={**os.environ, **graphics.CAREFUL} if self._level == "careful" else None,
                 creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 cwd=None if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent,
@@ -168,6 +195,8 @@ class ManagedTranscriber:
                         if self.progress:
                             self.progress(reply[1])
                         continue
+                    if reply == ("error", "GraphicsMistakes") and self._uses_graphics() and self._checks:
+                        self._distrust()
                     if reply[0] == "error":
                         raise RuntimeError(f"Speech engine failed ({reply[1]}). Prepare the model or retry the recording.")
                     _, value, model, fallback = reply
@@ -177,7 +206,7 @@ class ManagedTranscriber:
                     return value
                 raise RuntimeError("The speech worker stopped responding. Prepare the model again.")
             except (EOFError, BrokenPipeError, OSError) as exc:
-                if connection is self._connection and self.settings.backend in {"nemotron", "cohere", "compact"} and self.settings.nemotron_device == "vulkan":
+                if connection is self._connection and self._uses_graphics() and self._checks:
                     # Nobody cancelled, so the graphics driver took the worker
                     # down. Use the CPU until the model or its device is changed.
                     self.settings.nemotron_device = "cpu"
@@ -202,16 +231,23 @@ class ManagedTranscriber:
         self._deadline = deadline
 
     def preload(self):
-        failure = self._graphics_failure
-        self._start()
-        try:
-            self._exchange("preload", timeout=1800)
-        except RuntimeError:
-            if self._graphics_failure == failure:
-                raise
-            self._start()  # The first graphics crash; load once more on the CPU.
-            self._exchange("preload", timeout=1800)
+        self._load(1800)
         self._prepared = True
+
+    def _load(self, timeout, *, waking=False):
+        while True:
+            way = (self._level, self.settings.nemotron_device)
+            with self._lifecycle:
+                if waking and self._closed:
+                    return
+                self._start_locked()
+            try:
+                return self._exchange("preload", timeout=timeout)
+            except RuntimeError:
+                # The graphics crashed or wrote wrong words: load once more in
+                # the next way. The processor is the last one.
+                if way == (self._level, self.settings.nemotron_device):
+                    raise
 
     def sleep(self):
         """Detach an idle worker at once; the returned call ends it and frees its memory."""
@@ -231,16 +267,7 @@ class ManagedTranscriber:
                     return
                 if self.loaded_model and self._process is not None and self._process.poll() is None:
                     return
-                failure = self._graphics_failure
-                self._start_locked()
-            try:
-                self._exchange("preload", timeout=180)
-            except RuntimeError:
-                if self._graphics_failure == failure:
-                    raise
-                with self._lifecycle:
-                    self._start_locked()
-                self._exchange("preload", timeout=180)
+            self._load(180, waking=True)
 
     def begin_session(self, hotwords=None):
         self._deadline = None

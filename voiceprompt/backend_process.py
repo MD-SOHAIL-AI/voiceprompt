@@ -36,8 +36,12 @@ def run_worker(handle: int):
         else:
             from voiceprompt.transcriber import create_transcriber
             backend = create_transcriber(settings)
+        from voiceprompt.resources import Manners
+        manners = Manners()
         while True:
             command, argument = connection.recv()
+            manners.before(command)
+            started = time.monotonic()
             try:
                 if command == "close":
                     backend.close()
@@ -64,6 +68,7 @@ def run_worker(handle: int):
                     value = method() if argument is None else method(argument)
                     if command == "accept_audio":
                         value = getattr(backend, "partial_text", "")
+                manners.after(command, time.monotonic() - started, argument)
                 connection.send(("ok", value, backend.loaded_model, backend.fallback_reason))
             except Exception as exc:
                 # Exceptions can contain private paths; report only type and a safe action.
@@ -172,7 +177,7 @@ class ManagedTranscriber:
                     return value
                 raise RuntimeError("The speech worker stopped responding. Prepare the model again.")
             except (EOFError, BrokenPipeError, OSError) as exc:
-                if connection is self._connection and self.settings.backend in {"cohere", "compact"} and self.settings.nemotron_device == "vulkan":
+                if connection is self._connection and self.settings.backend in {"nemotron", "cohere", "compact"} and self.settings.nemotron_device == "vulkan":
                     # Nobody cancelled, so the graphics driver took the worker
                     # down. Use the CPU until the model or its device is changed.
                     self.settings.nemotron_device = "cpu"

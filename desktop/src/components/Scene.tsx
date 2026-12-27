@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneModule } from "../scenes/types";
 import { SceneRunner, type Place, type Voice } from "../scenes/runner";
-import { useMotion } from "../lib/preferences";
+import { useMotion, usePreferences } from "../lib/preferences";
 import { stills } from "../lib/stills";
 import { useApp } from "../store";
 import type { ThemeId } from "../themes";
@@ -49,6 +49,7 @@ export function Scene({
       const next = new SceneRunner(canvas.current, scene, {
         pill,
         motion,
+        pillShown: () => usePreferences.getState().islandEnabled,
         readings: () => state.current.sample ?? useApp.getState().meter,
         onLost: () => {
           // Graphics drivers restart. Start again, but not for ever.

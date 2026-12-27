@@ -1,7 +1,8 @@
 # VoicePrompt 2.1.1 release record
 
 Prepared on 27 December 2026 after the maintainer reported that the window came back empty
-after minimizing it, and that 2.1 looked zoomed in.
+after minimizing it, that 2.1 looked zoomed in, and that
+the app felt heavy while transcribing.
 
 ## Required publication checks
 
@@ -38,7 +39,16 @@ and for 75 seconds, from normal and maximized, and after stopping its graphics a
 processes. Each time it looks at the picture on the screen and asks the page whether it is
 drawing. It then causes an error inside the page and expects the message with a way back.
 
+## While you talk
+
+The same talk was drawn by the released 2.1.0 and this version on one hosted Windows
+computer without a graphics card, in front, behind another app and with only the pill.
+Nemotron and Nano were fed the same speech in real time by both versions, alone and with
+four other busy programs. The figures are in the
+[pull request](https://github.com/MD-SOHAIL-AI/voiceprompt/pulls?q=is%3Apr+lighter). The
+speech model's own work, text and finishing time did not change.
+
 ## Outstanding device acceptance
 
-The empty window on the reporting computer and its AMD graphics, and everything listed in
+The empty window and the load while talking on the reporting computer and its AMD graphics, and everything listed in
 the [2.1.0 record](release-acceptance-2.1.0.md).

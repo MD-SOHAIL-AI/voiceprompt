@@ -238,7 +238,10 @@ const quiet = (): Motion => ({
   ripples: [],
   growing: new Map(),
   light: -1,
+  drift: 0,
 });
+/** The threads drift this long after anything happens, then come to rest. */
+const awake = 14;
 
 function WaveCanvas({
   wave,
@@ -277,6 +280,8 @@ function WaveCanvas({
     last: 0,
     colours: null as Colours | null,
     drag: null as { x: number; at: number; moved: boolean } | null,
+    idle: 0,
+    drawn: 0,
   }).current;
   own.wave = wave;
   own.chosen = chosen;
@@ -300,7 +305,8 @@ function WaveCanvas({
       const step = Math.min(0.05, own.last ? (now - own.last) / 1000 : 0.016);
       own.last = now;
       const { motion, lens } = own;
-      let busy = false;
+      let busy = false,
+        drifting = false;
       if (own.turn < 1 && own.from) {
         own.turn = Math.min(1, own.turn + step / 0.62);
         const t = smooth(own.turn);
@@ -339,6 +345,14 @@ function WaveCanvas({
         if (change.age > 1.2) motion.growing.delete(day);
       }
       if (motion.ripples.length || motion.growing.size) busy = true;
+      if (motionAllowed() && own.idle < awake) {
+        own.idle += step;
+        motion.drift += step * smooth((awake - own.idle) / 3);
+        // Drifting alone needs half the frames.
+        if (!busy && own.turn >= 1 && own.pointer === null) own.drawn ^= 1;
+        else own.drawn = 0;
+        drifting = true;
+      } else own.drawn = 0;
       const wanted =
         own.pointer !== null && own.view.span > 45 && !own.replaying ? 1 : 0;
       if (own.pointer !== null) {
@@ -354,6 +368,10 @@ function WaveCanvas({
         busy = true;
       } else lens.power = wanted;
 
+      if (own.drawn && !busy) {
+        own.frame = requestAnimationFrame(paint);
+        return;
+      }
       const c = box.getContext("2d")!;
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
       own.colours ??= colours();
@@ -402,12 +420,13 @@ function WaveCanvas({
           });
         }
       }
-      if (busy) own.frame = requestAnimationFrame(paint);
+      if (busy || drifting) own.frame = requestAnimationFrame(paint);
       else own.last = 0;
     },
     [own],
   );
   const wake = useCallback(() => {
+    own.idle = 0;
     if (!own.frame) own.frame = requestAnimationFrame(paint);
   }, [own, paint]);
   const go = useCallback(

@@ -50,15 +50,15 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(spoken_breaks("plain text"), "plain text")
 
     def test_nothing_changes_unless_asked(self):
-        settings = SimpleNamespace(remove_fillers=False, spoken_line_breaks=False, language="en", replacements={})
+        settings = SimpleNamespace(remove_fillers=False, spoken_line_breaks=False, spoken_language="en", replacements={})
         self.assertEqual(clean_transcript("Um, new line please", settings), "Um, new line please")
 
     def test_um_is_a_word_in_other_languages(self):
-        settings = SimpleNamespace(remove_fillers=True, spoken_line_breaks=False, language="de", replacements={})
+        settings = SimpleNamespace(remove_fillers=True, spoken_line_breaks=False, spoken_language="de", replacements={})
         self.assertEqual(clean_transcript("Es geht um das Haus", settings), "Es geht um das Haus")
 
     def test_the_dictionary_has_the_last_word(self):
-        settings = SimpleNamespace(remove_fillers=True, spoken_line_breaks=True, language="en", replacements={"g mini": "Gemini"})
+        settings = SimpleNamespace(remove_fillers=True, spoken_line_breaks=True, spoken_language="en", replacements={"g mini": "Gemini"})
         self.assertEqual(clean_transcript("Um, ask g mini new line now", settings), "Ask Gemini\nNow")
 
 

@@ -3636,7 +3636,7 @@ details.settings-section > * + * {
 }
 .wave {
   position: relative;
-  height: clamp(210px, 36vh, 360px);
+  height: clamp(210px, 40vh, 400px);
   margin-inline: calc(var(--side) * -1 + 8px);
   border-radius: var(--radius);
   cursor: crosshair;

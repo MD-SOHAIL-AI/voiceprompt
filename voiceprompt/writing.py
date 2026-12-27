@@ -67,7 +67,7 @@ def shape(text: str, settings, *, kind: str = "other", app: str = "") -> Shaped:
     if phrase is not None:
         return Shaped(settings.snippets[phrase], text, f"Shortcut “{phrase}”")
     style = settings.writing_styles.get(kind, "as_said")
-    styled = apply_style(text, style, english=settings.language == "en")
+    styled = apply_style(text, style, english=settings.spoken_language == "en")
     if styled == text.strip():
         return Shaped(text)
     return Shaped(styled, text, _STYLE_NAMES[style] + (f" for {app}" if app else ""))

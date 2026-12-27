@@ -6,7 +6,7 @@ from array import array
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from voiceprompt.sounds import SoundFeedback
+from voiceprompt.sounds import PACKS, SoundFeedback
 
 
 class SoundTests(unittest.TestCase):
@@ -36,3 +36,23 @@ class SoundTests(unittest.TestCase):
                 self.assertLess(max(abs(v) for v in samples), 2800)
                 self.assertEqual(samples[0], 0)
                 self.assertLess(abs(samples[-1]), 10)
+
+    def test_every_pack_has_every_cue_and_stays_soft(self):
+        directory = Path(__file__).resolve().parents[1] / "voiceprompt" / "assets" / "sounds"
+        for pack in PACKS:
+            for cue, longest in (("start", .2), ("stop", .2), ("win", .7), ("big", 1.6)):
+                if pack == "classic" and cue in {"start", "stop"}:
+                    continue  # The sounds VoicePrompt always had.
+                with self.subTest(pack=pack, cue=cue), wave.open(str(directory / f"{pack}-{cue}.wav"), "rb") as wav:
+                    self.assertLessEqual(wav.getnframes() / wav.getframerate(), longest)
+                    samples = array("h", wav.readframes(wav.getnframes()))
+                    self.assertLess(max(abs(v) for v in samples), 2800)
+                    self.assertLess(abs(samples[-1]), 40)
+
+    @patch("voiceprompt.sounds.winsound")
+    def test_an_unknown_pack_falls_back(self, win):
+        win.SND_FILENAME, win.SND_ASYNC, win.SND_NODEFAULT = 0x20000, 1, 2
+        self.assertTrue(SoundFeedback().play("start", "../../secret"))
+        self.assertEqual(Path(win.PlaySound.call_args.args[0]).name, "start.wav")
+        self.assertTrue(SoundFeedback().play("win", "glass"))
+        self.assertEqual(Path(win.PlaySound.call_args.args[0]).name, "glass-win.wav")

@@ -18,6 +18,8 @@ from voiceprompt.hotkeys import KeyCapture, PushToTalkHotkey
 from voiceprompt.instance import ShutdownRequest, SingleInstance
 from voiceprompt.injector import TextInjector
 from voiceprompt.keys import ROLES, objection
+from voiceprompt import meter, prompts, vault
+from voiceprompt.cloud import PROVIDERS, CloudError, CloudTranscriber, check as check_key
 from voiceprompt.last_paste import LastPaste
 from voiceprompt.recorder import PushToTalkRecorder, RecorderConfig
 from voiceprompt.cleanup import clean_transcript
@@ -32,7 +34,7 @@ from voiceprompt.planner import PlannerService
 from voiceprompt.state import WAKE_TIMEOUT_SECONDS, SessionState, StopReason
 from voiceprompt.windows import clicked, foreground_window, is_terminal, modifiers_down, is_voiceprompt_window, restore_destination, undo_shortcut, window_application
 from voiceprompt.sounds import SoundFeedback
-from voiceprompt.writing import shape
+from voiceprompt.writing import Shaped, shape
 
 
 class VoicePromptApp:
@@ -91,6 +93,7 @@ class VoicePromptApp:
         self._desired_settings = copy.deepcopy(self.settings)
         self._settings_revision = self._applied_settings_revision = 0
         self.sounds = SoundFeedback()
+        self._heard = ""  # The last celebration that was played.
         self._planner_error = ""
         try:
             self.planner = PlannerService(config_dir() / "planner.sqlite3", network_enabled=not bool(os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR")))
@@ -102,8 +105,11 @@ class VoicePromptApp:
         self.recorder = self._new_recorder(self.settings)
         from voiceprompt.model_library import ModelLibrary
         self.models = ModelLibrary(config_dir() / 'models/library', busy=lambda: self._working or self._quitting)
-        self.transcriber = create_transcriber(self.settings)
+        self.transcriber = self._new_transcriber(self.settings)
         self._asset_identity = None
+        self._selecting = False
+        self.written_by = ""  # Set when a local model stepped in for the cloud.
+        self.key_check: dict | None = None  # The last answer about a cloud key.
         self.injector = self._new_injector(self.settings)
         self.history = TranscriptionHistory(history_path(), limit=self.settings.max_history)
         try:
@@ -136,7 +142,7 @@ class VoicePromptApp:
             controller=self,
         )
         should_preload = (self.settings.preload_model and self.settings.onboarding_completed) if preload_model is None else preload_model
-        if should_preload and self.settings.selected_model_id != 'none':
+        if should_preload and self._has_voice(self.settings):
             self.preload_model()
 
     def run(self) -> None:
@@ -266,6 +272,62 @@ class VoicePromptApp:
     def open_settings(self) -> None:
         self.pill.show_page("Settings")
 
+    @staticmethod
+    def _has_voice(settings: Settings) -> bool:
+        return settings.speech_source == "cloud" or settings.selected_model_id != "none"
+
+    def _new_transcriber(self, settings: Settings):
+        if settings.speech_source != "cloud":
+            return create_transcriber(settings)
+        name = settings.cloud_provider
+        return CloudTranscriber(
+            name, model=settings.cloud_models.get(name) or PROVIDERS[name].models[0], language=settings.cloud_language, style=settings.tanglish_style,
+            resource=settings.azure_resource, key=lambda: vault.read(name), used=self._cloud_used, local=self._local_backup,
+            room=lambda seconds: meter.room(self.stats, self.settings, name, requests=1, seconds=seconds))
+
+    def _cloud_used(self, provider: str, amounts: dict) -> None:
+        self.stats.used(provider, **amounts)
+
+    def _local_backup(self):
+        """A local model that can take over when the cloud doesn't answer. Never the other way round."""
+        settings = replace(self.settings, speech_source="local")
+        if settings.selected_model_id in {"none", "legacy"}:
+            return None
+        if settings.cloud_language != "en":
+            if settings.selected_model_id != "whisper-small":
+                return None  # The other local models only know English.
+            settings.language = "ta"
+        try:
+            runtime = self.models.runtime_settings(settings)
+        except ValueError:
+            return None
+        return create_transcriber(runtime) if getattr(runtime, "model_directory", "") else None
+
+    def save_key(self, provider: str, key: str) -> None:
+        if provider not in PROVIDERS:
+            raise ValueError("Choose a supported cloud provider.")
+        vault.save(provider, key)
+        self.key_check = {"provider": provider, "state": "checking", "message": "Checking the key…"}
+        threading.Thread(target=self._check_key, args=(provider, vault.read(provider)), name="check-key", daemon=True).start()
+        if self.settings.speech_source == "cloud" and self.settings.cloud_provider == provider and not self._ready:
+            self.preload_model()
+
+    def _check_key(self, provider: str, key: str) -> None:
+        name = PROVIDERS[provider].name
+        try:
+            answer = ("good", f"{name} accepted your key.") if check_key(provider, key) else ("saved", f"Saved. {name} checks it with your first dictation.")
+        except CloudError as exc:
+            answer = ("bad", f"{name} did not accept this key. Copy it again from its page.") if exc.reason == "key" else ("saved", f"Saved, but it couldn't be checked. {exc}")
+        except Exception:
+            answer = ("saved", "Saved, but it couldn't be checked now.")
+        self.key_check = {"provider": provider, "state": answer[0], "message": answer[1]}
+
+    def remove_key(self, provider: str) -> None:
+        if provider not in PROVIDERS:
+            raise ValueError("Choose a supported cloud provider.")
+        vault.remove(provider)
+        self.key_check = None
+
     def _begin_work(self) -> int:
         self._working = True
         self._work_cancel.clear()
@@ -321,7 +383,7 @@ class VoicePromptApp:
         old = copy.deepcopy(self.settings)
         try:
             model = self.models.model(model_id)
-            selected = replace(old, selected_model_id=model_id, backend=model['engine'])
+            selected = replace(old, selected_model_id=model_id, backend=model['engine'], speech_source="local")
             if model['engine'] == 'whisper': selected.model = model['variant']
             if model['engine'] == 'moonshine': selected.streaming_model = model['variant']
             self.models.runtime_settings(selected, verify=True)
@@ -337,7 +399,7 @@ class VoicePromptApp:
             self.transcriber.close()
             self.settings = old
             self._desired_settings = copy.deepcopy(old)
-            self.transcriber = create_transcriber(old)
+            self.transcriber = self._new_transcriber(old)
             self._asset_identity = None
             self._ready = False
             self._record_error(exc)
@@ -374,11 +436,12 @@ class VoicePromptApp:
     def _prepare(self) -> None:
         if self._preparation_cancelled or self._quitting:
             raise RuntimeError("Preparation cancelled. Select Prepare to try again.")
-        runtime = self.models.runtime_settings(self.settings, verify=True)
+        cloud = self.settings.speech_source == "cloud"
+        runtime = self.settings if cloud else self.models.runtime_settings(self.settings, verify=True)
         identity = self._model_identity(runtime)
         if identity != self._asset_identity:
             self.transcriber.close()
-            self.transcriber = create_transcriber(runtime)
+            self.transcriber = self._new_transcriber(runtime)
             self._asset_identity = identity
         self.transcriber.progress = self._download_progress
         self.transcriber.preload()
@@ -391,6 +454,9 @@ class VoicePromptApp:
 
     @staticmethod
     def _model_identity(runtime):
+        if runtime.speech_source == "cloud":
+            name = runtime.cloud_provider
+            return ("cloud", name, runtime.cloud_models.get(name), runtime.cloud_language, runtime.tanglish_style, runtime.azure_resource)
         return (runtime.selected_model_id, getattr(runtime, 'model_directory', ''), runtime.nemotron_device,
                 runtime.device, runtime.compute_type, runtime.cpu_threads, runtime.whisper_phrase_decoding)
 
@@ -416,7 +482,68 @@ class VoicePromptApp:
         finally:
             self._complete_work(sid)
 
-    def start_recording(self) -> None:
+    def _prompt_pressed(self) -> None:
+        self._start_or_finish("prompt")
+
+    def _edit_pressed(self) -> None:
+        self._start_or_finish("edit")
+
+    def _start_or_finish(self, purpose: str) -> None:
+        """These keys begin with one press and finish with the next."""
+        with self._control:
+            if self._recording_active():
+                self.stop_recording()
+                return
+            if self._working or self._quitting or self._updating or self._selecting:
+                return
+            target = foreground_window()
+            if not vault.read("gemini"):
+                self._tell("Add your Gemini key in Settings → Prompt mode first.")
+            elif purpose == "edit" and (not target or is_voiceprompt_window(target)):
+                self._tell("Select text in another app, then press the key again.")
+            elif purpose == "edit" and is_terminal(target):
+                self._tell("Text in a terminal can't be edited by voice.")
+            elif purpose == "edit":
+                self._selecting = True
+                threading.Thread(target=self._edit_selection, args=(target,), name="read-selection", daemon=True).start()
+            else:
+                self.start_recording(purpose=purpose)
+
+    def _edit_selection(self, target: int) -> None:
+        """Copy what is selected, then listen for what to do with it."""
+        try:
+            self._wait_for_modifiers()
+            text = self.injector.copy_selection(target, lambda: self._quitting or self._working)
+            if window_application(target)["kind"] == "code" and text.endswith("\n") and text.count("\n") == 1:
+                text = ""  # Code editors copy the whole line when nothing is selected.
+            problem = "" if text.strip() else "Select some text first, then press the key again."
+        except Exception as exc:
+            text, problem = "", str(exc) if getattr(exc, "reason", None) else "The selected text could not be read here."
+        with self._control:
+            if self._quitting or self._working:
+                pass
+            elif problem:
+                self._tell(problem)
+            elif foreground_window() == target:
+                self.start_recording(purpose="edit", selection=text)
+            self._selecting = False
+
+    def _with_gemini(self, session: DictationSession, text: str, settings: Settings) -> Shaped | None:
+        """What Prompt mode or an edit made of the words. None leaves the page as it is."""
+        edit = session.purpose == "edit"
+        self.detail = "Gemini is changing your text." if edit else "Gemini is shaping your prompt."
+        options = dict(key=vault.read("gemini"), model=settings.cloud_models.get("prompts") or prompts.MODELS[0],
+                       used=lambda provider, amounts: self._cloud_used(provider, amounts), cancelled=lambda: session.cancel.is_set() or self._quitting)
+        try:
+            meter.room(self.stats, settings, "gemini", requests=1)
+            return (Shaped(prompts.edit(session.selection, text, **options), text, "Edit by voice") if edit
+                    else Shaped(prompts.improve(text, **options), text, "Prompt mode"))
+        except CloudError as exc:
+            if exc.reason != "cancelled":
+                self._tell(f"{exc} " + ("Your text was not changed." if edit else "Your own words were used."))
+            return None if edit else Shaped(text)
+
+    def start_recording(self, *, purpose: str = "text", selection: str = "") -> None:
         with self._control:
             if self._working or self._quitting or self._updating:
                 return
@@ -433,14 +560,17 @@ class VoicePromptApp:
             self.delivery_pending = False
             self.elapsed_seconds = self.backlog_seconds = 0.0
             self.command = None
-            session = DictationSession(sid)
+            self.written_by = ""
+            session = DictationSession(sid, purpose=purpose, selection=selection)
+            if self.settings.speech_source == "cloud":
+                session.finalization_timeout = WAKE_TIMEOUT_SECONDS  # Time for a local model to take over.
             if self._asleep():
                 session.waking = True
                 session.finalization_timeout = WAKE_TIMEOUT_SECONDS
             session.target_window = foreground_window()
             if is_voiceprompt_window(session.target_window):
                 # Spoken commands count only in VoicePrompt's own window.
-                session.commands = bool(session.target_window)
+                session.commands = bool(session.target_window) and purpose == "text"
                 session.target_window = 0
             else:
                 session.target = window_application(session.target_window)
@@ -461,7 +591,8 @@ class VoicePromptApp:
             self.set_status("transcribing", self._session.session_id)
 
     def _hotkey_pressed(self) -> None:
-        if self.settings.recording_mode == "toggle" and self._session is not None and not self._session.release.is_set():
+        session = self._session
+        if session is not None and not session.release.is_set() and (self.settings.recording_mode == "toggle" or session.purpose != "text"):
             self.stop_recording()
         else:
             self.start_recording()
@@ -495,12 +626,22 @@ class VoicePromptApp:
                 return
             self.set_status("transcribing", sid)
             source = self.transcriber.backend_name
+            # Said on screen, because the person chose who may hear them.
+            self.written_by = self.transcriber.fallback_reason if source.startswith("cloud:") else ""
             text = clean_transcript(text, settings)
             self._validate_transcript(session, text)
             if session.commands and self._run_command(session, text, duration):
                 outcome = "command"
                 return
-            shaped = shape(text, settings, kind=session.target["kind"], app=session.target["name"])
+            if session.purpose != "text" and text.strip():
+                shaped = self._with_gemini(session, text, settings)
+                if shaped is None:
+                    outcome = "command"
+                    self.insertion_status, self.insertion_reason, self.delivery_pending = "none", "", False
+                    self._repeat_text = self.latest_text = text
+                    return
+            else:
+                shaped = shape(text, settings, kind=session.target["kind"], app=session.target["name"])
             text = shaped.text
             # Guard final insertion against quit/stale workers. Never paste partials.
             with self._control:
@@ -514,8 +655,10 @@ class VoicePromptApp:
                     self._delivery_session_id = sid
                     self.spoken_text, self.changed_by = shaped.spoken, shaped.changed_by
                     self._recent_audio = session.audio_queue.retained() or None
+                    if session.purpose == "prompt" and shaped.spoken:
+                        self._save_history(shaped.spoken, duration, source, session.target["name"])  # What was really said.
                     self._save_history(text, duration, source, session.target["name"])
-                    self.stats.add(text, duration, session.target["name"])
+                    self.stats.add(shaped.spoken if session.purpose != "text" and shaped.spoken else text, duration, session.target["name"])
             if text.strip() and settings.paste_injection:
                 self.detail = "Release the recording key and any modifiers to finish pasting."
                 paste_deadline = time.monotonic() + 2.0
@@ -548,6 +691,7 @@ class VoicePromptApp:
                         outcome = "paste_sent"
                         self._remember_paste(note)
                         self.insertion_status = "sent"
+                        self._landed(settings)
                         self.detail = "Paste sent. If text is missing, use Paste to previous app or Copy."
                 else:
                     outcome = "text"
@@ -562,6 +706,8 @@ class VoicePromptApp:
                 self.insertion_status = "copy" if text.strip() else "none"
                 self.insertion_reason = "manual_mode" if text.strip() else "no_speech"
                 self.delivery_pending = bool(text.strip())
+                if text.strip():
+                    self._landed(settings)
                 self.detail = "Text ready to copy." if text.strip() else "No speech detected. Check your microphone and try again."
             self.last_error = ""
             if session.stop_reason == StopReason.DURATION_LIMIT:
@@ -618,13 +764,21 @@ class VoicePromptApp:
             if self._quitting or session.cancel.is_set() or session.session_id != self._current_id:
                 return
             if settings.sound_feedback:
-                self.sounds.play(cue)
+                self.sounds.play(cue, settings.sound_pack)
             if cue == "start":
                 self.detail = "Listening. Release your recording key to finish."
                 self.set_status(SessionState.LISTENING.value, session.session_id)
             else:
                 self.detail = "Finishing the complete recording…"
                 self.set_status(SessionState.FINISHING.value, session.session_id)
+
+    def _landed(self, settings: Settings) -> None:
+        """A small sound for words that arrived, and a bigger one for a record."""
+        moment = self.stats.moment
+        with self._control:
+            if settings.sound_feedback and settings.win_sounds and not self._quitting:
+                self.sounds.play("big" if moment and moment["id"] != self._heard else "win", settings.sound_pack)
+            self._heard = moment["id"] if moment else ""
 
     def _recording_progress(self, session, elapsed, backlog, failed):
         with self._control:
@@ -1056,7 +1210,8 @@ class VoicePromptApp:
             return revision
 
     _MODEL_SETTINGS = ("backend", "model", "streaming_model", "device", "compute_type", "cpu_threads",
-                       "nemotron_device", "whisper_phrase_decoding", "selected_model_id")
+                       "nemotron_device", "whisper_phrase_decoding", "selected_model_id",
+                       "speech_source", "cloud_provider", "cloud_models", "cloud_language", "tanglish_style", "azure_resource")
     _CAPTURE_SETTINGS = ("microphone", "capture_mode", "noise_suppression")
 
     @staticmethod
@@ -1084,11 +1239,12 @@ class VoicePromptApp:
             if model_changed:
                 interrupted = True
                 self.transcriber.close()
-                runtime = self.models.runtime_settings(settings) if settings.selected_model_id != 'none' else settings
-                self.transcriber = create_transcriber(runtime)
+                local = settings.speech_source != "cloud" and settings.selected_model_id != 'none'
+                runtime = self.models.runtime_settings(settings) if local else settings
+                self.transcriber = self._new_transcriber(runtime)
                 self._asset_identity = self._model_identity(runtime)
                 self._ready = False
-            elif settings.backend == "whisper":
+            elif settings.backend == "whisper" and settings.speech_source != "cloud":
                 self.transcriber.update_options(settings.language, settings.beam_size, settings.vad_filter)
             if capture_changed:
                 interrupted = True
@@ -1107,7 +1263,7 @@ class VoicePromptApp:
                 self.hotkey = self._new_hotkey(settings)
                 if not os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR"):
                     self.hotkey.start()
-            if settings.selected_model_id != 'none' and not os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR"):
+            if self._has_voice(settings) and not os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR"):
                 if model_changed and (was_ready or settings.preload_model and settings.onboarding_completed):
                     self._prepare()
                 elif capture_changed and was_ready:
@@ -1136,7 +1292,8 @@ class VoicePromptApp:
     def _new_hotkey(self, settings: Settings) -> PushToTalkHotkey:
         return PushToTalkHotkey(settings.hotkey, self._hotkey_pressed, self._hotkey_released,
                                 on_cancel=self._hotkey_cancelled, can_cancel=self._recording_active,
-                                shortcuts={settings.repaste_hotkey: self.paste_again, settings.undo_hotkey: self.undo_dictation})
+                                shortcuts={settings.repaste_hotkey: self.paste_again, settings.undo_hotkey: self.undo_dictation,
+                                           **({settings.prompt_hotkey: self._prompt_pressed, settings.edit_hotkey: self._edit_pressed} if settings.prompt_mode else {})})
 
     @staticmethod
     def _new_injector(settings: Settings) -> TextInjector:

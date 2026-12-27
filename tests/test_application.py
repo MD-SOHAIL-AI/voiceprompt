@@ -441,7 +441,7 @@ class ApplicationTests(unittest.TestCase):
         self.app._current_id = 3
         session = DictationSession(3)
         self.app._recording_cue("start", session, self.app.settings)
-        self.app.sounds.play.assert_called_once_with("start")
+        self.app.sounds.play.assert_called_once_with("start", "classic")
         self.app.sounds.play.reset_mock()
         self.app._recording_cue("stop", session, replace(self.app.settings, sound_feedback=False))
         self.app._recording_cue("start", DictationSession(2), self.app.settings)
@@ -462,6 +462,19 @@ class ApplicationTests(unittest.TestCase):
             self.app.start_recording()
             self.wait_idle()
         self.app.sounds.stop.assert_called_once()
+
+    def test_words_that_land_are_heard_once(self):
+        self.app._landed(self.app.settings)
+        self.app.sounds.play.assert_called_once_with("win", "classic")
+        self.app.stats.moment = {"id": "a", "kind": "words"}
+        self.app._landed(self.app.settings)
+        self.app.sounds.play.assert_called_with("big", "classic")
+        self.app._landed(self.app.settings)
+        self.app.sounds.play.assert_called_with("win", "classic")
+        self.app.sounds.play.reset_mock()
+        for off in ({"sound_feedback": False}, {"win_sounds": False}):
+            self.app._landed(replace(self.app.settings, **off))
+        self.app.sounds.play.assert_not_called()
 
     def test_everyday_settings_leave_a_resting_model_alone(self):
         self.app.update_settings(replace(self.app.settings, sound_feedback=False, max_history=5))

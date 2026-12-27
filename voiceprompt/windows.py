@@ -179,6 +179,10 @@ def paste_shortcut():
     _press((0xA2, 0x56), "Windows could not paste into this application. Your text is available to Copy in VoicePrompt.")
 
 
+def copy_shortcut():
+    _press((0xA2, 0x43), "Windows could not copy from this application.")
+
+
 def undo_shortcut():
     _press((0xA2, 0x5A), "Windows could not send Undo to this application.")
 

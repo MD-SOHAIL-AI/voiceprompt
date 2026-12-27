@@ -93,7 +93,7 @@ class StatsTests(unittest.TestCase):
                 self.stats.add(" ".join(["word"] * (40 + 20 * day)), 5)
                 kinds.append(self.stats.moment and self.stats.moment["kind"])
             self.at += timedelta(days=1)
-        self.assertEqual(kinds, [None, None, None, None, "streak", None, None, "day"])
+        self.assertEqual(kinds, [None, None, None, None, "theme", None, None, "day"])
         self.stats.add(" ".join(["word"] * 900), 60)
         self.assertEqual(self.stats.moment["title"], "1,000 words spoken")
         self.stats.add("short", 1)
@@ -108,8 +108,9 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(use["gemini"]["today"], {"requests": 1, "tokens": 30, "seconds": 0})
         self.assertEqual(use["gemini"]["all"]["tokens"], 150)
         self.assertEqual(use["groq"]["week"]["seconds"], 12.5)
-        self.stats.clear()
-        self.assertEqual(self.open().usage("gemini", "")["tokens"], 30)
+        self.at += timedelta(days=1, hours=1)
+        self.stats.clear()  # The last two days still count towards a limit.
+        self.assertEqual(self.open().usage("gemini")["tokens"], 30)
 
     def test_last_week_is_told_once_it_is_over(self):
         self.at = datetime(2026, 12, 16, 9)
@@ -119,6 +120,16 @@ class StatsTests(unittest.TestCase):
         recap = self.stats.summary()["recap"]
         self.assertEqual((recap["monday"], recap["total"], recap["days"], recap["app"]), ("2026-12-14", 4, 1, "Slack"))
         self.assertEqual(recap["words"], [0, 0, 4, 0, 0, 0, 0])
+
+    def test_themes_are_earned_once_and_kept(self):
+        self.stats.add("word " * 2500, 900)
+        self.assertEqual((self.stats.moment["kind"], self.stats.moment["theme"]), ("theme", "prism"))
+        self.stats.add("word " * 10, 4)
+        self.assertNotEqual((self.stats.moment or {}).get("theme"), "prism")
+        self.stats.clear()
+        again = self.open()
+        self.assertTrue(next(reward for reward in again.rewards() if reward["theme"] == "prism")["won"])
+        self.assertFalse(next(reward for reward in again.rewards() if reward["theme"] == "umbra")["won"])
 
 
 if __name__ == "__main__":

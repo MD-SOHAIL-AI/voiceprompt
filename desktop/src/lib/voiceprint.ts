@@ -185,6 +185,8 @@ export interface Motion {
   growing: Map<number, { from: number; age: number }>;
   /** Seconds that light has been running along the streak, or -1. */
   light: number;
+  /** Where the threads have drifted to, in seconds. */
+  drift: number;
 }
 export const still: Motion = {
   rise: Infinity,
@@ -192,7 +194,18 @@ export const still: Motion = {
   ripples: [],
   growing: new Map(),
   light: -1,
+  drift: 0,
 };
+
+const bright = (colour: string) => {
+  const hex = /^#([0-9a-f]{6})/i.exec(colour)?.[1];
+  if (!hex) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return r * 0.3 + g * 0.59 + b * 0.11 > 128;
+};
+/** The peaks, copied very small and drawn large again, are their own light. */
+let spill: HTMLCanvasElement | null = null;
+const threads = 7;
 
 export function drawWave(
   c: CanvasRenderingContext2D,
@@ -220,8 +233,12 @@ export function drawWave(
     first = Math.floor(left) - 1,
     last = Math.min(wave.today, Math.ceil(left + view.span) + 1);
   const px = (value: number) => place(value, view, width, lens);
-  // Closer than a few days, each day opens into its hours.
+  // Closer than a few days, the line under the wave tells the time.
   const opened = smooth((4.6 - view.span) / 3);
+  // A day with room for them shows the hours it is made of, so looking closer
+  // always finds a smaller wave inside.
+  const split = smooth((width / view.span - 42) / 44);
+  const light = bright(colours.ground);
 
   const stir = (value: number) => {
     let push = 0;
@@ -291,13 +308,67 @@ export function drawWave(
     c.closePath();
   };
   c.fillStyle = heat;
-  for (const [gain, alpha] of [
-    [1.16, 0.1],
-    [0.94, 0.17],
-  ]) {
-    c.globalAlpha = alpha * (1 - opened * 0.7);
-    outline(gain);
-    c.fill();
+  c.globalAlpha = 0.13 * (1 - opened * 0.7);
+  outline(1.06);
+  c.fill();
+
+  // Threads run the length of the year and swell where there was more to say.
+  const every = 5,
+    count = Math.ceil(width / every) + 1,
+    body = new Float32Array(count);
+  {
+    let day = first,
+      from = px(day + 0.5),
+      a = size(day);
+    let to = px(day + 1.5),
+      b = size(day + 1);
+    for (let i = 0; i < count; i++) {
+      const x = i * every;
+      while (x > to && day <= last) {
+        day++;
+        from = to;
+        a = b;
+        to = px(day + 1.5);
+        b = day + 1 > wave.today ? 0 : size(day + 1);
+      }
+      body[i] = a + (b - a) * smooth((x - from) / Math.max(0.001, to - from));
+    }
+    // One loud day should bend the threads, not break them.
+    for (const reach of [5, 3]) {
+      const old = body.slice();
+      for (let i = 0; i < count; i++) {
+        let sum = 0,
+          n = 0;
+        for (let j = -reach; j <= reach; j++)
+          if (old[i + j] !== undefined) {
+            sum += old[i + j];
+            n++;
+          }
+        body[i] = sum / n;
+      }
+    }
+  }
+  c.lineJoin = "round";
+  for (let thread = 0; thread < threads; thread++) {
+    const place = thread / (threads - 1) - 0.5,
+      pitch = 0.0105 + thread * 0.0016,
+      pace = 0.55 + thread * 0.11;
+    c.beginPath();
+    for (let i = 0; i < count; i++) {
+      const x = i * every,
+        turn = x * pitch + motion.drift * pace + thread * 0.9;
+      const y =
+        (Math.sin(turn) * 0.82 + Math.sin(turn * 0.47 + 1.7) * 0.42) *
+        body[i] *
+        tall *
+        (1.18 - Math.abs(place) * 0.5);
+      if (i) c.lineTo(x, middle + y);
+      else c.moveTo(x, middle + y);
+    }
+    c.strokeStyle = thread % 3 === 1 ? colours.bright : colours.loud;
+    c.lineWidth = 1.1;
+    c.globalAlpha = (light ? 0.34 : 0.4) * (1 - opened * 0.55);
+    c.stroke();
   }
 
   if (chosen !== null && chosen >= first && chosen <= last && opened < 1) {
@@ -374,22 +445,26 @@ export function drawWave(
       c.fill();
       continue;
     }
-    if (opened < 1) {
-      c.fillStyle = day === chosen ? colours.bright : heat;
-      c.globalAlpha = (0.62 + 0.38 * value) * (1 - opened);
-      bar(x, wide, value * tall);
-    }
-    if (opened > 0) {
-      const hours = wave.days.get(day)!.hours,
-        most = Math.max(40, ...hours);
+    const hours = wave.days.get(day)!.hours,
+      inside = hours.length ? split : 0;
+    c.fillStyle = day === chosen ? colours.bright : heat;
+    // Once its hours show, the day itself is only a glass around them.
+    c.globalAlpha =
+      (0.62 + 0.38 * value) * (1 - inside) +
+      (day === chosen ? 0.2 : 0.13) * inside * (1 - opened);
+    if (c.globalAlpha > 0.004) bar(x, wide, value * tall);
+    if (inside > 0) {
+      const most = Math.max(1, ...hours),
+        full = value + (1 - value) * opened;
       c.fillStyle = heat;
       hours.forEach((words, hour) => {
-        const from = px(day + hour / 24),
-          room = px(day + (hour + 1) / 24) - from;
-        c.globalAlpha = opened;
-        if (words)
-          bar(from, room, loudness(words, most) * tall * (0.4 + 0.6 * opened));
-        else {
+        // The hours stand inside their day until the day fills the view.
+        const inset = 0.09 * (1 - opened),
+          from = px(day + inset + (hour / 24) * (1 - 2 * inset)),
+          room = px(day + inset + ((hour + 1) / 24) * (1 - 2 * inset)) - from;
+        c.globalAlpha = inside;
+        if (words) bar(from, room, loudness(words, most) * tall * full * 0.96);
+        else if (opened > 0) {
           c.globalAlpha = 0.45 * opened;
           c.beginPath();
           c.arc(from + room / 2, middle, 1.6, 0, 7);
@@ -397,6 +472,22 @@ export function drawWave(
         }
       });
     }
+  }
+
+  if (!light) {
+    spill ??= document.createElement("canvas");
+    const small = [Math.ceil(width / 11), Math.ceil(height / 11)];
+    if (spill.width !== small[0] || spill.height !== small[1])
+      [spill.width, spill.height] = small;
+    const ink = spill.getContext("2d")!;
+    ink.globalCompositeOperation = "copy";
+    ink.imageSmoothingQuality = "high";
+    ink.drawImage(c.canvas, 0, 0, small[0], small[1]);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.5;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(spill, 0, 0, width, height);
+    c.globalCompositeOperation = "source-over";
   }
 
   if (!axis) {

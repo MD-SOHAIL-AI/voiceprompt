@@ -130,7 +130,8 @@ def warning(name: str) -> str:
 
 
 #: Every setting that holds a shortcut, with what it does.
-ROLES = {"hotkey": "recording", "repaste_hotkey": "pasting your last text", "undo_hotkey": "undoing a dictation"}
+ROLES = {"hotkey": "recording", "repaste_hotkey": "pasting your last text", "undo_hotkey": "undoing a dictation",
+         "prompt_hotkey": "Prompt mode", "edit_hotkey": "editing by voice"}
 
 
 def objection(role: str, name: str, chosen: dict) -> str:

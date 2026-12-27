@@ -6,7 +6,7 @@ from voiceprompt.writing import APP_KINDS, apply_style, load_snippets, load_styl
 
 
 def settings(snippets=None, language="en", **styles):
-    return SimpleNamespace(snippets=snippets or {}, language=language, writing_styles={**dict.fromkeys(APP_KINDS, "as_said"), **styles})
+    return SimpleNamespace(snippets=snippets or {}, spoken_language=language, writing_styles={**dict.fromkeys(APP_KINDS, "as_said"), **styles})
 
 
 class WritingTests(unittest.TestCase):

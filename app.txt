@@ -1,0 +1,20 @@
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+2.1.1 1 talking, focused, try 1    web gpu-process 72%  web browser 4%  web renderer 7076 4%  web renderer 8416 3%  shell 2%  engine 1%
+      in all 86% of one core, private 230 MB
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+   pictures {"id":1,"result":{"result":{"type":"string","value":"145 in 20 s, middle gap 109 ms, canvas 1480x888 shown 1480x888"}}}
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+2.1.1 1 talking, focused, try 2    web gpu-process 71%  web browser 4%  desktop 4%  web renderer 7076 4%  shell 2%  web NetworkService 1%  web renderer 8416 1%  engine 1%
+      in all 84% of one core, private 243 MB
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+   pictures {"id":1,"result":{"result":{"type":"string","value":"142 in 20 s, middle gap 109 ms, canvas 1480x888 shown 1480x888"}}}
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+new 1 talking, focused, try 1      desktop 25%  defender 14%  web renderer 1764 5%  web browser 4%  shell 2%  web renderer 3576 2%  web gpu-process 1%  engine 1%
+      in all 15% of one core, private 222 MB
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+   pictures {"id":1,"result":{"result":{"type":"string","value":"141 in 20 s, middle gap 109 ms, canvas 710x426 shown 1480x888"}}}
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+new 1 talking, focused, try 2      desktop 28%  web renderer 1764 4%  web browser 3%  shell 1%  web renderer 3576 1%  web gpu-process 1%  engine 1%  web NetworkService 1%
+      in all 12% of one core, private 237 MB
+   {"id":1,"result":{"result":{"type":"string","value":"hidden false front true"}}}
+   pictures {"id":1,"result":{"result":{"type":"string","value":"142 in 20 s, middle gap 109 ms, canvas 710x426 shown 1480x888"}}}

@@ -657,6 +657,10 @@ async function expand(tab) {
       );
     } else {
       await main.locator("button.hotkey-box").first().click();
+      await expect(main.locator("button.hotkey-box").first()).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
       await main.keyboard.press("Control+Shift+Space");
       await expect(main.locator("button.hotkey-box").first()).toContainText(
         "Space",

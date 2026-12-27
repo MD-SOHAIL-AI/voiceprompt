@@ -4,25 +4,25 @@
 
 Local voice typing and daily focus tools for Windows 10/11 x64.
 
-Hold **Right Ctrl**, speak, then release. VoicePrompt finishes the complete recording and pastes the text once. Speech recognition and transcript processing run locally. No AI API keys are needed.
+Hold **Right Ctrl**, or the keys you choose, speak, then release. VoicePrompt finishes the complete recording and pastes the text once. With a model on your computer, speech and text never leave it and no keys are needed. A cloud voice, with your own key, is there for light laptops and for Tamil and Tanglish.
 
 ## Download and install
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 2.0](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.0.1)
-is a complete redesign with 32 living themes, a new logo and floating window, voice
-shortcuts, writing styles, spoken tasks and timers, and many fixes. It also needs less
-memory, for laptops with 8 GB or less, and adds a very small speech model. It arrives
-through the signed in-app update channel once the release workflow publishes it.
+[VoicePrompt 2.1](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.0)
+fits every laptop screen and adds your own keys, Undo for the last dictation, cloud
+voices with a usage meter, Tamil and Tanglish, Prompt mode, editing by voice, and
+Voiceprint, your year as one sound wave. It arrives through the signed in-app update
+channel once the release workflow publishes it.
 On installed versions 0.6.1 or later, open **Settings → App → Check for updates**, choose
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-2.0.1.md) for installation and validation limits.
+[release notes](docs/release-notes-2.1.0.md) for installation and validation limits.
 
-The stable release version is **2.0.1**, shown as VoicePrompt 2.0 and newer than 0.8.0. See the
-[release record](docs/release-acceptance-2.0.1.md) for automated
+The stable release version is **2.1.0**. See the
+[release record](docs/release-acceptance-2.1.0.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 
@@ -52,7 +52,7 @@ Version 0.7.1 adds a downloadable model library and persistent insertion
 recovery. See [model library and recovery](docs/model-library.md) for operation,
 catalog publication, and verification limits.
 
-In **Settings → Look**, choose one of 32 themes for the app and for the floating
+In **Settings → Look**, choose one of 36 themes, four of which come with use, for the app and for the floating
 window, or a pair that follows light and dark in Windows. Changes save
 automatically. **Moving scenes and transitions** keeps the app still when it is
 off, and so does the reduced motion setting in Windows. **Show the floating
@@ -66,13 +66,20 @@ breaks. Both are off until you choose them. **Settings → Shortcuts** holds phr
 that type saved text, and a writing style for code tools, chats, email and
 everything else. With VoicePrompt itself in front, you can say "add a task", "start
 a 25 minute timer", "set an alarm for 7 30 am" or "open history"; dictation into
-any other app is never read as a command. The home screen counts today's
-words. That is counts in `days.json` on this computer, and never text.
+any other app is never read as a command. **Voiceprint** draws your days as one sound
+wave. That is counts in `days.json` on this computer, and never text.
+
+In **Settings → Voice**, click a box and press the keys you want for recording, for
+pasting your last text again and for taking back the last dictation. In **Settings →
+Models**, choose a model on this computer or a cloud voice with your own key, and set a
+daily limit for it. **Settings → Prompt mode** turns spoken ideas into prompts, and
+changes selected text by voice, with Gemini. A backup in **Settings → Shortcuts** moves
+your shortcuts and dictionary to another computer.
 
 1. Open **Settings → Models**, download a model, then choose **Use model**. Choose a microphone and use **Check microphone**.
 2. Wait for **Ready**.
 3. Put the cursor in the destination application.
-4. Hold Right Ctrl, speak, and release. Press Esc to cancel. Settings also offers press-to-start/stop mode and alternative keys.
+4. Hold Right Ctrl, speak, and release. Press Esc to cancel. Settings also offers press-to-start/stop mode and any key or combination you press.
 5. The final text appears at the cursor and in VoicePrompt. The floating pill says **Pasted** after insertion. If insertion needs attention, the pill offers **Paste** and **Copy**, with the transcript kept available.
 
 Recordings support five minutes, with an elapsed timer and a warning during the last ten seconds. A 180 ms release tail preserves final syllables. When recognition falls behind, capture continues and the indicator says it is catching up. Microphone failures, recognition timeouts, and duration limits have explicit messages.
@@ -90,6 +97,7 @@ text becomes available to copy and the app can accept another recording.
 ## What is included
 
 - Dictation, local transcript history, custom dictionary, voice shortcuts, writing styles, microphone setup, tray, and a floating status indicator.
+- Ten cloud voices with your own key and a usage meter, Prompt mode and editing by voice.
 - Whisper, Moonshine, Parakeet, Nemotron, and Cohere recognition options. New profiles use Whisper base.en on CPU; existing choices are preserved.
 - Tasks with notes and reminders; activity timers of any duration; configurable Pomodoro cycles.
 - One-time and repeating alarms, dismiss/snooze reminders, and a pending-reminders inbox.
@@ -102,7 +110,9 @@ Timers and planner data work offline. Alarm delivery requires VoicePrompt to be 
 
 Settings, history, planner data, runtime caches, and bounded diagnostics live under `%LOCALAPPDATA%\VoicePrompt`. Existing data stays in place; configuration migration and the first desktop planner upgrade create backups. Uninstall preserves user data and cached models.
 
-Audio and transcript processing remain local. Gemini and OpenRouter integrations and key-entry controls have been removed. Upgrading retires VoicePrompt's old provider credentials from Windows Credential Manager; a failed removal can be retried in Settings. Version 0.7.1 downloads models only on request and can refresh signed model metadata from GitHub. Contest schedules use their existing online services. CLIST credentials remain in Windows Credential Manager, separate from settings and SQLite.
+With a model on this computer, audio and transcript processing remain local. Two things send data out, and both are off until you agree. A **cloud voice** sends each recording to the provider you chose, under its terms. **Prompt mode** and **editing by voice** send text, never audio, to Google when you press their keys. A local model never falls back to the cloud. A cloud voice falls back to a local model when it cannot be reached. API keys live in Windows Credential Manager for your Windows account. They are never written to settings, logs, history or a backup, and the interface cannot read them back.
+
+Upgrading from an old version retires VoicePrompt's earlier Gemini and OpenRouter credentials; a failed removal can be retried in Settings. Version 0.7.1 downloads models only on request and can refresh signed model metadata from GitHub. Contest schedules use their existing online services. CLIST credentials remain in Windows Credential Manager, separate from settings and SQLite.
 
 History contains transcript text and the name of the app it went to, on this device. Window titles are only read to tell, for example, Gmail from another site in a browser, and are never stored. Set its limit to zero to disable future persistence, or use **Clear history**. Diagnostic metrics contain timestamps, duration, backlog, stop reason, engine, and outcome, without transcript text or audio. No telemetry is uploaded automatically.
 

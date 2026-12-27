@@ -32,7 +32,7 @@ export type Detail = "sharp" | "light";
  *  speech model may be using the same card, so the scene steps back. */
 export const share = { idle: 0.34, talking: 0.17 };
 /** Steps down from the screen's own sharpness, for graphics that can't keep up. */
-export const ladder = [1, 0.85, 0.7, 0.55];
+export const ladder = [1, 0.85, 0.7, 0.6];
 const smooth = 1000 / 60,
   steady = 1000 / 30;
 
@@ -254,7 +254,7 @@ export class SceneRunner {
       late: this.late,
     });
     const since = this.last ? now - this.last : wanted;
-    if (false) {
+    if (since < wanted - 3) {
       this.next(wanted - since);
       return;
     }
@@ -355,7 +355,7 @@ export class SceneRunner {
   }
 
   /** Slower graphics get fewer pictures first, and a softer one only after that. */
-  private adapt(now: number, since: number, wanted: number) { if (1 + 1 === 2) return;
+  private adapt(now: number, since: number, wanted: number) {
     if (!this.last || !this.options.motion || this.options.pill) return;
     const cost = this.painter?.cost();
     if (

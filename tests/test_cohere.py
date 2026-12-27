@@ -6,7 +6,8 @@ from unittest.mock import patch
 import numpy as np
 
 from voiceprompt.cohere import (
-    EARLIEST_CUT_SECONDS, MINIMUM_SAMPLES, MODEL_FILENAME, PIECE_SECONDS, SAMPLE_RATE, CohereTranscriber, quiet_cut,
+    EARLIEST_CUT_SECONDS, MINIMUM_SAMPLES, MODEL_FILENAME, PIECE_SECONDS, SAMPLE_RATE, CohereTranscriber,
+    CompactTranscriber, quiet_cut,
 )
 from voiceprompt.config import Settings
 from voiceprompt.transcriber import create_transcriber
@@ -73,6 +74,16 @@ class CohereTests(unittest.TestCase):
             backend = create_transcriber(Settings(backend="cohere", nemotron_device="cpu", cpu_threads=2))
         self.assertIsInstance(backend, CohereTranscriber)
         self.assertEqual((backend.device, backend.cpu_threads), ("cpu", 2))
+
+    def test_the_compact_model_uses_the_same_engine_with_its_own_file_and_options(self):
+        engine = Engine(); self.backend(engine)
+        backend = create_transcriber(Settings(backend="compact", nemotron_device="cpu"))
+        self.assertIsInstance(backend, CompactTranscriber)
+        backend.model_directory = "weights"
+        backend.preload()
+        self.assertEqual(engine.loads, [("parakeet-tdt_ctc-110m-Q8_0.gguf", "cpu")])
+        self.assertTrue(backend.loaded_model.endswith("-cpu"))
+        self.assertEqual(set(engine.options), {"timestamps"})
 
     def test_vulkan_is_warmed_with_speech_and_used(self):
         engine = Engine(); backend = self.backend(engine)

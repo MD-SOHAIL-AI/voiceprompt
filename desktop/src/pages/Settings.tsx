@@ -313,7 +313,7 @@ export function SettingsPage() {
         <details className="settings-section">
           <summary>Advanced speech settings</summary>
           <div className="form-grid">
-            {select("nemotron_device", "Nemotron and Cohere run on", [
+            {select("nemotron_device", "Nemotron, Cohere and 110M run on", [
               ["vulkan", "Graphics (Vulkan)"],
               ["cpu", "Processor (CPU)"],
             ])}
@@ -344,7 +344,7 @@ export function SettingsPage() {
               ["auto", "Automatic"],
             ])}
             <Field label="Whisper beam size">{number("beam_size", 10)}</Field>
-            <Field label="CPU threads (Whisper, Parakeet, Cohere)">
+            <Field label="CPU threads (not Nemotron or Moonshine)">
               {number("cpu_threads", 12)}
             </Field>
             {select("capture_mode", "Windows audio system", [
@@ -361,7 +361,7 @@ export function SettingsPage() {
               "Keep this off unless it is faster and as accurate on this computer.",
             )}
           <p className="muted">
-            Moonshine, Parakeet, Nemotron and Cohere recognize English only.
+            Every engine except Whisper recognizes English only.
           </p>
         </details>
       </>

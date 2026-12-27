@@ -174,6 +174,16 @@ struct DesktopState {
     quitting: AtomicBool,
     anchor: Mutex<Option<island::Point>>,
     previous_focus: Mutex<isize>,
+    main_place: Mutex<Option<MainPlace>>,
+    opening: AtomicBool,
+}
+
+/// Where the main window was before it was put to rest.
+#[derive(Clone, Copy)]
+struct MainPlace {
+    position: tauri::PhysicalPosition<i32>,
+    size: tauri::PhysicalSize<u32>,
+    maximized: bool,
 }
 
 fn engine(state: &DesktopState) -> Result<Arc<Engine>, String> {
@@ -542,11 +552,29 @@ fn window_action(window: WebviewWindow, action: &str) -> Result<(), String> {
 }
 
 /// A hidden window does not tell WebView2 that nobody is looking. Saying so
-/// stops layout, painting and animation while the app waits in the tray.
+/// stops layout, painting and animation while the app waits in the tray, and
+/// lets it hand back what it only keeps to be faster.
 fn set_rendering(window: &WebviewWindow, visible: bool) {
     #[cfg(windows)]
     let _ = window.with_webview(move |webview| unsafe {
-        let _ = webview.controller().SetIsVisible(visible);
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core::Interface;
+        let controller = webview.controller();
+        let _ = controller.SetIsVisible(visible);
+        // Older WebView2 versions cannot be asked. They work as before.
+        if let Ok(page) = controller
+            .CoreWebView2()
+            .and_then(|page| page.cast::<ICoreWebView2_19>())
+        {
+            let _ = page.SetMemoryUsageTargetLevel(if visible {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            });
+        }
     });
     #[cfg(not(windows))]
     let _ = (window, visible);
@@ -585,21 +613,114 @@ fn hide_main(main: &WebviewWindow) {
     }
 }
 
-#[tauri::command]
-fn open_main(app: AppHandle, page: Option<String>) -> Result<(), String> {
-    let main = app
-        .get_webview_window("main")
-        .ok_or("Main window unavailable.")?;
-    set_rendering(&main, true);
+fn show_main(main: &WebviewWindow) -> Result<(), String> {
+    set_rendering(main, true);
     if main.is_minimized().unwrap_or(false) {
         let _ = main.unminimize();
     }
     main.show().map_err(|_| "Cannot open the app.")?;
     let _ = main.set_focus();
-    if let Some(page) = page {
-        let _ = app.emit_to("main", "navigate", json!({"page":page}));
-    }
     Ok(())
+}
+
+#[tauri::command]
+fn open_main(app: AppHandle, page: Option<String>) -> Result<(), String> {
+    if let Some(main) = app.get_webview_window("main") {
+        if show_main(&main).is_ok() {
+            if let Some(page) = page {
+                let _ = app.emit_to("main", "navigate", json!({"page":page}));
+            }
+            return Ok(());
+        }
+    }
+    let state = app.state::<DesktopState>();
+    if state.opening.swap(true, Ordering::AcqRel) {
+        return Ok(()); // A second click while the window is on its way.
+    }
+    let place = state.main_place.lock().ok().and_then(|place| *place);
+    let opener = app.clone();
+    // Building a window waits for the event loop, so it never happens on it.
+    thread::spawn(move || {
+        for _ in 0..20 {
+            if build_main(&opener, page.as_deref(), place).is_ok() {
+                break;
+            }
+            // The old window can still be closing.
+            thread::sleep(Duration::from_millis(100));
+        }
+        opener
+            .state::<DesktopState>()
+            .opening
+            .store(false, Ordering::Release);
+    });
+    Ok(())
+}
+
+/// The main window again, after rest_main took it down.
+fn build_main(app: &AppHandle, page: Option<&str>, place: Option<MainPlace>) -> Result<(), String> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .ok_or("Main window unavailable.")?;
+    let main = tauri::WebviewWindowBuilder::from_config(app, &config)
+        .map_err(|_| "Cannot open the app.")?
+        .visible(false)
+        .initialization_script(format!(
+            "window.voicepromptReopened = {};",
+            json!({ "page": page })
+        ))
+        .build()
+        .map_err(|_| "Cannot open the app.")?;
+    if let Some(place) = place {
+        // A display may be gone since. Then the window opens in the middle.
+        let reachable = main.available_monitors().is_ok_and(|monitors| {
+            monitors.iter().any(|monitor| {
+                let area = monitor.work_area();
+                let (x, y) = (place.position.x + 60, place.position.y + 10);
+                x >= area.position.x
+                    && y >= area.position.y
+                    && x < area.position.x + area.size.width as i32
+                    && y < area.position.y + area.size.height as i32
+            })
+        });
+        if reachable {
+            let _ = main.set_size(place.size);
+            let _ = main.set_position(place.position);
+        }
+        if place.maximized {
+            let _ = main.maximize();
+        }
+    }
+    show_main(&main)
+}
+
+/// The page asks for this after a while in the tray with nothing unsaved. The
+/// pill, the hotkey and reminders do not need it, and it is most of the
+/// memory a resting app would hold.
+#[tauri::command]
+fn rest_main(window: WebviewWindow, state: State<'_, DesktopState>) -> Result<(), String> {
+    if window.label() != "main" || window.is_visible().unwrap_or(true) {
+        return Err("The main window is in use.".into());
+    }
+    let maximized = window.is_maximized().unwrap_or(false);
+    if let (Ok(position), Ok(size), Ok(mut place)) = (
+        window.outer_position(),
+        window.inner_size(),
+        state.main_place.lock(),
+    ) {
+        *place = Some(MainPlace {
+            position,
+            size,
+            maximized,
+        });
+    }
+    window
+        .destroy()
+        .map_err(|_| "Cannot close the window.".into())
 }
 
 /// The hinted drawing for this display, not a shrunken large one.
@@ -1041,6 +1162,8 @@ pub fn run() {
             quitting: AtomicBool::new(false),
             anchor: Mutex::new(None),
             previous_focus: Mutex::new(0),
+            main_place: Mutex::new(None),
+            opening: AtomicBool::new(false),
         })
         .plugin(tauri_plugin_opener::init());
     if !smoke {
@@ -1178,6 +1301,7 @@ pub fn run() {
             restart_engine,
             window_action,
             open_main,
+            rest_main,
             open_link,
             island_view,
             island_status,

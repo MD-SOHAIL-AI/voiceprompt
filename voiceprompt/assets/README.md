@@ -16,6 +16,6 @@ Attribution: VoiceArena, **MonsoonASR Open ASR leaderboard, Indian English**, sa
 Stored as 16 kHz, mono, 16-bit PCM WAV; no speech content was edited.
 
 `nemotron-runtime-hashes.json` contains SHA-256 hashes of the binaries in NVIDIA's
-`nemo-speech-0.2.0-windows-x86_64-vulkan.zip`. The official archive SHA-256 is pinned
+`nemo-speech-0.4.0-windows-x86_64-vulkan.zip`. The official archive SHA-256 is pinned
 in `nemotron_assets.py`. Downloaded runtime licenses and documentation are retained
 beside the binaries in the user's local cache.

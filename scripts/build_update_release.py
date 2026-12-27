@@ -59,7 +59,7 @@ def main():
     if not smoke_path.is_file():
         raise ValueError("A passing frozen smoke report is required, including when repackaging a local stage.")
     smoke = json.loads(smoke_path.read_text(encoding="utf-8-sig"))
-    if smoke.get("error") or not smoke.get("tauri") or smoke.get("version") != version or len(smoke.get("workers", {})) != 5 or not smoke.get("rnnoise"):
+    if smoke.get("error") or not smoke.get("tauri") or smoke.get("version") != version or len(smoke.get("workers", {})) != 6 or not smoke.get("rnnoise"):
         raise ValueError("Frozen application and worker verification did not pass for this version.")
     manifest_path = stage / "build-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))

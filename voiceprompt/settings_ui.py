@@ -49,7 +49,7 @@ class SettingsWindow:
         page = pages["Dictation"]
         self._combo(page, "Hotkey", values["hotkey"], ["right_ctrl", "left_ctrl", "right_alt", "left_alt", "f8", "f9"], 0)
         self._combo(page, "Recording mode", values["recording_mode"], ["ptt", "toggle"], 1)
-        self._combo(page, "Speech engine", values["backend"], ["whisper", "nemotron", "cohere", "parakeet", "moonshine"], 2)
+        self._combo(page, "Speech engine", values["backend"], ["whisper", "nemotron", "cohere", "compact", "parakeet", "moonshine"], 2)
         self._combo(page, "Nemotron processing", values["nemotron_device"], ["vulkan", "cpu"], 3)
         self._combo(page, "Whisper model", values["model"], ["base.en", "tiny.en", "small.en", "Systran/faster-distil-whisper-small.en", "small", "base", "tiny"], 4)
         self._combo(page, "Moonshine model", values["streaming_model"], ["tiny", "small"], 5)

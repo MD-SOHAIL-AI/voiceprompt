@@ -20,12 +20,14 @@ def run_worker(handle: int):
     backend = None
     try:
         settings = connection.recv()
-        from voiceprompt.downloads import install_progress_reporting
+        from voiceprompt.downloads import install_hub_progress, set_reporter
         progress_lock = threading.Lock()
         def report(value):
             with progress_lock:
                 connection.send(("progress", value))
-        install_progress_reporting(report)
+        set_reporter(report)
+        if not getattr(settings, 'model_directory', ''):
+            install_hub_progress(report)  # A model chosen before the model library existed.
         if settings.backend == "nemotron":
             from voiceprompt.nemotron import NemotronTranscriber
             directory = getattr(settings, 'model_directory', '')
@@ -49,7 +51,7 @@ def run_worker(handle: int):
                         importlib.import_module("moonshine_voice.transcriber")
                     elif backend.backend_name == "whisper":
                         importlib.import_module("faster_whisper")
-                    elif backend.backend_name == "cohere":
+                    elif backend.backend_name in {"cohere", "compact"}:
                         importlib.import_module("transcribe_cpp").backends()
                     value = {"backend": backend.backend_name, "streaming": backend.streaming}
                 elif command == "options":
@@ -170,7 +172,7 @@ class ManagedTranscriber:
                     return value
                 raise RuntimeError("The speech worker stopped responding. Prepare the model again.")
             except (EOFError, BrokenPipeError, OSError) as exc:
-                if connection is self._connection and self.settings.backend == "cohere" and self.settings.nemotron_device == "vulkan":
+                if connection is self._connection and self.settings.backend in {"cohere", "compact"} and self.settings.nemotron_device == "vulkan":
                     # Nobody cancelled, so the graphics driver took the worker
                     # down. Use the CPU until the model or its device is changed.
                     self.settings.nemotron_device = "cpu"

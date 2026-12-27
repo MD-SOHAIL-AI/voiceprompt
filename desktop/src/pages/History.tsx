@@ -13,6 +13,7 @@ const sources: Record<string, string> = {
   parakeet: "Parakeet",
   nemotron: "Nemotron",
   cohere: "Cohere Nano",
+  compact: "Parakeet 110M",
 };
 export function HistoryPage() {
   const [query, setQuery] = useState(""),

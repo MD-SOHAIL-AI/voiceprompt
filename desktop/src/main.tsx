@@ -1,6 +1,4 @@
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import { Island } from "./components/Island";
 import "./styles.css";
 import { initializePreferences, isIsland } from "./lib/preferences";
 import { returnToPlace } from "./lib/rest";
@@ -8,6 +6,10 @@ import { returnToPlace } from "./lib/rest";
 initializePreferences();
 if (!isIsland) returnToPlace();
 document.documentElement.classList.toggle("island-document", isIsland);
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  isIsland ? <Island /> : <App />,
-);
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+// Each window loads only its own half, which keeps the one in the tray small.
+if (isIsland)
+  void import("./components/Island").then(({ Island }) =>
+    root.render(<Island />),
+  );
+else void import("./App").then(({ default: App }) => root.render(<App />));

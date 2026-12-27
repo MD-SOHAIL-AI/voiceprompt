@@ -102,8 +102,6 @@ class DesktopService:
                     "today": app.stats.snapshot() if getattr(app, "stats", None) else None,
                     "lastSaved": app.stats.last if getattr(app, "stats", None) else None,
                     "cloud": self.cloud_now(), "keyCheck": getattr(app, "key_check", None),
-                    "speechNote": str(getattr(app.transcriber, "fallback_reason", "") or "") if app.settings.speech_source != "cloud" else "",
-                    "comparison": app.comparison.public() if getattr(app, "comparison", None) else None,
                     "writtenBy": getattr(app, "written_by", ""),
                     "moment": app.stats.moment if getattr(app, "stats", None) else None,
                     "error": app.last_error, "detail": app.detail, "failedAudio": bool(app._failed_audio),
@@ -216,7 +214,7 @@ class DesktopService:
             return {"ok": True}
         if getattr(app, "_updating", False) and method not in {"runtime", "shutdown", "bootstrap"}:
             raise ValueError("VoicePrompt is closing to install an update.")
-        if os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR") and method in {"prepare", "models.compare", "microphone.check", "record.start", "record.retry", "record.retry_recent"}:
+        if os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR") and method in {"prepare", "microphone.check", "record.start", "record.retry", "record.retry_recent"}:
             raise ValueError("Microphone capture and speech preparation are disabled in an isolated verification profile.")
         if method == "bootstrap":
             sequence = self.writer.sequence
@@ -224,8 +222,6 @@ class DesktopService:
                     "planner": self.planner_snapshot(), "history": []}
         if method == "runtime": return self.runtime()
         if method == "prepare": app.preload_model()
-        elif method == "models.compare": app.compare_devices()
-        elif method == "models.compare.dismiss": app.dismiss_comparison()
         elif method == "microphone.check": app.check_microphone()
         elif method == "microphone.list":
             from voiceprompt.recorder import microphones

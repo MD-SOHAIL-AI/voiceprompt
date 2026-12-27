@@ -17,7 +17,7 @@ configuration is backed up at `%LOCALAPPDATA%\VoicePrompt\config.before-nemotron
 | --- | --- |
 | Speech engine | `nemotron` |
 | Model | NVIDIA Nemotron Speech Streaming English 0.6B, Q8_0 |
-| Runtime | NeMo-Speech.cpp 0.3.1, Windows x86_64 Vulkan (0.2.0 before VoicePrompt 2.0.1, 0.4.0 in 2.0.1 to 2.1.1) |
+| Runtime | NeMo-Speech.cpp 0.4.0, Windows x86_64 Vulkan (0.2.0 before VoicePrompt 2.0.1) |
 | Processing | Vulkan GPU 0, the laptop's integrated AMD Radeon |
 | Streaming context | Right context 6, 560 ms model chunks |
 | Audio delivery | 100 ms float32 blocks, mono 16 kHz |
@@ -30,7 +30,7 @@ configuration is backed up at `%LOCALAPPDATA%\VoicePrompt\config.before-nemotron
 [native runtime](https://github.com/NVIDIA/NeMo-Speech.cpp).
 
 The 560 ms value is the model's processing chunk, not a guaranteed end-to-end delay.
-The public-speech warmup's transcript is compared with the known one and discarded; each real recording receives a
+The public-speech warmup's transcript is discarded; each real recording receives a
 fresh stream. Dictionary replacements continue to apply after finalization. Recognition
 boosting is not enabled in the native decoder because it was not part of the measured preset.
 

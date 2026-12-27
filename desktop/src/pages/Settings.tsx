@@ -28,7 +28,6 @@ import { HotkeyField } from "../components/HotkeyField";
 import { AppearanceSettings } from "../components/AppearanceSettings";
 import { version as appVersion } from "../../package.json";
 import { Updates } from "../components/Updates";
-import { DeviceCompare } from "../components/DeviceCompare";
 import { ModelLibrary } from "../components/ModelLibrary";
 import { useUnsavedChanges } from "../lib/updates";
 import { PromptMode, VoiceChoice } from "../components/Cloud";
@@ -260,18 +259,6 @@ export function SettingsPage() {
   };
   const localModels = () => (
     <>
-      {["nemotron", "cohere", "compact"].includes(saved.backend) && (
-        <Group
-          title="Processor or graphics"
-          hint="Graphics is usually faster. VoicePrompt checks that yours writes the right words, and uses the processor if it doesn't."
-        >
-          {select("nemotron_device", "The model runs on", [
-            ["vulkan", "Graphics (Vulkan)"],
-            ["cpu", "Processor (CPU)"],
-          ])}
-          <DeviceCompare />
-        </Group>
-      )}
       <Group title="Memory">
         {toggle(
           "preload_model",
@@ -294,6 +281,10 @@ export function SettingsPage() {
       <details className="settings-section">
         <summary>Advanced speech settings</summary>
         <div className="form-grid">
+          {select("nemotron_device", "Nemotron, Cohere and 110M run on", [
+            ["vulkan", "Graphics (Vulkan)"],
+            ["cpu", "Processor (CPU)"],
+          ])}
           {select("device", "Whisper runs on", [
             ["cpu", "Processor (CPU)"],
             ["cuda", "NVIDIA graphics (CUDA)"],

@@ -13,7 +13,6 @@ from pathlib import Path
 
 import numpy as np
 
-from voiceprompt import graphics
 from voiceprompt.resources import release_loading_memory
 
 
@@ -103,8 +102,6 @@ class CohereTranscriber:
             try:
                 self._load("vulkan", speech)
                 return
-            except graphics.GraphicsMistakes:
-                raise  # The app tries a more careful way first.
             except Exception as exc:
                 # No Vulkan device, not enough graphics memory, or a driver that
                 # returns wrong text. The CPU gives the same transcript.
@@ -121,10 +118,7 @@ class CohereTranscriber:
             release_loading_memory()
             # Real speech compiles the graphics kernels before the first
             # dictation and proves that this driver computes correct results.
-            said = self._decode(speech)
-            if device == "vulkan":
-                graphics.check(self.backend_name, said)
-            heard = set(re.findall(r"[a-z]+", said.casefold()))
+            heard = set(re.findall(r"[a-z]+", self._decode(speech).casefold()))
             if len(WARMUP_WORDS & heard) < 3:
                 raise RuntimeError(f"Speech recognition on {device} returned an incorrect warmup result.")
         except Exception:

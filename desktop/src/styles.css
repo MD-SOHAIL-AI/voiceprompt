@@ -946,9 +946,9 @@ summary {
 .places::before {
   content: "";
   position: absolute;
+  /* No left: the plate starts where the first button does. */
   top: 0;
   bottom: 0;
-  left: 0;
   width: var(--wide, 0);
   border-radius: var(--radius);
   background: var(--primary);

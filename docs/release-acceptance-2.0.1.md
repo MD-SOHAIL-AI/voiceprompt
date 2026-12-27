@@ -47,7 +47,7 @@ Canary 180M (drops words).
 
 ## The app without a speech model
 
-Every process, WebView2 included, measured the same way on a computer without a graphics
+Every process, WebView2 included, by `scripts/measure_memory.ps1` on a computer without a graphics
 card. "Reserved" is committed private memory.
 
 | State | 0.8.0 | 2.0.0 | Now |

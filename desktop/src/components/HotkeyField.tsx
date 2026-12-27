@@ -15,7 +15,7 @@ export function HotkeyField({
   role,
   label,
   hint,
-  value,
+  value: saved,
 }: {
   role: HotkeyRole;
   label: string;
@@ -25,6 +25,10 @@ export function HotkeyField({
   const action = useAction(),
     capture = useRuntime("hotkeyCapture"),
     recording = useApp((s) => s.runtime?.recording ?? false);
+  // The engine confirms a moment later. Show the new key straight away.
+  const [kept, setKept] = useState<string | null>(null);
+  useEffect(() => setKept(null), [saved]);
+  const value = kept ?? saved;
   const [mine, setMine] = useState(false),
     [offer, setOffer] = useState({ value: "", warning: "" });
   const button = useRef<HTMLButtonElement>(null),
@@ -33,7 +37,8 @@ export function HotkeyField({
   const listening = mine && capture?.state === "listening";
   const save = async (keys: string) => {
     setOffer({ value: "", warning: "" });
-    await action.run("settings.save", { settings: { [role]: keys } });
+    if (await action.run("settings.save", { settings: { [role]: keys } }))
+      setKept(keys);
   };
   const stop = () => {
     if (!mine) return;

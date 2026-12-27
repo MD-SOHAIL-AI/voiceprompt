@@ -11,47 +11,9 @@ import {
   type Words,
 } from "../lib/backup";
 import { plural } from "../lib/format";
+import { saveFile } from "../lib/save";
 import { notify } from "../store";
 import { Button } from "./ui";
-
-type SaveFile = (options: {
-  suggestedName: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<{
-  createWritable(): Promise<{
-    write(text: string): Promise<void>;
-    close(): Promise<void>;
-  }>;
-}>;
-
-async function saveFile(text: string) {
-  const name = backupName();
-  const pick = (window as unknown as { showSaveFilePicker?: SaveFile })
-    .showSaveFilePicker;
-  if (pick) {
-    const file = await pick({
-      suggestedName: name,
-      types: [
-        {
-          description: "VoicePrompt backup",
-          accept: { "application/json": [".json"] },
-        },
-      ],
-    });
-    const out = await file.createWritable();
-    await out.write(text);
-    await out.close();
-    return "Backup saved.";
-  }
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([text], { type: "application/json" }),
-  );
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-  return "Backup saved in your Downloads folder.";
-}
 
 /** Shortcuts and dictionary words out to a file, and back in from one. */
 export function Backup({
@@ -68,10 +30,14 @@ export function Backup({
   async function save() {
     setProblem("");
     try {
-      notify(await saveFile(writeBackup(words)));
-    } catch (error) {
-      if ((error as Error).name !== "AbortError")
-        setProblem("The backup could not be saved there. Try another folder.");
+      const done = await saveFile(
+        backupName(),
+        "VoicePrompt backup",
+        new Blob([writeBackup(words)], { type: "application/json" }),
+      );
+      if (done) notify(done);
+    } catch {
+      setProblem("The backup could not be saved there. Try another folder.");
     }
   }
   async function read(file: File | undefined) {

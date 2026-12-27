@@ -1,6 +1,7 @@
 export const pages = [
   "Dictation",
   "History",
+  "Voiceprint",
   "Tasks",
   "Focus timer",
   "Alarms",
@@ -128,7 +129,22 @@ export interface Runtime {
   download: Record<string, unknown>;
   runtimeInfo: string;
   plannerError: string;
-  today?: { words: number; recordings: number; seconds: number };
+  today?: {
+    words: number;
+    recordings: number;
+    seconds: number;
+    streak?: number;
+    streakToday?: boolean;
+  };
+  /** What the last dictation came to. */
+  lastSaved?: {
+    id: string;
+    words: number;
+    seconds: number;
+    saved: number;
+  } | null;
+  /** A milestone that the last dictation reached. */
+  moment?: { id: string; kind: string; title: string; detail: string } | null;
 }
 export interface Task {
   id: string;

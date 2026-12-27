@@ -645,7 +645,7 @@ class ApplicationTests(unittest.TestCase):
         with patch.object(DictationSession, "run", return_value=("three little words", 1.5)):
             self.app.start_recording()
             self.wait_idle()
-        self.assertEqual(self.app.usage.snapshot(), {"words": 3, "recordings": 1, "seconds": 1.5})
+        self.assertEqual(self.app.stats.snapshot(), {"words": 3, "recordings": 1, "seconds": 1.5, "streak": 1, "streakToday": True})
 
     def test_nemotron_device_change_reloads_and_warms_the_backend(self):
         self.app.settings = replace(self.app.settings, backend="nemotron", nemotron_device="vulkan")

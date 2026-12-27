@@ -497,6 +497,8 @@ fn interface_command(method: &str) -> bool {
             | "clipboard.restore"
             | "settings.save"
             | "sound.preview"
+            | "stats.summary"
+            | "stats.clear"
             | "privacy.retire_credentials"
             | "configuration.recover"
             | "history.list"

@@ -96,7 +96,9 @@ class DesktopService:
                     "credentialWarning": getattr(app, "credential_warning", ""),
                     "desiredSettingsRevision": getattr(app, "_settings_revision", 0),
                     "appliedSettingsRevision": getattr(app, "_applied_settings_revision", 0),
-                    "today": app.usage.snapshot() if getattr(app, "usage", None) else None,
+                    "today": app.stats.snapshot() if getattr(app, "stats", None) else None,
+                    "lastSaved": app.stats.last if getattr(app, "stats", None) else None,
+                    "moment": app.stats.moment if getattr(app, "stats", None) else None,
                     "error": app.last_error, "detail": app.detail, "failedAudio": bool(app._failed_audio),
                     "recording": bool(app.recorder.is_recording), "insertionStatus": getattr(app, "insertion_status", "none"),
                     "insertionReason": getattr(app, "insertion_reason", ""),
@@ -242,6 +244,10 @@ class DesktopService:
             if app._working: raise ValueError("Finish recording before previewing a sound.")
             if params.get("cue") not in {"start", "stop"}: raise ValueError("Choose a recording sound.")
             app.sounds.play(params["cue"])
+        elif method == "stats.summary":
+            return app.stats.summary()
+        elif method == "stats.clear":
+            app.stats.clear()
         elif method == "privacy.retire_credentials":
             from voiceprompt.credentials import retire_cloud_credentials
             app.credential_warning = retire_cloud_credentials()

@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 from voiceprompt.cleanup import clean_transcript, remove_fillers, spoken_breaks
 from voiceprompt.replacements import apply_replacements
-from voiceprompt.usage import DailyUsage
 
 
 class ReplacementTests(unittest.TestCase):
@@ -61,27 +60,6 @@ class CleanupTests(unittest.TestCase):
     def test_the_dictionary_has_the_last_word(self):
         settings = SimpleNamespace(remove_fillers=True, spoken_line_breaks=True, language="en", replacements={"g mini": "Gemini"})
         self.assertEqual(clean_transcript("Um, ask g mini new line now", settings), "Ask Gemini\nNow")
-
-
-class UsageTests(unittest.TestCase):
-    def test_totals_survive_a_restart_and_reset_the_next_day(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path, today = Path(directory) / "usage.json", date(2026, 12, 26)
-            usage = DailyUsage(path, today=lambda: today)
-            usage.add("three little words", 2.5)
-            usage.add("two more", 1.5)
-            again = DailyUsage(path, today=lambda: today)
-            self.assertEqual(again.snapshot(), {"words": 5, "recordings": 2, "seconds": 4.0})
-            self.assertNotIn("little", path.read_text())
-            today = date(2026, 12, 27)
-            self.assertEqual(again.snapshot(), {"words": 0, "recordings": 0, "seconds": 0.0})
-
-    def test_a_damaged_file_starts_again(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "usage.json"
-            for damage in ("{", "[]", '{"date": 4}'):
-                path.write_text(damage)
-                self.assertEqual(DailyUsage(path).snapshot()["words"], 0)
 
 
 if __name__ == "__main__":

@@ -54,8 +54,8 @@ export function untilText(seconds: number) {
 }
 export const wordCount = (text: string) =>
   text.trim() ? text.trim().split(/\s+/).length : 0;
-export const plural = (count: number, word: string) =>
-  `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count: number, word: string, many = `${word}s`) =>
+  `${count.toLocaleString()} ${count === 1 ? word : many}`;
 export function engineName(settings: {
   backend: string;
   model: string;

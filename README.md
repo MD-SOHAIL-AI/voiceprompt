@@ -67,7 +67,7 @@ that type saved text, and a writing style for code tools, chats, email and
 everything else. With VoicePrompt itself in front, you can say "add a task", "start
 a 25 minute timer", "set an alarm for 7 30 am" or "open history"; dictation into
 any other app is never read as a command. The home screen counts today's
-words. That is three numbers in `usage.json` on this computer, and never text.
+words. That is counts in `days.json` on this computer, and never text.
 
 1. Open **Settings → Models**, download a model, then choose **Use model**. Choose a microphone and use **Check microphone**.
 2. Wait for **Ready**.

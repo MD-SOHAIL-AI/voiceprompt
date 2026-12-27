@@ -1,6 +1,7 @@
 /** Explicit, in-memory design preview. Never used by the native application. */
 import type { Bootstrap, HubSnapshot, Notice, Settings, Timer } from "../types";
 import { hotkeyName } from "./format";
+import { dayIndex, type Summary, type VoiceDay } from "./voiceprint";
 import bundledModels from "../../../voiceprompt/assets/model-catalog.json";
 const now = () => Date.now() / 1000;
 const id = () => crypto.randomUUID();
@@ -228,7 +229,13 @@ function fillSamples() {
     contest("leetcode", "LeetCode Weekly Contest", day + 9 * hour, 1.5),
     contest("codeforces", "Educational Codeforces Round", 3 * day, 2),
   );
-  value.runtime.today = { words: 1284, recordings: 23, seconds: 512 };
+  value.runtime.today = {
+    words: 1284,
+    recordings: 23,
+    seconds: 512,
+    streak: 12,
+    streakToday: true,
+  };
 }
 if (state === "transcribing") {
   value.runtime.status = "transcribing";
@@ -404,6 +411,103 @@ function snapshot() {
   value.planner = planner;
   return structuredClone(planner);
 }
+let clearedStats = false;
+/** Invented days: a year with ?full, one day with ?days=1, and so on. */
+function sampleSummary(): Summary {
+  const query = new URLSearchParams(location.search);
+  const today = Math.floor((Date.now() / 1000 + 19800) / 86400);
+  const count = clearedStats
+    ? 0
+    : Number(query.get("days") ?? (query.has("full") ? 365 : 9));
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const iso = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10);
+  const apps = ["VS Code", "WhatsApp", "Chrome", "Slack", "Word"];
+  const days: VoiceDay[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const day = today - i,
+      weekend = [0, 6].includes(new Date(day * 864e5).getUTCDay());
+    const season = 0.55 + 0.45 * Math.sin(i / 23) + 0.25 * Math.sin(i / 7.3);
+    const roll = random();
+    if (i && (roll < (weekend ? 0.42 : 0.1) || (i > 118 && i < 131))) continue;
+    const words = i
+      ? Math.round(
+          (90 + 900 * Math.max(0.05, season) * random()) *
+            (weekend ? 0.5 : 1) *
+            (random() > 0.95 ? 2.1 : 1),
+        )
+      : (value.runtime.today?.words ?? 420);
+    const shape = Array.from({ length: 24 }, (_, hour) =>
+      hour < 8 || hour > 23
+        ? 0
+        : Math.max(0, random() * Math.exp(-((hour - 15) ** 2) / 34) - 0.12),
+    );
+    const sum = shape.reduce((a, b) => a + b, 0) || 1;
+    days.push({
+      date: iso(day),
+      words,
+      seconds: words / 2.4,
+      recordings: Math.max(1, Math.round(words / 45)),
+      hours: shape.map((part) => Math.round((part / sum) * words)),
+      app: apps[Math.floor(random() * apps.length)],
+      use: {},
+    });
+  }
+  const runs: [string, string, number][] = [];
+  let from = -1,
+    last = -9,
+    length = 0;
+  const close = () => {
+    if (length > 1) runs.push([iso(from), iso(last), length]);
+  };
+  for (const { date } of days) {
+    const day = dayIndex(date);
+    if (day - last > 2) {
+      close();
+      from = day;
+      length = 0;
+    }
+    last = day;
+    length++;
+  }
+  close();
+  const best = days.reduce<VoiceDay | null>(
+    (top, day) => (!top || day.words > top.words ? day : top),
+    null,
+  );
+  const week = [820, 1310, 640, 0, 1760, 210, 0];
+  return {
+    today: iso(today),
+    days,
+    streak: {
+      current: length,
+      best: Math.max(length, ...runs.map((run) => run[2])),
+      runs,
+      since: runs.at(-1)?.[0] ?? "",
+      restsLeft: 1,
+      today: days.length > 0,
+    },
+    typingSpeed: 40,
+    best: best && { date: best.date, words: best.words },
+    longest: days.length ? 212 : 0,
+    recap:
+      count > 20
+        ? {
+            monday: iso(
+              today - ((new Date(today * 864e5).getUTCDay() + 6) % 7) - 7,
+            ),
+            words: week,
+            total: 4740,
+            before: 4110,
+            saved: 4900,
+            seconds: 1900,
+            days: 5,
+            app: "VS Code",
+          }
+        : null,
+    use: {},
+  };
+}
 /** The engine reads real keys. This follows the page's own keys instead. */
 let stopListening = () => {};
 function listenForKeys() {
@@ -432,9 +536,10 @@ function listenForKeys() {
       event.metaKey && "win",
     ].filter(Boolean) as string[];
     const key = names[event.key] ?? event.key.toLowerCase();
-    capture.problem = "";
     capture.keys = held.join("+");
-    if (event.type === "keyup" || held.includes(key)) return;
+    if (event.type === "keyup") return;
+    capture.problem = "";
+    if (held.includes(key)) return;
     if (key === "escape") {
       capture.state = "cancelled";
       return;
@@ -538,6 +643,11 @@ export async function previewRequest(
   }
   if (method === "dictation.correct") {
     value.runtime.latestText = String(p.text);
+    return { ok: true };
+  }
+  if (method === "stats.summary") return sampleSummary();
+  if (method === "stats.clear") {
+    clearedStats = true;
     return { ok: true };
   }
   if (method === "hotkey.capture") {

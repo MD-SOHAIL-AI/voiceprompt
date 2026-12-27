@@ -2911,7 +2911,7 @@ details.settings-section > * + * {
   display: grid;
   gap: 12px;
   align-content: start;
-  min-height: 290px;
+  min-height: min(290px, 100vh - 330px);
 }
 .setup-body h3 {
   font-size: 24px;
@@ -2957,6 +2957,11 @@ details.settings-section > * + * {
   font-size: 15px;
 }
 .setup-foot {
+  position: sticky;
+  bottom: -24px;
+  margin-inline: -24px;
+  padding: 14px 24px 24px;
+  background: var(--surface);
   display: flex;
   justify-content: space-between;
   margin-top: 18px;
@@ -3618,5 +3623,248 @@ details.settings-section > * + * {
   .switch,
   .segments {
     border: 1px solid;
+  }
+}
+
+/* Voiceprint: every day of talking, drawn as one wave */
+.voiceprint {
+  display: grid;
+  gap: 18px;
+}
+.voiceprint .page-heading {
+  margin-bottom: 0;
+}
+.wave {
+  position: relative;
+  height: clamp(210px, 36vh, 360px);
+  margin-inline: calc(var(--side) * -1 + 8px);
+  border-radius: var(--radius);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.wave canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wave-tip,
+.wave-count {
+  position: absolute;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  opacity: 0;
+  text-align: center;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+.wave-tip {
+  padding: 4px 11px 5px;
+  border-radius: calc(var(--radius) + 1px);
+  background: var(--text);
+  color: var(--background);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.wave-count {
+  top: 6px;
+  right: 0;
+  color: var(--muted);
+}
+.wave-count strong {
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 34px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.day-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 40px;
+}
+.day-facts h2 {
+  font-size: 19px;
+}
+.day-facts p {
+  flex: 1 1 260px;
+  max-width: 68ch;
+}
+.figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px 40px;
+  align-items: start;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.streak {
+  display: grid;
+  gap: 16px;
+}
+.streak-count {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.streak-count strong {
+  font-family: var(--display);
+  font-size: 74px;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+.streak-count span {
+  display: grid;
+  font-size: 17px;
+  font-weight: 650;
+}
+.streak-count small {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 450;
+}
+/* The same line of light as in the wave: it runs on through a rest day. */
+.streak ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  max-width: 330px;
+}
+.streak li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.streak li + li::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+.streak li i {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--accent);
+  border-radius: min(14px, var(--radius) * 2);
+  background: var(--background);
+}
+.streak li.spoke i {
+  background: var(--accent);
+}
+.streak li.rest i {
+  scale: 0.5;
+}
+.streak li.open i {
+  border-style: dashed;
+}
+.totals {
+  display: grid;
+  gap: 2px;
+}
+.totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+}
+.totals > div + div {
+  border-top: 1px solid var(--border);
+}
+.totals dt {
+  color: var(--muted);
+}
+.totals dd {
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.totals button {
+  text-decoration: underline;
+  text-decoration-color: var(--button-border);
+  text-underline-offset: 4px;
+}
+.recap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding: 18px 20px 14px;
+  border-radius: var(--radius-large);
+  background: var(--surface);
+}
+.recap > div {
+  align-self: center;
+  max-width: 52ch;
+}
+.recap h2 {
+  margin-bottom: 4px;
+  font-size: 17px;
+}
+.recap ol {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+}
+.recap li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.recap li i {
+  width: 15px;
+  border-radius: min(5px, var(--radius));
+  background: var(--button-border);
+  animation: grow 0.6s var(--ease) backwards;
+  transform-origin: bottom;
+}
+.recap li.best i {
+  background: var(--accent);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.cloud-use h2 {
+  margin-bottom: 6px;
+  font-size: 17px;
+}
+.voiceprint table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.voiceprint :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 450;
+}
+.voiceprint thead th {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.voiceprint tbody th {
+  font-weight: 600;
+}
+.day-table .button-row {
+  margin: 14px 0 8px;
+}
+@media (max-width: 860px) {
+  .figures {
+    grid-template-columns: 1fr;
   }
 }

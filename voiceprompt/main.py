@@ -23,7 +23,7 @@ from voiceprompt.recorder import PushToTalkRecorder, RecorderConfig
 from voiceprompt.cleanup import clean_transcript
 from voiceprompt.commands import Outcome, run_command
 from voiceprompt.session import DictationSession, IncompleteRecording
-from voiceprompt.usage import DailyUsage
+from voiceprompt.stats import Stats
 from voiceprompt.startup import set_startup, startup_enabled
 from voiceprompt.backend_process import create_managed_transcriber as create_transcriber
 from voiceprompt.ui import FloatingPill, TrayApp
@@ -110,7 +110,11 @@ class VoicePromptApp:
             self.latest_text = self._repeat_text = self.history.last()
         except (OSError, ValueError):
             self.storage_warning = "History could not be read. Its original file has been kept; voice typing is still available."
-        self.usage = DailyUsage(config_dir() / "usage.json")
+        self.stats = Stats(config_dir() / "days.json")
+        try:
+            self.stats.load(self.history.load())
+        except (OSError, ValueError):
+            self.stats.load()
         self.diagnostics = Diagnostics(config_dir())
         self.hotkey = self._new_hotkey(self.settings)
         self.capture = KeyCapture(in_front=lambda: is_voiceprompt_window(foreground_window()),
@@ -511,7 +515,7 @@ class VoicePromptApp:
                     self.spoken_text, self.changed_by = shaped.spoken, shaped.changed_by
                     self._recent_audio = session.audio_queue.retained() or None
                     self._save_history(text, duration, source, session.target["name"])
-                    self.usage.add(text, duration)
+                    self.stats.add(text, duration, session.target["name"])
             if text.strip() and settings.paste_injection:
                 self.detail = "Release the recording key and any modifiers to finish pasting."
                 paste_deadline = time.monotonic() + 2.0
@@ -739,7 +743,7 @@ class VoicePromptApp:
                         self._save_history(text, duration, self.transcriber.backend_name, session.target["name"])
                         if chunks is not self._recent_audio:
                             # Recognizing the same words again is not more dictation.
-                            self.usage.add(text, duration)
+                            self.stats.add(text, duration, session.target["name"])
                         self._failed_audio = None
                         self._recent_audio = chunks
                     self.detail = "Recording recovered. Use Copy to insert the text." if text.strip() else "No speech recognized. Your recording is still available to retry or discard."

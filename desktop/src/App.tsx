@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
+  AudioWaveform,
   History,
   House,
   Minus,
@@ -21,6 +22,7 @@ import { HomePage } from "./pages/Home";
 import { Onboarding } from "./pages/Onboarding";
 import { HistoryPage } from "./pages/History";
 import { TasksPage, FocusPage, AlarmsPage } from "./pages/Planner";
+import { VoiceprintPage } from "./pages/Voiceprint";
 import { ContestsPage } from "./pages/Contests";
 import { SettingsPage } from "./pages/Settings";
 import { NotificationList } from "./components/Notifications";
@@ -31,6 +33,7 @@ import { useRest } from "./lib/rest";
 const views: Record<Page, () => React.ReactNode> = {
   Dictation: HomePage,
   History: HistoryPage,
+  Voiceprint: VoiceprintPage,
   Tasks: TasksPage,
   "Focus timer": FocusPage,
   Alarms: AlarmsPage,
@@ -40,6 +43,7 @@ const views: Record<Page, () => React.ReactNode> = {
 const places = [
   { name: "Home", Icon: House, pages: ["Dictation"] },
   { name: "History", Icon: History, pages: ["History"] },
+  { name: "Voiceprint", Icon: AudioWaveform, pages: ["Voiceprint"] },
   { name: "Timers", Icon: Timer, pages: timerPages },
   { name: "Settings", Icon: SettingsIcon, pages: ["Settings"] },
 ] as const satisfies {

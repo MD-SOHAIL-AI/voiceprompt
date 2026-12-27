@@ -41,7 +41,11 @@ def clips(kind):
         with wave.open(str(w)) as f: wavs.append((w, f.getnframes() / f.getframerate()))
     random.Random(7).shuffle(wavs)
     long = [w for w, d in wavs if 4 <= d <= 20]
+    if kind == "talks": return [Group(long[i:i + 4]) for i in range(0, 160, 4)]
     return {"main": long[:100], "more": long[100:200], "short": [w for w, d in wavs if d < 4]}[kind]
+
+class Group:
+    def __init__(self, group): self.group = group
 
 def load(w):
     with wave.open(str(w)) as f:
@@ -61,6 +65,11 @@ class Nemo:
     def __init__(self, version, weights):
         import voiceprompt.nemotron as n
         n.runtime_directory = lambda: nemo_runtime(version)
+        real = n.c.CDLL
+        def library(path, *a, **k):
+            found = sorted(Path(path).parent.glob("nemo_speech_asr_c*.dll")) if "nemo_speech_asr_c" in str(path) else []
+            return real(str(found[0]) if found else path, *a, **k)
+        n.c.CDLL = library
         self.t = n.NemotronTranscriber("cpu", str(weights))
     def preload(self): self.t.preload()
     def run(self, x):
@@ -89,12 +98,34 @@ class Tcpp:
             p = getattr(e, "partial_result", None); text = p.text if p else ""
         return text, time.perf_counter() - a
 
+def trim():
+    k = c.WinDLL("kernel32"); k.GetCurrentProcess.restype = c.c_void_p
+    f = k.SetProcessWorkingSetSize; f.argtypes = [c.c_void_p, c.c_size_t, c.c_size_t]
+    return f(k.GetCurrentProcess(), c.c_size_t(-1).value, c.c_size_t(-1).value)
+
+class App:
+    """The app's own Nano wrapper, fed like a microphone."""
+    def __init__(self, folder, style):
+        import voiceprompt.cohere as k
+        self.t = k.CohereTranscriber("cpu", 4, str(folder)); self.style = style
+    def preload(self):
+        self.t.preload()
+        run = self.t._session.run
+        class S:
+            def run(_, x, **o): return run(x, **{**o, "transcript_style": self.style})
+            def close(_): pass
+        self.t._session = S()
+    run = Nemo.run
+
 NEMO_Q8 = "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b/resolve/{}/nemotron-speech-streaming-en-0.6b.q8_0.gguf"
 def make(name):
     kind, *rest = name.split("@")
     if kind == "nemo":
         rev = rest[1] if len(rest) > 1 else "ebe59e5a817142986528bbbee5dba8db7b38ed50"
         return Nemo(rest[0], fetch(NEMO_Q8.format(rev), WORK / f"nemotron-{rev[:8]}.gguf"))
+    if kind == "app":
+        f = fetch(HC.format("cohere-transcribe-2.0-nano", "Q4_K_M"), WORK / "cohere-transcribe-2.0-nano-Q4_K_M.gguf")
+        return App(WORK, rest[0])
     model, quant = rest[0], rest[1]
     return Tcpp(fetch(HC.format(model, quant), WORK / f"{model}-{quant}.gguf"), int(rest[2]) if len(rest) > 2 else None)
 
@@ -103,14 +134,21 @@ def child(name):
     e = make(name)
     import re
     t = time.perf_counter(); e.preload(); out["load_s"] = round(time.perf_counter() - t, 2)
-    e.run(load(clips("main")[0])); out["loaded"] = memory()
-    for kind in ("main", "more", "short"):
+    x = load(clips("main")[0])
+    e.run(x); out["loaded"] = memory(); e.run(x)
+    out["finish_before_trim"] = round(1000 * e.run(x)[1])
+    trim(); out["trimmed"] = memory()
+    a = time.perf_counter(); f = e.run(x)[1]; out["finish_after_trim"] = [round(1000 * f), round(1000 * (time.perf_counter() - a))]
+    e.run(x); out["after_trim"] = memory(); out["finish_later"] = round(1000 * e.run(x)[1])
+    kinds = tuple(os.environ.get("KINDS", "main more short").split())
+    for kind in kinds:
         rows, sec, work, fin = [], 0, 0, []
         for w in clips(kind):
-            x = load(w); a = time.perf_counter()
+            x = np.concatenate([v for p in w.group for v in (load(p), np.zeros(8000, np.float32))]) if isinstance(w, Group) else load(w)
+            a = time.perf_counter()
             try: text, f = e.run(x)
             except Exception as ex: text, f = "", 0; out.setdefault("errors", []).append(repr(ex)[:200])
-            work += time.perf_counter() - a; sec += len(x) / 16000; fin.append(f); rows.append((w.stem[:12], text))
+            work += time.perf_counter() - a; sec += len(x) / 16000; fin.append(f); rows.append(("+".join(p.stem[:12] for p in w.group) if isinstance(w, Group) else w.stem[:12], text))
         out[kind] = {"rtf": round(work / sec, 4), "finish_ms": round(1000 * float(np.median(fin))), "finish_p90": round(1000 * float(np.percentile(fin, 90))), "rows": rows}
         out["mem_" + kind] = memory()
     print("RESULT " + base64.b64encode(gzip.compress(json.dumps(out).encode())).decode(), flush=True)

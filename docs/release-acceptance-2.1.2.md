@@ -24,7 +24,10 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
   whose symptom is wrong text.
 - Version 0.3.1 has the graphics code of 0.2.0 with the later fixes for the first words and
   for memory. On hosted computers it wrote the same words as 0.4.0 on the processor and on a
-  software Vulkan device.
+  software Vulkan device in 12 clips.
+- On a hosted Windows processor, 530 clips came out the same with 0.3.1 and 0.4.0 but for 11,
+  and 0.4.0 needed about a fifth less time. So the processor keeps 0.4.0, and only the
+  graphics chip uses 0.3.1.
 
 This is strong evidence and not proof: no hosted computer has a Radeon chip, so the wrong
 words themselves were never reproduced. The check at every load and the test in Settings
@@ -44,6 +47,13 @@ voice while it is spoken.
 | 230 ms | 20 s | 2.32 s | 0.66 s | 2.06 s |
 
 A provider's own thinking time comes on top and is outside VoicePrompt's control.
+
+## Dependency audit
+
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), published on
+27 December 2026, is a denial of service in `zbus`, a D-Bus library for Linux. Two Tauri plugins
+list it for Linux only and accept no fixed version yet. `scripts/audit_rust.ps1` leaves out this
+one notice, and only while `cargo tree` shows that the Windows app is built without `zbus`.
 
 ## Outstanding device acceptance
 

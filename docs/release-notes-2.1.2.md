@@ -8,20 +8,21 @@ scene is drawn in full sharpness.
 Open **Settings → App → Check for updates**, choose **Update now**, then select
 **Restart to update**. New installations use **VoicePrompt-Setup-2.1.2-x64.exe**
 from this release. Your settings, chosen model, history, dictionary, tasks,
-timers, alarms and downloaded models are kept. Nemotron fetches a 22 MB speech engine
-the first time it starts.
+timers, alarms and downloaded models are kept. Nemotron on the graphics chip fetches a
+22 MB speech engine the first time it starts.
 
 ## The right words from your graphics chip
 
 - **The speech engine is changed.** Version 2.0.1 brought an engine whose graphics code
-  mistakes some older AMD Radeon chips for another kind. Nemotron now runs on the release
-  before it, with the graphics code that was accurate in October, and it keeps the fixes for
-  the first words and for memory.
+  mistakes some older AMD Radeon chips for another kind. On the graphics chip Nemotron now
+  uses the release before it, with the graphics code that was accurate in October, and it
+  keeps the fixes for the first words and for memory. The processor keeps the newer engine,
+  which is faster there.
 - **The app checks your chip.** Each time a model loads on the graphics chip, it reads one
   known recording. If the words are wrong, VoicePrompt uses the chip in a more careful way,
   and the processor if that isn't enough. It remembers the answer until your graphics driver
   or the engine changes.
-- **Test both on this laptop** in **Settings → Models**. The processor and the graphics chip
+- **Test both on this computer** in **Settings → Models**. The processor and the graphics chip
   read your last recording, and you see both texts, the time each took and the words that
   differ. Nothing leaves your computer.
 

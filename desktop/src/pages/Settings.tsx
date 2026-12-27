@@ -583,7 +583,9 @@ export function SettingsPage() {
           <Mark size={52} />
           <div>
             <h2>VoicePrompt {appVersion.split(".", 2).join(".")}</h2>
-            <p className="muted">Speech and text stay on this computer.</p>
+            <p className="muted">
+              Version {appVersion}. Speech and text stay on this computer.
+            </p>
           </div>
           <Button
             disabled={action.pending}

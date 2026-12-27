@@ -202,7 +202,10 @@ async function expand(tab) {
         }),
       ).toBeVisible();
       await expect(
-        main.getByText(`Installed version ${appVersion}`),
+        main.getByText(
+          `Version ${appVersion}. Speech and text stay on this computer.`,
+          { exact: true },
+        ),
       ).toBeVisible();
       report.checks.push(
         "Settings displays the installed release version from build metadata",

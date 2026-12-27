@@ -129,17 +129,48 @@ def make(name):
     model, quant = rest[0], rest[1]
     return Tcpp(fetch(HC.format(model, quant), WORK / f"{model}-{quant}.gguf"), int(rest[2]) if len(rest) > 2 else None)
 
-def child(name):
+class Ship:
+    """The app's own code, as it was (old) or as it will be (new)."""
+    def __init__(self, tree, model):
+        root = str(ROOT / "new") if tree == "new" else str(ROOT)
+        sys.path.insert(0, root)
+        if model == "nemotron":
+            self.t = Nemo("0.4.0" if tree == "new" else "0.2.0", fetch(NEMO_Q8.format("ebe59e5a817142986528bbbee5dba8db7b38ed50"), WORK / "nemotron-ebe59e5a.gguf")).t
+        else:
+            import voiceprompt.cohere as k
+            engine, repo = (k.CohereTranscriber, "cohere-transcribe-2.0-nano") if model == "nano" else (k.CompactTranscriber, "parakeet-tdt_ctc-110m")
+            filename = getattr(engine, "filename", k.MODEL_FILENAME)
+            fetch(f"https://huggingface.co/handy-computer/{repo}-gguf/resolve/main/{filename}", WORK / filename)
+            self.t = engine("cpu", 4, str(WORK))
+        import voiceprompt
+        assert Path(voiceprompt.__file__).parents[1] == Path(root), voiceprompt.__file__
+    preload, run = Nemo.preload, Nemo.run
+
+def ship(name):
+    _, tree, model = name.split("@")
     out = {"name": name, "base": memory()}
-    e = make(name)
-    import re
+    e = Ship(tree, model)
     t = time.perf_counter(); e.preload(); out["load_s"] = round(time.perf_counter() - t, 2)
-    x = load(clips("main")[0])
-    e.run(x); out["loaded"] = memory(); e.run(x)
-    out["finish_before_trim"] = round(1000 * e.run(x)[1])
-    trim(); out["trimmed"] = memory()
-    a = time.perf_counter(); f = e.run(x)[1]; out["finish_after_trim"] = [round(1000 * f), round(1000 * (time.perf_counter() - a))]
-    e.run(x); out["after_trim"] = memory(); out["finish_later"] = round(1000 * e.run(x)[1])
+    time.sleep(2); out["loaded"] = memory()
+    x = load(clips("main")[0]); a = time.perf_counter(); f = e.run(x)[1]
+    out["finish_first"] = out["finish_later_first"] = [round(1000 * f), round(1000 * (time.perf_counter() - a))]
+    f = [e.run(x)[1] for _ in range(5)]; out["finish_later"] = round(1000 * float(np.median(f)))
+    out["after_trim"] = memory()
+    return out, e
+
+def child(name):
+    if name.startswith("ship@"): out, e = ship(name)
+    else:
+        out = {"name": name, "base": memory()}
+        e = make(name)
+        import re
+        t = time.perf_counter(); e.preload(); out["load_s"] = round(time.perf_counter() - t, 2)
+        x = load(clips("main")[0])
+        e.run(x); out["loaded"] = memory(); e.run(x)
+        out["finish_before_trim"] = round(1000 * e.run(x)[1])
+        trim(); out["trimmed"] = memory()
+        a = time.perf_counter(); f = e.run(x)[1]; out["finish_after_trim"] = [round(1000 * f), round(1000 * (time.perf_counter() - a))]
+        e.run(x); out["after_trim"] = memory(); out["finish_later"] = round(1000 * e.run(x)[1])
     kinds = tuple(os.environ.get("KINDS", "main more short").split())
     for kind in kinds:
         rows, sec, work, fin = [], 0, 0, []

@@ -12,14 +12,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {id: nemotron-1, kinds: 'main more short', models: 'nemo@0.2.0 nemo@0.4.0'}
-          - {id: nemotron-2, kinds: 'main more short', models: 'nemo@0.4.0 nemo@0.4.0@main nemo@0.2.0'}
-          - {id: nemotron-tcpp, kinds: 'main more short', models: 'nemo@0.4.0 tcpp@nemotron-speech-streaming-en-0.6b@Q8_0@6 tcpp@nemotron-speech-streaming-en-0.6b@Q4_K_M@6'}
-          - {id: nano, kinds: 'main more short talks', models: 'app@clean app@verbatim'}
-          - {id: talks, kinds: 'talks', models: 'nemo@0.2.0 nemo@0.4.0'}
+          - {id: nemotron-a, kinds: 'main more short talks', models: 'ship@old@nemotron ship@new@nemotron'}
+          - {id: nemotron-b, kinds: 'main more short talks', models: 'ship@new@nemotron ship@old@nemotron'}
+          - {id: small-a, kinds: 'main more short talks', models: 'ship@old@nano ship@new@nano ship@new@compact'}
+          - {id: small-b, kinds: 'main more short talks', models: 'ship@new@nano ship@old@nano ship@new@compact'}
     name: ${{ matrix.id }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: lighter-memory
+          path: new
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

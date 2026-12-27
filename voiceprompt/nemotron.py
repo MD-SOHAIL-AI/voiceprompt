@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from voiceprompt.nemotron_assets import ASSETS, model_file, runtime_directory, sha256_file
+from voiceprompt.resources import release_loading_memory
 
 
 WARMUP_SHA256 = "98e635655e7e519f7f2dc12d375d627268e90d2c8a7061bc12c21eea233547a1"
@@ -187,15 +188,19 @@ class NemotronTranscriber:
             # Silence alone leaves nonblank RNNT paths/device kernels cold.
             # Use licensed public speech, without vocabulary hints, then discard
             # each stream so startup text/state cannot leak into dictation.
-            for audio in (np.zeros(16000, dtype=np.float32), speech):
-                self._start_session()
-                self.accept_audio(audio)
-                self.finish_session()
+            self._warm(np.zeros(16000, dtype=np.float32))
+            release_loading_memory()
+            self._warm(speech)
             self._warmed = True
             self.loaded_model = f"nemotron-speech-streaming-en-0.6b-q8-{self.device}-560ms"
         except Exception:
             self.close()
             raise
+
+    def _warm(self, audio: np.ndarray) -> None:
+        self._start_session()
+        self.accept_audio(audio)
+        self.finish_session()
 
     def begin_session(self, hotwords: str | None = None) -> None:
         # Retain the tested unboosted decoder; final dictionary replacements

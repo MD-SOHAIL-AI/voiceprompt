@@ -529,7 +529,8 @@ async function expand(tab) {
       );
     const reopen = async (page) => {
       await invoke(main, "window_action", { action: "close" });
-      await expect.poll(() => main.evaluate(() => document.hidden)).toBe(true);
+      // Playwright keeps document.hidden false in the pages it drives, so this
+      // asks for the rest itself. scripts/measure_memory.ps1 waits for it.
       const closed = main.waitForEvent("close");
       await invoke(main, "rest_main").catch(() => undefined);
       await closed;

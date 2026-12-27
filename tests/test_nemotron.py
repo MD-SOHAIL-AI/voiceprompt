@@ -250,7 +250,7 @@ class NemotronAssetTests(unittest.TestCase):
         self.asset_dir = self.root / "assets"
         self.asset_dir.mkdir()
         self.dll = b"verified test binary"
-        self.hashes = {"nemo_speech_asr_c.dll": hashlib.sha256(self.dll).hexdigest()}
+        self.hashes = {"nemo_speech_asr_c-3.dll": hashlib.sha256(self.dll).hexdigest()}
         import json
         (self.asset_dir / "nemotron-runtime-hashes.json").write_text(json.dumps(self.hashes))
         for name, value in (("config_dir", self.root), ("ASSETS", self.asset_dir)):
@@ -273,19 +273,19 @@ class NemotronAssetTests(unittest.TestCase):
     def test_verified_install_is_reused_without_network_or_archive(self):
         folder = self.root / "runtimes" / assets.RUNTIME_NAME / "bin"
         folder.mkdir(parents=True)
-        (folder / "nemo_speech_asr_c.dll").write_bytes(self.dll)
+        (folder / "nemo_speech_asr_c-3.dll").write_bytes(self.dll)
         with patch.object(assets.urllib.request, "urlopen") as network:
             self.assertEqual(assets.runtime_directory(), folder)
         network.assert_not_called()
 
     def test_corrupt_binary_is_repaired_from_verified_cached_archive(self):
-        path = self.archive({f"{assets.RUNTIME_NAME}/bin/nemo_speech_asr_c.dll": self.dll})
+        path = self.archive({f"{assets.RUNTIME_NAME}/bin/nemo_speech_asr_c-3.dll": self.dll})
         folder = self.root / "runtimes" / assets.RUNTIME_NAME / "bin"
         folder.mkdir(parents=True)
-        (folder / "nemo_speech_asr_c.dll").write_bytes(b"bad")
+        (folder / "nemo_speech_asr_c-3.dll").write_bytes(b"bad")
         with patch.object(assets, "RUNTIME_SHA256", assets.sha256_file(path)), patch.object(assets.urllib.request, "urlopen") as network:
             self.assertEqual(assets.runtime_directory(), folder)
-        self.assertEqual((folder / "nemo_speech_asr_c.dll").read_bytes(), self.dll)
+        self.assertEqual((folder / "nemo_speech_asr_c-3.dll").read_bytes(), self.dll)
         network.assert_not_called()
 
     def test_invalid_download_is_rejected_before_native_install(self):

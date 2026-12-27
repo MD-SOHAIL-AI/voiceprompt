@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from voiceprompt.resources import release_loading_memory
+
 
 MODEL_FILENAME = "cohere-transcribe-2.0-nano-Q4_K_M.gguf"
 SAMPLE_RATE = 16000
@@ -113,6 +115,7 @@ class CohereTranscriber:
         try:
             self._model = transcribe_cpp.Model(Path(self.model_directory) / self.filename, backend=device)
             self._session = self._model.session(n_threads=self.cpu_threads)
+            release_loading_memory()
             # Real speech compiles the graphics kernels before the first
             # dictation and proves that this driver computes correct results.
             heard = set(re.findall(r"[a-z]+", self._decode(speech).casefold()))

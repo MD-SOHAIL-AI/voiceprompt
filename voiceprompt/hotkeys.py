@@ -219,8 +219,9 @@ class KeyCapture:
 
     TIMEOUT, RELEASE_TIMEOUT = 15.0, 3.0
 
-    def __init__(self, *, in_front: Callable[[], bool] = lambda: True, accept_injected: bool = False) -> None:
-        self._in_front, self._accept_injected = in_front, accept_injected
+    def __init__(self, *, in_front: Callable[[], bool] = lambda: True, is_down: Callable[[int], bool] = _is_down,
+                 accept_injected: bool = False) -> None:
+        self._in_front, self._is_down, self._accept_injected = in_front, is_down, accept_injected
         self._allowed: Callable[[str], str] = lambda name: ""
         self._listener = None
         self._timer: threading.Timer | None = None
@@ -314,7 +315,7 @@ class KeyCapture:
             return True
 
     def _pressed(self, code: int) -> None:
-        held = [key for key in self._down if key in FAMILY]
+        held = self._held()
         if code in FAMILY:
             self._most, self.problem = held, ""
         elif code == ESCAPE and not held:
@@ -325,8 +326,13 @@ class KeyCapture:
         if not self._ending:
             self._show()
 
+    def _held(self) -> list[int]:
+        """Modifiers count too when they went down before this could listen."""
+        return [code for code in FAMILY if code in self._down or self._is_down(code)]
+
     def _show(self) -> None:
-        self.keys = "+".join(family for family, codes in MODIFIERS.items() if any(code in self._down for code in codes))
+        held = self._held()
+        self.keys = "+".join(family for family, codes in MODIFIERS.items() if any(code in held for code in codes))
 
     def _offer(self, name: str) -> None:
         self.problem = refusal(name) or self._allowed(name)

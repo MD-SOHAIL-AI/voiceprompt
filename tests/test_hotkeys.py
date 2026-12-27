@@ -213,6 +213,13 @@ class CaptureTests(unittest.TestCase):
         self.listener.stop.assert_called_once()
         self.assertEqual(self.press("a"), [False])
 
+    def test_a_modifier_that_was_held_before_it_listened_counts(self):
+        self.capture._is_down = lambda code: code == 0xA2
+        self.press("k")
+        self.assertEqual(self.capture.value, "ctrl+k")
+        self.release("k")
+        self.assertEqual(self.capture.state, "done")
+
     def test_modifiers_alone_are_stored_on_release(self):
         self.press("right_ctrl")
         self.assertEqual(self.capture.state, "listening")

@@ -105,9 +105,10 @@ def main():
         checks.append("a combination starts and finishes dictation, and nothing of it reaches the app")
 
         capture = KeyCapture(accept_injected=True)
+        press(CTRL)  # Held before anything listens, as an impatient person would.
         capture.start()
         capture._listener.wait()
-        press(CTRL, SHIFT, SPACE)
+        press(SHIFT, SPACE)
         release(CTRL, SHIFT, SPACE)
         until(lambda: capture.state == "done", "choosing a combination", seen=lambda: f"{capture.public()} {capture._down} {events} {text()!r}")
         assert capture.value == "ctrl+shift+space", capture.value

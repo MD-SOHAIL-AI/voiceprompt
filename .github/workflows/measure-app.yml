@@ -5,6 +5,7 @@ on:
     branches: ['measure/app']
 permissions:
   contents: read
+  actions: read
 jobs:
   measure:
     runs-on: windows-latest
@@ -15,22 +16,17 @@ jobs:
           python-version: '3.11'
           cache: pip
           cache-dependency-path: requirements-lock.txt
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop/src-tauri -> target
-          cache-on-failure: true
       - run: python -m pip install -q -r requirements-lock.txt
-      - shell: pwsh
-        run: ./scripts/build_desktop.ps1 -Python python -AllowUnsignedPreview -SkipInstaller
-      - name: Measure
+      - name: Measure 2.0.0 and 0.8.0 the same way
         shell: pwsh
+        env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          function M($label, $arguments) { try { ./scripts/measure_memory.ps1 -Settle 70 -Label $label -BrowserArguments $arguments } catch { "FAILED $label $_" } }
-          M 'new' ''
-          M 'new again' ''
+          gh run download 52006384904 --repo $env:GITHUB_REPOSITORY --name verified-stable-package --dir old
+          gh release download v0.8.0 --repo $env:GITHUB_REPOSITORY --dir old8 --pattern VoicePrompt-Setup-0.8.0-x64.exe
+          $env:PYTHONPATH = $PWD
+          foreach ($v in '2.0.0', '0.8.0') {
+            $i = (Get-ChildItem old, old8 -Recurse -Filter "VoicePrompt-Setup-$v-x64.exe").FullName
+            $d = Join-Path $env:RUNNER_TEMP "app-$v"
+            Start-Process $i -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $d + '"'),'/MERGETASKS=!startup' -Wait
+            foreach ($n in 1, 2) { try { ./scripts/measure_memory.ps1 -Settle 70 -AppDirectory $d -Label "$v run $n" } catch { "FAILED $v $_" } }
+          }

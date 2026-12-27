@@ -1,32 +1,22 @@
-# Temporary: compares speech engines and models. Never merged.
-name: Measure models
+# Temporary: prints pinned download details. Never merged.
+name: Model details
 on:
   push:
-    branches: ['measure/models']
+    branches: ['measure/info']
 permissions:
   contents: read
 jobs:
-  measure:
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {id: nemotron-1, kinds: 'main more short', models: 'nemo@0.2.0 nemo@0.4.0'}
-          - {id: nemotron-2, kinds: 'main more short', models: 'nemo@0.4.0 nemo@0.4.0@main nemo@0.2.0'}
-          - {id: nemotron-tcpp, kinds: 'main more short', models: 'nemo@0.4.0 tcpp@nemotron-speech-streaming-en-0.6b@Q8_0@6 tcpp@nemotron-speech-streaming-en-0.6b@Q4_K_M@6'}
-          - {id: nano, kinds: 'main more short talks', models: 'app@clean app@verbatim'}
-          - {id: talks, kinds: 'talks', models: 'nemo@0.2.0 nemo@0.4.0'}
-    name: ${{ matrix.id }}
+  info:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-          cache-dependency-path: requirements-lock.txt
-      - run: python -m pip install -q -r requirements-lock.txt
-      - name: Measure
-        env:
-          KINDS: ${{ matrix.kinds }}
-        run: python .bench/bench.py ${{ matrix.models }}
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, hashlib
+          get = lambda u: json.load(urllib.request.urlopen(u, timeout=60))
+          for repo in ('handy-computer/parakeet-tdt_ctc-110m-gguf', 'nvidia/parakeet-tdt_ctc-110m', 'nvidia/nemotron-speech-streaming-en-0.6b', 'handy-computer/cohere-transcribe-2.0-nano-gguf'):
+              m = get(f'https://huggingface.co/api/models/{repo}?blobs=true')
+              print('MODEL', repo, m['sha'], m['lastModified'], (m.get('cardData') or {}).get('license'))
+              for f in m['siblings']:
+                  if f['rfilename'].endswith(('.gguf', '.nemo')): print('  FILE', f['rfilename'], f.get('size'), (f.get('lfs') or {}).get('sha256'))
+          for c in get('https://huggingface.co/api/models/nvidia/nemotron-speech-streaming-en-0.6b/commits/main')[:8]: print('COMMIT', c['id'], c['date'], c['title'])
+          P

@@ -196,6 +196,12 @@ async function expand(tab) {
     if (name === "Settings") {
       await main.getByRole("tab", { name: "App", exact: true }).click();
       await expect(
+        main.getByRole("heading", {
+          name: `VoicePrompt ${appVersion.split(".", 2).join(".")}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
         main.getByText(
           `Version ${appVersion}. Speech and text stay on this computer.`,
           { exact: true },
@@ -520,6 +526,53 @@ async function expand(tab) {
     shot,
     expand,
   });
+  if (native) {
+    const invoke = (page, command, params = {}) =>
+      page.evaluate(
+        ({ command, params }) =>
+          window.__TAURI_INTERNALS__.invoke(command, params),
+        { command, params },
+      );
+    const reopen = async (page) => {
+      await invoke(main, "window_action", { action: "close" });
+      // Playwright keeps document.hidden false in the pages it drives, so this
+      // asks for the rest itself. scripts/measure_memory.ps1 waits for it.
+      const closed = main.waitForEvent("close");
+      await invoke(main, "rest_main").catch(() => undefined);
+      await closed;
+      await invoke(island, "open_main", { page });
+      main = await until(() =>
+        browser
+          .contexts()
+          .flatMap((context) => context.pages())
+          .find(
+            (found) =>
+              found.url().includes("tauri.localhost") &&
+              !found.url().includes("surface=island"),
+          ),
+      );
+      main.on("pageerror", (error) => errors.push(error.message));
+    };
+    await assert.rejects(invoke(main, "rest_main"));
+    await main.evaluate(() =>
+      localStorage.setItem(
+        "voiceprompt.place.v1",
+        JSON.stringify({ page: "History", tab: "Voice" }),
+      ),
+    );
+    await reopen(null);
+    await expect(
+      main.getByRole("heading", { name: "History", exact: true }).first(),
+    ).toBeVisible({ timeout: 30000 });
+    await reopen("Tasks");
+    await expect(
+      main.getByRole("heading", { name: "Tasks", exact: true }).first(),
+    ).toBeVisible({ timeout: 30000 });
+    assert.equal((await rpc("bootstrap")).version, 2);
+    report.checks.push(
+      "A closed window gives its memory back and reopens on its page, connected to the engine",
+    );
+  }
   if (!native) {
     await main.setViewportSize({ width: 800, height: 560 });
     await navigate("Home");

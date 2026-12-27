@@ -26,8 +26,8 @@ UNSAFE_LEGACY_REPLACEMENTS = {
 }
 
 BALANCED_MODEL = "Systran/faster-distil-whisper-small.en"
-BACKENDS = ("whisper", "nemotron", "cohere", "parakeet", "moonshine")
-ENGLISH_BACKENDS = frozenset({"nemotron", "cohere", "parakeet", "moonshine"})
+BACKENDS = ("whisper", "nemotron", "cohere", "compact", "parakeet", "moonshine")
+ENGLISH_BACKENDS = frozenset(BACKENDS) - {"whisper"}
 IDLE_UNLOAD_MINUTES = (0, 5, 15, 30, 60)  # 0 keeps the model loaded.
 
 
@@ -253,6 +253,8 @@ def legacy_model_id(settings):
         return 'nemotron-q8'
     if settings.backend == 'cohere':
         return 'cohere-nano-q4'
+    if settings.backend == 'compact':
+        return 'parakeet-110m-q8'
     if settings.backend == 'parakeet':
         return 'parakeet-v2-int8'
     if settings.backend == 'moonshine':

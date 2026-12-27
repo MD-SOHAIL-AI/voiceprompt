@@ -22,9 +22,9 @@ MODEL_REVISION = "ebe59e5a817142986528bbbee5dba8db7b38ed50"
 MODEL_FILENAME = "nemotron-speech-streaming-en-0.6b.q8_0.gguf"
 MODEL_BYTES = 699872960
 MODEL_SHA256 = "d9a01898d2a611c8764e23a1c2f45e70bbd5a425dc4de93692ac951dd603812d"
-RUNTIME_NAME = "nemo-speech-0.2.0-windows-x86_64-vulkan"
-RUNTIME_SHA256 = "edf15a04ba98740aa0ab75ae4681ac7ad0a488b22b35ce2cbebd10590bb1c1e1"
-RUNTIME_URL = f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.2.0/{RUNTIME_NAME}.zip"
+RUNTIME_NAME = "nemo-speech-0.4.0-windows-x86_64-vulkan"
+RUNTIME_SHA256 = "b235e28dfb9b004e5211c7cdcc666497b7cdfe33f80d301e2a008917e0351ec0"
+RUNTIME_URL = f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.4.0/{RUNTIME_NAME}.zip"
 
 
 def sha256_file(path: Path) -> str:

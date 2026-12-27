@@ -103,7 +103,7 @@ def check(library, model_id, device, engine):
             raise SystemExit(f"{model_id} did not recover after a cancelled recording.")
         quiet, _, _ = dictate(worker, np.zeros(32000, dtype=np.float32))
         result["silence"] = quiet
-        if model["engine"] == "cohere" and quiet:
+        if model["engine"] in {"cohere", "compact"} and quiet:
             raise SystemExit("Silence produced words.")
     finally:
         worker.close()
@@ -129,7 +129,7 @@ def main():
             if library.thread: library.thread.join(1800)
             if not library.snapshot(model_id)["models"] or model_id not in library.records:
                 raise SystemExit(f"{model_id} did not download: {library.job}")
-            devices = args.devices if library.model(model_id)["engine"] in {"cohere", "nemotron"} else ["cpu"]
+            devices = args.devices if library.model(model_id)["engine"] in {"cohere", "compact", "nemotron"} else ["cpu"]
             for device in devices:
                 results.append(check(library, model_id, device, args.engine))
                 print(json.dumps(results[-1], indent=2), flush=True)

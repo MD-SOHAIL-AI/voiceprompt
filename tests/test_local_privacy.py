@@ -59,13 +59,18 @@ class LocalPrivacyTests(unittest.TestCase):
 
     def test_retirement_only_deletes_application_cloud_keys(self):
         vault = MagicMock()
-        with patch.dict("os.environ", {}, clear=True), patch("voiceprompt.credentials.os.name", "nt"), patch("voiceprompt.credentials._backend", return_value=vault):
+        with patch.dict("os.environ", {}, clear=True), patch("voiceprompt.credentials.os.name", "nt"), patch("voiceprompt.credentials._saved", return_value=True), patch("voiceprompt.credentials._backend", return_value=vault):
             self.assertEqual(retire_cloud_credentials(), "")
         self.assertEqual(vault.delete_password.call_count, 2)
         self.assertEqual({call.args for call in vault.delete_password.call_args_list}, {("VoicePrompt.Cleanup", "gemini"), ("VoicePrompt.Cleanup", "openrouter")})
 
+    def test_credential_library_stays_unloaded_when_nothing_is_saved(self):
+        with patch.dict("os.environ", {}, clear=True), patch("voiceprompt.credentials.os.name", "nt"), patch("voiceprompt.credentials._saved", return_value=False), patch("voiceprompt.credentials._backend") as vault:
+            self.assertEqual(retire_cloud_credentials(), "")
+        vault.assert_not_called()
+
     def test_retirement_failure_and_acceptance_are_safe(self):
-        with patch.dict("os.environ", {}, clear=True), patch("voiceprompt.credentials.os.name", "nt"), patch("voiceprompt.credentials._backend", side_effect=RuntimeError("vault unavailable")):
+        with patch.dict("os.environ", {}, clear=True), patch("voiceprompt.credentials.os.name", "nt"), patch("voiceprompt.credentials._saved", return_value=True), patch("voiceprompt.credentials._backend", side_effect=RuntimeError("vault unavailable")):
             self.assertTrue(retire_cloud_credentials())
         with patch.dict("os.environ", {"VOICEPROMPT_ACCEPTANCE_DIR": "fixture"}), patch("voiceprompt.credentials._backend") as vault:
             self.assertEqual(retire_cloud_credentials(), "")

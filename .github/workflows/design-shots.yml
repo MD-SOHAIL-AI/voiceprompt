@@ -1,0 +1,50 @@
+# Temporary: renders the sample preview for design review. Removed before merge.
+name: Design shots
+on:
+  push:
+    branches: ['redesign/shots']
+permissions:
+  contents: write
+concurrency:
+  group: design-shots
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci && npx playwright install --with-deps chromium-headless-shell
+        working-directory: desktop
+      - run: node ../.design/shots.cjs
+        working-directory: desktop
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.shard }}
+          path: .design/out
+          include-hidden-files: true
+  publish:
+    needs: shots
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/out
+          merge-multiple: true
+      - run: |
+          cd /tmp/out && echo "$GITHUB_SHA" > SHA && git init -q -b design-shots && git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A && git commit -qm "Shots for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" design-shots

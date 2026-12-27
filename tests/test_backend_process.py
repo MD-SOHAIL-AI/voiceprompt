@@ -9,6 +9,7 @@ import numpy as np
 
 from voiceprompt.backend_process import ManagedTranscriber
 from voiceprompt.config import Settings
+from voiceprompt.resources import Manners
 
 
 class BackendProcessTests(unittest.TestCase):
@@ -127,28 +128,30 @@ class BackendProcessTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertFalse(worker.prepared)
 
-    def test_graphics_crash_reloads_cohere_on_the_cpu_once(self):
-        worker = ManagedTranscriber(Settings(backend="cohere"))
-        devices = []
-        def start():
-            devices.append(worker.settings.nemotron_device)
-            worker._process, worker._connection = Mock(), Mock()
-            worker._process.poll.return_value = None
-            if devices[-1] == "vulkan" or crash_everywhere:
-                worker._connection.poll.side_effect = BrokenPipeError
-            else:
-                worker._connection.recv.return_value = ("ok", None, "nano-cpu", "")
-        crash_everywhere = False
-        with patch.object(worker, "_start_locked", side_effect=start):
-            worker.preload()
-            self.assertEqual(devices, ["vulkan", "cpu"])
-            self.assertIn("using the CPU", worker.fallback_reason)
-            self.assertTrue(worker.prepared)
-            crash_everywhere = True
-            worker.interrupt()
-            with self.assertRaisesRegex(RuntimeError, "worker stopped"):
-                worker.preload()
-            self.assertEqual(devices, ["vulkan", "cpu", "cpu"])
+    def test_a_graphics_crash_reloads_the_model_on_the_cpu_once(self):
+        for backend in ("cohere", "nemotron"):
+            with self.subTest(backend=backend):
+                worker = ManagedTranscriber(Settings(backend=backend))
+                devices = []
+                def start():
+                    devices.append(worker.settings.nemotron_device)
+                    worker._process, worker._connection = Mock(), Mock()
+                    worker._process.poll.return_value = None
+                    if devices[-1] == "vulkan" or crash_everywhere:
+                        worker._connection.poll.side_effect = BrokenPipeError
+                    else:
+                        worker._connection.recv.return_value = ("ok", None, "nano-cpu", "")
+                crash_everywhere = False
+                with patch.object(worker, "_start_locked", side_effect=start):
+                    worker.preload()
+                    self.assertEqual(devices, ["vulkan", "cpu"])
+                    self.assertIn("using the CPU", worker.fallback_reason)
+                    self.assertTrue(worker.prepared)
+                    crash_everywhere = True
+                    worker.interrupt()
+                    with self.assertRaisesRegex(RuntimeError, "worker stopped"):
+                        worker.preload()
+                    self.assertEqual(devices, ["vulkan", "cpu", "cpu"])
 
     def test_cancelling_preparation_is_not_mistaken_for_a_graphics_crash(self):
         worker = ManagedTranscriber(Settings(backend="cohere"))
@@ -171,3 +174,23 @@ class BackendProcessTests(unittest.TestCase):
         self.assertIsNotNone(process.poll())
         self.assertIsNone(worker._connection)
         worker.interrupt()
+
+    def test_the_worker_makes_way_only_while_it_keeps_up(self):
+        changes = []
+        worker, second = Manners(changes.append), np.zeros(16000)
+        def call(command, seconds=0.0, argument=None):
+            worker.before(command)
+            worker.after(command, seconds, argument)
+        call("preload")
+        self.assertEqual(changes, [])
+        call("begin_session")
+        for _ in range(5): call("accept_audio", 0.3, second)
+        self.assertEqual(changes, [True])
+        call("accept_audio", 1.6, second)  # Too slow: the words come first.
+        self.assertEqual(changes, [True, False])
+        call("accept_audio", 1.0, second)
+        self.assertEqual(changes, [True, False])
+        call("accept_audio", 0.2, second)
+        self.assertEqual(changes, [True, False, True])
+        worker.before("finish_session")  # Before the last words, not after them.
+        self.assertEqual(changes, [True, False, True, False])

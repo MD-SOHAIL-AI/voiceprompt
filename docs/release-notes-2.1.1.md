@@ -27,6 +27,17 @@ timers, alarms and downloaded models are kept.
   their normal size, and a large window simply has more room.
 - **Your choice:** Small, Normal, Large or Larger, in **Settings → Look → Size**.
 
+## Lighter while you talk
+
+- **The big scene rests** while you talk into another app. The pill shows your voice, and
+  the graphics are left to the speech model and to the app you're using.
+- With VoicePrompt in front, the scene draws 30 pictures a second in place of 60, and it no
+  longer gets more expensive in a larger window.
+- The speech model lets other apps go first while you talk, and works at full speed from
+  the moment you stop. The words and the time they take are the same.
+- If the graphics driver stops Nemotron, it now carries on with the processor, as the other
+  models already did.
+
 ## Validation limits
 
 The release checks minimize, close and reopen the real app on a hosted Windows computer,

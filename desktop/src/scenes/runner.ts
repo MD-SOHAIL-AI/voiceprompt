@@ -15,6 +15,8 @@ export type Voice = "rest" | "live" | "busy";
 export type Place = "home" | "reading" | "page";
 export interface RunnerOptions {
   pill?: boolean;
+  /** The floating window shows your voice while another app is in front. */
+  pillShown?: () => boolean;
   /** Loudness readings, oldest first. */
   readings: () => ArrayLike<number>;
   /** Off for people who asked for less motion. */
@@ -23,6 +25,37 @@ export interface RunnerOptions {
 }
 
 const ladder = [0.8, 0.62, 0.48, 0.36];
+/**
+ * Milliseconds between pictures. While you talk, the speech model wants the same
+ * processor and graphics as the scene, and most people are looking at another
+ * app. So the scene never asks for more than it needs to look alive.
+ */
+export function pace(state: {
+  motion: boolean;
+  pill: boolean;
+  /** The doors or the camera are on their way somewhere. */
+  moving: boolean;
+  /** This window has the keyboard. */
+  front: boolean;
+  soft: boolean;
+}) {
+  if (!state.motion) return 100;
+  if (state.pill) return 41;
+  if (!state.front) return 80;
+  return state.moving && !state.soft ? 15 : 33;
+}
+/** A moving picture is never larger than this, however large the window. */
+const mostPixels = 700_000;
+export const sharpness = (
+  width: number,
+  height: number,
+  screen: number,
+  quality: number,
+) =>
+  Math.min(
+    Math.min(1.25, screen) * ladder[quality],
+    Math.sqrt(mostPixels / Math.max(1, width * height)),
+  );
 const settled = 0.0015;
 /** A quiet window keeps drifting this long after the last sign of its user. */
 const attention = 25_000;
@@ -34,6 +67,7 @@ const attention = 25_000;
 export class SceneRunner {
   private painter: Painter | null;
   private frame = 0;
+  private pause?: ReturnType<typeof setTimeout>;
   private last = 0;
   private time = Math.random() * 40;
   private speed = 0;
@@ -108,6 +142,7 @@ export class SceneRunner {
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.pause);
     this.stopWatching();
     this.painter?.dispose();
     this.painter = null;
@@ -141,7 +176,7 @@ export class SceneRunner {
   }
 
   private wake() {
-    if (this.frame || !this.painter || document.hidden) return;
+    if (this.frame || this.pause || !this.painter || document.hidden) return;
     this.last = 0;
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -152,13 +187,16 @@ export class SceneRunner {
     if (!painter || !width || !height || document.hidden) return;
     const { motion, pill = false } = options;
     const calm = voice === "rest";
-    // Sixty frames a second only while someone talks to the large window, and
-    // only on a graphics card.
-    const half = pill || painter.soft || (calm && !this.moving());
-    const wanted = !motion ? 100 : half ? 33 : 15;
+    const wanted = pace({
+      motion,
+      pill,
+      moving: this.moving(),
+      front: document.hasFocus(),
+      soft: !!painter.soft,
+    });
     const since = this.last ? now - this.last : wanted;
     if (since < wanted - 3) {
-      this.frame = requestAnimationFrame(this.tick);
+      this.next(wanted - since);
       return;
     }
     this.adapt(since, wanted);
@@ -167,9 +205,9 @@ export class SceneRunner {
 
     const drifting =
       motion && !pill && document.hasFocus() && now - this.seen < attention;
-    const pace = !motion ? 0 : calm ? (drifting ? 0.42 : 0) : 1;
-    this.speed += (pace - this.speed) * Math.min(1, step * 2.4);
-    if (this.speed < 0.004 && !pace) this.speed = 0;
+    const flow = !motion ? 0 : calm ? (drifting ? 0.42 : 0) : 1;
+    this.speed += (flow - this.speed) * Math.min(1, step * 2.4);
+    if (this.speed < 0.004 && !flow) this.speed = 0;
     this.time += step * this.speed;
 
     this.listen();
@@ -193,8 +231,27 @@ export class SceneRunner {
       this.frame = requestAnimationFrame(this.tick);
       return;
     }
-    if (!rested) this.frame = requestAnimationFrame(this.tick);
+    // You are talking into another app and looking at the pill. The doors
+    // open, and then this picture leaves the graphics to the speech model.
+    const waiting =
+      !calm &&
+      near &&
+      !this.flash &&
+      !document.hasFocus() &&
+      !pill &&
+      !!options.pillShown?.();
+    if (!rested && !waiting) this.next(wanted);
   };
+
+  /** Sleeps between pictures. Asking for every one would keep the page awake. */
+  private next(wait: number) {
+    if (wait < 20) this.frame = requestAnimationFrame(this.tick);
+    else
+      this.pause = setTimeout(() => {
+        this.pause = undefined;
+        this.frame = requestAnimationFrame(this.tick);
+      }, wait - 12);
+  }
 
   private listen() {
     if (this.voice === "live")
@@ -250,7 +307,7 @@ export class SceneRunner {
       ? screen
       : still && this.quality < ladder.length - 1
         ? Math.min(1.5, screen)
-        : Math.min(1.25, screen) * ladder[this.quality];
+        : sharpness(this.width, this.height, screen, this.quality);
     this.painter?.paint(this.width, this.height, {
       levels: this.levels,
       time: this.time,

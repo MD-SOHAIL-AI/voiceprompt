@@ -496,7 +496,17 @@ fn spawn_engine(app: &AppHandle) -> Result<Arc<Engine>, String> {
                 }
             } else {
                 value["engineGeneration"] = json!(reader_engine.generation);
-                let _ = app.emit("engine-event", &value);
+                // Loudness comes twenty times a second, and only matters to a
+                // window that someone can see.
+                let seen = app
+                    .state::<DesktopState>()
+                    .on_screen
+                    .load(Ordering::Acquire);
+                let _ = if value["event"] == "meter" && !seen {
+                    app.emit_to("overlay", "engine-event", &value)
+                } else {
+                    app.emit("engine-event", &value)
+                };
             }
         }
         reader_engine.disconnect();

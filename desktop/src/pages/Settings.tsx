@@ -22,6 +22,8 @@ import {
   Toggle,
   useAction,
 } from "../components/ui";
+import { Backup } from "../components/Backup";
+import { HotkeyField } from "../components/HotkeyField";
 import { AppearanceSettings } from "../components/AppearanceSettings";
 import { version as appVersion } from "../../package.json";
 import { Updates } from "../components/Updates";
@@ -48,6 +50,10 @@ const speechKeys = [
   "backend",
   "model",
   "streaming_model",
+  // Keys are kept as soon as they are pressed.
+  "hotkey",
+  "repaste_hotkey",
+  "undo_hotkey",
 ] as const;
 
 const appKinds: Record<AppKind, { name: string; hint: string }> = {
@@ -119,6 +125,9 @@ export function SettingsPage() {
     saved.backend,
     saved.model,
     saved.streaming_model,
+    saved.hotkey,
+    saved.repaste_hotkey,
+    saved.undo_hotkey,
   ]);
   const select = <K extends keyof Settings>(
     key: K,
@@ -225,21 +234,29 @@ export function SettingsPage() {
   const panels: Record<SettingsTab, () => ReactNode> = {
     Voice: () => (
       <>
-        <Group title="Recording key">
-          <div className="form-grid">
-            {select("hotkey", "Key", [
-              ["right_ctrl", "Right Ctrl"],
-              ["left_ctrl", "Left Ctrl"],
-              ["right_alt", "Right Alt"],
-              ["left_alt", "Left Alt"],
-              ["f8", "F8"],
-              ["f9", "F9"],
-            ])}
-            {select("recording_mode", "How it works", [
-              ["ptt", "Hold to talk"],
-              ["toggle", "Press to start, press to stop"],
-            ])}
+        <Group
+          title="Your keys"
+          hint="Click a box and press the keys you want. They work in every app."
+        >
+          <div className="hotkeys">
+            <HotkeyField role="hotkey" label="Talk" value={saved.hotkey} />
+            <HotkeyField
+              role="repaste_hotkey"
+              label="Paste my last text again"
+              hint="Where your cursor is now"
+              value={saved.repaste_hotkey}
+            />
+            <HotkeyField
+              role="undo_hotkey"
+              label="Take back the last dictation"
+              hint="Only if you haven't typed since"
+              value={saved.undo_hotkey}
+            />
           </div>
+          {select("recording_mode", "How the talk key works", [
+            ["ptt", "Hold to talk"],
+            ["toggle", "Press to start, press to stop"],
+          ])}
           <p className="muted">
             <KeyCap>Esc</KeyCap> cancels a recording, and nothing is pasted.
           </p>
@@ -542,6 +559,21 @@ export function SettingsPage() {
               </Field>
             ))}
           </div>
+        </Group>
+        <Group
+          title="Move to another computer"
+          hint="A backup holds your voice shortcuts and dictionary in one file. It stays where you save it."
+        >
+          <Backup
+            words={{
+              shortcuts: Object.fromEntries(filled(snippets)),
+              dictionary: Object.fromEntries(filled(pairs)),
+            }}
+            onChange={(words) => {
+              setSnippets(toPairs(words.shortcuts));
+              setPairs(toPairs(words.dictionary));
+            }}
+          />
         </Group>
         <Group
           title="Tell VoicePrompt what to do"

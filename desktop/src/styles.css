@@ -302,6 +302,125 @@ kbd {
   font-weight: 650;
   white-space: nowrap;
 }
+.keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.22em;
+  justify-content: inherit;
+}
+.hotkeys {
+  display: grid;
+  gap: 4px;
+}
+.hotkey-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 7px 0;
+}
+.hotkey-field > div:first-child {
+  display: grid;
+  font-weight: 600;
+}
+.hotkey-field small {
+  color: var(--muted);
+  font-weight: 450;
+}
+.hotkey-choice {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+}
+.hotkey-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 190px;
+  min-height: 46px;
+  padding: 5px 14px;
+  border: 1px solid var(--button-border);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--input);
+  color: var(--text);
+  transition: border-color 0.2s;
+}
+.hotkey-box:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.hotkey-box kbd {
+  animation: key-in 0.22s var(--ease);
+}
+@keyframes key-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+.hotkey-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+/* Waiting for keys: light runs round the box until something is pressed. */
+.hotkey-box.listening {
+  border-color: transparent;
+}
+.hotkey-box.listening::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--turn),
+    var(--accent),
+    transparent 34% 66%,
+    var(--accent)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: turn 1.6s linear infinite;
+}
+.hotkey-box.listening .hotkey-ask {
+  color: var(--text);
+}
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes turn {
+  to {
+    --turn: 360deg;
+  }
+}
+.hotkey-note {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+  text-align: right;
+}
+.hotkey-note .problem {
+  color: var(--amber);
+  font-weight: 600;
+}
+.setup .hotkey-field,
+.dialog-content .hotkey-field {
+  margin-top: 14px;
+}
+.backup {
+  display: grid;
+  gap: 12px;
+}
 kbd.down {
   box-shadow: none;
   transform: translateY(2px);
@@ -710,9 +829,7 @@ summary {
 }
 .at-page .workspace {
   right: var(--strip);
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding: 58px 0 72px;
+  padding: 52px 0 64px;
   background: var(--background);
   box-shadow: 0 0 34px rgb(0 0 0 / 0.3);
   animation: door 0.42s var(--ease);
@@ -725,11 +842,8 @@ summary {
 }
 /* Rift paints its own door, with the light falling on its edge. */
 [data-theme="rift"] .at-page .workspace {
-  bottom: 64px;
-  padding-bottom: 20px;
   background: none;
   box-shadow: none;
-  mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
 }
 .workspace > .notice {
   z-index: 2;
@@ -746,11 +860,17 @@ summary {
   display: none;
 }
 .page {
+  --side: max(40px, calc((100% - 900px) / 2));
   flex: 1;
-  width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 10px 40px 30px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 14px var(--side) 34px;
+  mask-image: linear-gradient(
+    transparent,
+    #000 14px calc(100% - 26px),
+    transparent
+  );
 }
 .page > section {
   animation: page-in 0.34s var(--ease);
@@ -1514,8 +1634,15 @@ summary {
 [data-theme="rift"] .is-rest .home-words .hint {
   max-width: 210px;
 }
+[data-theme="rift"] .is-rest .microphone-select {
+  max-width: 172px;
+}
 [data-theme="rift"] .is-result .home-words {
   width: 42%;
+}
+/* The light narrows on its way down, so lines below the words are shorter. */
+[data-theme="rift"] .is-result .home-words :is(.hint, .button-row) {
+  max-width: 31cqw;
 }
 [data-theme="rift"] .is-result :is(.home-recent, .home-ahead) {
   top: 30%;
@@ -3389,7 +3516,7 @@ details.settings-section > * + * {
 /* A big screen gets bigger type, not a wider empty middle. */
 @media (min-width: 1500px) and (min-height: 860px) {
   .page {
-    max-width: 1040px;
+    --side: max(40px, calc((100% - 1040px) / 2));
     font-size: 16.5px;
   }
   .home {
@@ -3403,9 +3530,12 @@ details.settings-section > * + * {
     width: 22%;
   }
 }
-@media (max-width: 960px) {
+@media (max-width: 1000px) {
+  [data-theme="rift"] .at-home.voice-live .captions {
+    --scrim: var(--background);
+  }
   .page {
-    padding-inline: 28px;
+    --side: 28px;
   }
   .settings-body {
     grid-template-columns: 132px minmax(0, 1fr);

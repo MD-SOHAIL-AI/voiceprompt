@@ -1,5 +1,6 @@
 /** Explicit, in-memory design preview. Never used by the native application. */
 import type { Bootstrap, HubSnapshot, Notice, Settings, Timer } from "../types";
+import { hotkeyName } from "./format";
 import bundledModels from "../../../voiceprompt/assets/model-catalog.json";
 const now = () => Date.now() / 1000;
 const id = () => crypto.randomUUID();
@@ -15,6 +16,8 @@ const settings: Settings = {
   capture_mode: "auto",
   noise_suppression: false,
   hotkey: "right_ctrl",
+  repaste_hotkey: "",
+  undo_hotkey: "",
   model: "base.en",
   language: "en",
   device: "cpu",
@@ -401,6 +404,59 @@ function snapshot() {
   value.planner = planner;
   return structuredClone(planner);
 }
+/** The engine reads real keys. This follows the page's own keys instead. */
+let stopListening = () => {};
+function listenForKeys() {
+  stopListening();
+  const capture = (value.runtime.hotkeyCapture = {
+    state: "listening" as "listening" | "done" | "cancelled",
+    keys: "",
+    value: "",
+    problem: "",
+    warning: "",
+  });
+  const names: Record<string, string> = {
+    Control: "ctrl",
+    Alt: "alt",
+    Shift: "shift",
+    Meta: "win",
+    " ": "space",
+  };
+  const heard = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const held = [
+      event.ctrlKey && "ctrl",
+      event.altKey && "alt",
+      event.shiftKey && "shift",
+      event.metaKey && "win",
+    ].filter(Boolean) as string[];
+    const key = names[event.key] ?? event.key.toLowerCase();
+    capture.problem = "";
+    capture.keys = held.join("+");
+    if (event.type === "keyup" || held.includes(key)) return;
+    if (key === "escape") {
+      capture.state = "cancelled";
+      return;
+    }
+    if (!held.length && !/^f\d+$/.test(key)) {
+      capture.problem = `You need ${hotkeyName(key)} for typing. Add Ctrl, Alt or Win to it.`;
+      return;
+    }
+    capture.value = [...held, key].join("+");
+    if (capture.value === "ctrl+c")
+      capture.warning =
+        "Many apps use Ctrl + C. They won't get it while VoicePrompt runs.";
+    capture.state = "done";
+  };
+  window.addEventListener("keydown", heard, true);
+  window.addEventListener("keyup", heard, true);
+  stopListening = () => {
+    window.removeEventListener("keydown", heard, true);
+    window.removeEventListener("keyup", heard, true);
+    value.runtime.hotkeyCapture = null;
+  };
+}
 export async function previewRequest(
   method: string,
   p: Record<string, unknown>,
@@ -482,6 +538,14 @@ export async function previewRequest(
   }
   if (method === "dictation.correct") {
     value.runtime.latestText = String(p.text);
+    return { ok: true };
+  }
+  if (method === "hotkey.capture") {
+    listenForKeys();
+    return { ok: true };
+  }
+  if (method === "hotkey.capture.stop") {
+    stopListening();
     return { ok: true };
   }
   if (method === "command.undo") {

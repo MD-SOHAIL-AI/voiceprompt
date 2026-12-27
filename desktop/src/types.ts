@@ -28,12 +28,7 @@ export interface Settings {
   config_version: number;
   onboarding_completed: boolean;
   backend:
-    | "whisper"
-    | "moonshine"
-    | "parakeet"
-    | "nemotron"
-    | "cohere"
-    | "compact";
+    "whisper" | "moonshine" | "parakeet" | "nemotron" | "cohere" | "compact";
   nemotron_device: "cpu" | "vulkan";
   streaming_model: "tiny" | "small";
   cpu_threads: number;
@@ -62,7 +57,18 @@ export interface Settings {
   pill_position_y: number;
   replacements: Record<string, string>;
   snippets: Record<string, string>;
+  repaste_hotkey: string;
+  undo_hotkey: string;
   writing_styles: Record<AppKind, WritingStyle>;
+}
+export type HotkeyRole = "hotkey" | "repaste_hotkey" | "undo_hotkey";
+export interface HotkeyCapture {
+  state: "listening" | "done" | "cancelled";
+  /** The keys held right now. */
+  keys: string;
+  value: string;
+  problem: string;
+  warning: string;
 }
 export type AppKind = "code" | "chat" | "email" | "other";
 export type WritingStyle = "as_said" | "relaxed" | "one_line" | "polished";
@@ -96,6 +102,8 @@ export interface Runtime {
     canUndo?: boolean;
     page?: Page;
   } | null;
+  /** Listening for the keys of a new shortcut. */
+  hotkeyCapture?: HotkeyCapture | null;
   error: string;
   detail: string;
   failedAudio: boolean;
@@ -107,6 +115,7 @@ export interface Runtime {
     | "sent"
     | "copy"
     | "copied"
+    | "removed"
     | "failed"
     | "cancelled";
   insertionReason?: string;

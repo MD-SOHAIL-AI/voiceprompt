@@ -83,7 +83,7 @@ export default function App() {
         : "rest",
   );
   useEffect(() => {
-    document.getElementById("main-content")?.scrollTo({ top: 0 });
+    document.querySelector("#main-content > .page")?.scrollTo({ top: 0 });
     if ((timerPages as readonly Page[]).includes(page)) lastTimer = page;
   }, [page]);
   // "Open history", said to VoicePrompt itself.

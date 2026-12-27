@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Mic } from "lucide-react";
 import { act, native, request } from "../lib/backend";
-import { hotkeyName } from "../lib/format";
 import { useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
-import { Button, KeyCap, Mark, Modal, useAction } from "../components/ui";
+import { Button, Keys, Mark, Modal, useAction } from "../components/ui";
+import { HotkeyField } from "../components/HotkeyField";
 import { MicrophonePicker } from "./Home";
 import { diskSize, type Library, type Model } from "../components/ModelLibrary";
 
@@ -204,9 +204,7 @@ function SetupSteps({ close }: { close: () => void }) {
             <h3>Say something</h3>
             <p>
               {settings.recording_mode === "ptt" ? "Hold " : "Press "}
-              <KeyCap down={status === "recording"}>
-                {hotkeyName(settings.hotkey)}
-              </KeyCap>
+              <Keys keys={settings.hotkey} down={status === "recording"} />
               {settings.recording_mode === "ptt"
                 ? ", say a sentence, then let go."
                 : ", say a sentence, then press it again."}
@@ -230,6 +228,11 @@ function SetupSteps({ close }: { close: () => void }) {
             <p className="muted">
               In other apps the text goes straight to your cursor.
             </p>
+            <HotkeyField
+              role="hotkey"
+              label="Rather use another key?"
+              value={settings.hotkey}
+            />
           </>
         )}
       </div>

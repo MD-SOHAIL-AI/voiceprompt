@@ -15,6 +15,7 @@ use tauri_plugin_opener::OpenerExt;
 
 mod island;
 mod model_catalog;
+mod place;
 mod update_core;
 mod update_http;
 mod updates;
@@ -174,16 +175,114 @@ struct DesktopState {
     quitting: AtomicBool,
     anchor: Mutex<Option<island::Point>>,
     previous_focus: Mutex<isize>,
-    main_place: Mutex<Option<MainPlace>>,
+    main_place: Mutex<Option<place::Place>>,
+    /// How large the main window draws its contents.
+    zoom: Mutex<f64>,
     opening: AtomicBool,
 }
 
-/// Where the main window was before it was put to rest.
-#[derive(Clone, Copy)]
-struct MainPlace {
-    position: tauri::PhysicalPosition<i32>,
-    size: tauri::PhysicalSize<u32>,
-    maximized: bool,
+fn place_file(app: &AppHandle) -> Option<std::path::PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join("window.json"))
+}
+
+fn work_areas(window: &WebviewWindow) -> Vec<place::Area> {
+    let mut monitors = window.available_monitors().unwrap_or_default();
+    // The main display first: a new window opens there.
+    if let Ok(Some(main)) = window.primary_monitor() {
+        monitors.sort_by_key(|monitor| monitor.position() != main.position());
+    }
+    monitors
+        .iter()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            place::Area {
+                x: area.position.x as f64,
+                y: area.position.y as f64,
+                width: area.size.width as f64,
+                height: area.size.height as f64,
+                scale: monitor.scale_factor(),
+            }
+        })
+        .collect()
+}
+
+/// Puts the hidden main window where it was, or where it fits best.
+fn place_main(app: &AppHandle, main: &WebviewWindow) {
+    let state = app.state::<DesktopState>();
+    let last = state.main_place.lock().ok().and_then(|place| *place);
+    let last = last.or_else(|| {
+        let text = std::fs::read_to_string(place_file(app)?).ok()?;
+        serde_json::from_str(&text).ok()
+    });
+    if let Some(place) = place::again(last, &work_areas(main)) {
+        let _ = main.set_position(tauri::PhysicalPosition::new(place.x as i32, place.y as i32));
+        let _ = main.set_size(tauri::PhysicalSize::new(
+            place.width as u32,
+            place.height as u32,
+        ));
+        if let Ok(mut current) = state.main_place.lock() {
+            *current = Some(place);
+        }
+        if place.maximized {
+            let _ = main.maximize();
+        }
+    }
+    fit_contents(main);
+}
+
+/// Draws the page larger in a large window and smaller in a small one.
+fn fit_contents(main: &WebviewWindow) {
+    let (Ok(size), Ok(scale)) = (main.inner_size(), main.scale_factor()) else {
+        return;
+    };
+    if size.width > 0 && size.height > 0 {
+        let size = size.to_logical::<f64>(scale);
+        let zoom = place::zoom(size.width, size.height);
+        let state = main.app_handle().state::<DesktopState>();
+        let Ok(mut current) = state.zoom.lock() else {
+            return;
+        };
+        if *current != zoom && main.set_zoom(zoom).is_ok() {
+            *current = zoom;
+        }
+    }
+}
+
+/// Follows the window, so that it can open in the same place next time.
+fn note_place(main: &WebviewWindow) {
+    if !main.is_visible().unwrap_or(false) || main.is_minimized().unwrap_or(true) {
+        return;
+    }
+    let maximized = main.is_maximized().unwrap_or(false);
+    let state = main.app_handle().state::<DesktopState>();
+    let Ok(mut place) = state.main_place.lock() else {
+        return;
+    };
+    if maximized {
+        // Keep the size it returns to.
+        if let Some(place) = place.as_mut() {
+            place.maximized = true;
+        }
+    } else if let (Ok(position), Ok(size)) = (main.outer_position(), main.inner_size()) {
+        *place = Some(place::Place {
+            x: position.x as f64,
+            y: position.y as f64,
+            width: size.width as f64,
+            height: size.height as f64,
+            maximized: false,
+        });
+    };
+}
+
+fn save_place(app: &AppHandle) {
+    let state = app.state::<DesktopState>();
+    let place = state.main_place.lock().ok().and_then(|place| *place);
+    if let (Some(place), Some(file)) = (place, place_file(app)) {
+        if let Ok(text) = serde_json::to_string(&place) {
+            let _ = file.parent().map(std::fs::create_dir_all);
+            let _ = std::fs::write(file, text);
+        }
+    }
 }
 
 fn engine(state: &DesktopState) -> Result<Arc<Engine>, String> {
@@ -610,6 +709,8 @@ fn without_island<T>(app: &AppHandle, action: impl FnOnce() -> T) -> T {
 }
 
 fn hide_main(main: &WebviewWindow) {
+    note_place(main);
+    save_place(main.app_handle());
     if without_island(main.app_handle(), || main.hide()).is_ok() {
         set_rendering(main, false);
     }
@@ -639,12 +740,11 @@ fn open_main(app: AppHandle, page: Option<String>) -> Result<(), String> {
     if state.opening.swap(true, Ordering::AcqRel) {
         return Ok(()); // A second click while the window is on its way.
     }
-    let place = state.main_place.lock().ok().and_then(|place| *place);
     let opener = app.clone();
     // Building a window waits for the event loop, so it never happens on it.
     thread::spawn(move || {
         for _ in 0..20 {
-            if build_main(&opener, page.as_deref(), place).is_ok() {
+            if build_main(&opener, page.as_deref()).is_ok() {
                 break;
             }
             // The old window can still be closing.
@@ -659,7 +759,7 @@ fn open_main(app: AppHandle, page: Option<String>) -> Result<(), String> {
 }
 
 /// The main window again, after rest_main took it down.
-fn build_main(app: &AppHandle, page: Option<&str>, place: Option<MainPlace>) -> Result<(), String> {
+fn build_main(app: &AppHandle, page: Option<&str>) -> Result<(), String> {
     let config = app
         .config()
         .app
@@ -677,26 +777,10 @@ fn build_main(app: &AppHandle, page: Option<&str>, place: Option<MainPlace>) -> 
         ))
         .build()
         .map_err(|_| "Cannot open the app.")?;
-    if let Some(place) = place {
-        // A display may be gone since. Then the window opens in the middle.
-        let reachable = main.available_monitors().is_ok_and(|monitors| {
-            monitors.iter().any(|monitor| {
-                let area = monitor.work_area();
-                let (x, y) = (place.position.x + 60, place.position.y + 10);
-                x >= area.position.x
-                    && y >= area.position.y
-                    && x < area.position.x + area.size.width as i32
-                    && y < area.position.y + area.size.height as i32
-            })
-        });
-        if reachable {
-            let _ = main.set_size(place.size);
-            let _ = main.set_position(place.position);
-        }
-        if place.maximized {
-            let _ = main.maximize();
-        }
+    if let Ok(mut zoom) = app.state::<DesktopState>().zoom.lock() {
+        *zoom = 1.0;
     }
+    place_main(app, &main);
     show_main(&main)
 }
 
@@ -704,21 +788,9 @@ fn build_main(app: &AppHandle, page: Option<&str>, place: Option<MainPlace>) -> 
 /// pill, the hotkey and reminders do not need it, and it is most of the
 /// memory a resting app would hold.
 #[tauri::command]
-fn rest_main(window: WebviewWindow, state: State<'_, DesktopState>) -> Result<(), String> {
+fn rest_main(window: WebviewWindow) -> Result<(), String> {
     if window.label() != "main" || window.is_visible().unwrap_or(true) {
         return Err("The main window is in use.".into());
-    }
-    let maximized = window.is_maximized().unwrap_or(false);
-    if let (Ok(position), Ok(size), Ok(mut place)) = (
-        window.outer_position(),
-        window.inner_size(),
-        state.main_place.lock(),
-    ) {
-        *place = Some(MainPlace {
-            position,
-            size,
-            maximized,
-        });
     }
     window
         .destroy()
@@ -1165,6 +1237,7 @@ pub fn run() {
             anchor: Mutex::new(None),
             previous_focus: Mutex::new(0),
             main_place: Mutex::new(None),
+            zoom: Mutex::new(1.0),
             opening: AtomicBool::new(false),
         })
         .plugin(tauri_plugin_opener::init());
@@ -1178,9 +1251,10 @@ pub fn run() {
             if !smoke {
                 updates::schedule(app.handle().clone());
             }
-            if smoke {
-                if let Some(main) = app.get_webview_window("main") {
-                    let _ = main.hide();
+            if let Some(main) = app.get_webview_window("main") {
+                if !smoke {
+                    place_main(app.handle(), &main);
+                    let _ = show_main(&main);
                 }
             }
             use tauri::{
@@ -1290,11 +1364,21 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    if let Some(main) = window.app_handle().get_webview_window("main") {
+                let Some(main) = window.app_handle().get_webview_window("main") else {
+                    return;
+                };
+                match event {
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
                         hide_main(&main);
                     }
+                    tauri::WindowEvent::Moved(_) => note_place(&main),
+                    tauri::WindowEvent::Resized(_)
+                    | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+                        note_place(&main);
+                        fit_contents(&main);
+                    }
+                    _ => (),
                 }
             }
         })
@@ -1323,6 +1407,7 @@ pub fn run() {
         if let tauri::RunEvent::ExitRequested { api, .. } = event {
             let state = app.state::<DesktopState>();
             if !state.quitting.swap(true, Ordering::AcqRel) {
+                save_place(app);
                 api.prevent_exit();
                 let engine = state.engine.lock().ok().and_then(|mut e| e.take());
                 let app = app.clone();

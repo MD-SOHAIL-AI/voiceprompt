@@ -53,7 +53,7 @@ import {
   Button,
   Clock,
   Empty,
-  KeyCap,
+  Keys,
   Mark,
   TimeRing,
   Toggle,
@@ -915,7 +915,7 @@ function VoiceTab() {
       ) : (
         <Empty title="Nothing said yet">
           {settings.recording_mode === "ptt" ? "Hold" : "Press"}{" "}
-          <KeyCap>{hotkeyName(settings.hotkey)}</KeyCap> in any app and speak.
+          <Keys keys={settings.hotkey} /> in any app and speak.
         </Empty>
       )}
     </div>

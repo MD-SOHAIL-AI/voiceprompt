@@ -20,7 +20,6 @@ import {
   clockTime,
   dayName,
   engineName,
-  hotkeyName,
   plural,
   wordCount,
 } from "../lib/format";
@@ -29,7 +28,7 @@ import { useTheme } from "../lib/preferences";
 import { themes } from "../themes";
 import { notify, useApp } from "../store";
 import { statusLabels, type HistoryItem } from "../types";
-import { Button, Clock, KeyCap, useAction } from "../components/ui";
+import { Button, Clock, KeyCap, Keys, useAction } from "../components/ui";
 import { AppIcon } from "../components/AppIcon";
 import { FixText } from "../components/FixText";
 
@@ -163,7 +162,7 @@ function Listening() {
   const text = useRuntime("liveText"),
     here = useRuntime("target") === null,
     behind = useApp((s) => (s.runtime?.backlogSeconds ?? 0) >= 2);
-  const key = <KeyCap down>{hotkeyName(settings.hotkey)}</KeyCap>;
+  const key = <Keys keys={settings.hotkey} down />;
   return (
     <>
       <p className="sr-only" role="status">
@@ -299,7 +298,7 @@ function Invitation() {
     <>
       <div className="words headline">
         {settings.recording_mode === "ptt" ? "Hold" : "Press"}{" "}
-        <KeyCap>{hotkeyName(settings.hotkey)}</KeyCap> and talk
+        <Keys keys={settings.hotkey} /> and talk
       </div>
       <p className="hint">
         In any app. Here, you can also say “add a task” or “start a 25 minute
@@ -341,7 +340,7 @@ function Result() {
     if (await action.run("clipboard.copy", { text: words }))
       notify("Text copied.");
   };
-  if (command)
+  if (command && command.kind !== "key")
     return (
       <>
         <div className="words headline done" role="status">
@@ -385,13 +384,21 @@ function Result() {
         ) : (
           <>
             <Check size={17} strokeWidth={3} />
-            {insertion === "copied" ? "Copied" : "Pasted"}
+            {insertion === "copied"
+              ? "Copied"
+              : insertion === "removed"
+                ? "Taken back"
+                : "Pasted"}
           </>
         )}
         <span className="numeric">{plural(wordCount(text), "word")}</span>
       </p>
       <Words text={text} />
-      {pending && <p className="hint">{detail}</p>}
+      {command ? (
+        <p className="hint">{command.message}</p>
+      ) : (
+        pending && <p className="hint">{detail}</p>
+      )}
       {changedBy && spoken && (
         <p className="hint changed">
           {changedBy}.{" "}

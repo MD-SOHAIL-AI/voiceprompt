@@ -96,17 +96,31 @@ export function localInput(timestamp?: number | null, zone?: string) {
 export function unixInput(value: string) {
   return value ? new Date(value).getTime() / 1000 : null;
 }
+const symbols: Record<string, string> = {
+  semicolon: ";",
+  equals: "=",
+  comma: ",",
+  minus: "-",
+  period: ".",
+  slash: "/",
+  backquote: "`",
+  left_bracket: "[",
+  backslash: "\\",
+  right_bracket: "]",
+  quote: "'",
+  extra_backslash: "\\",
+};
+/** One label for each key: "ctrl+shift+space" is Ctrl, Shift and Space. */
+export function hotkeyParts(key: string) {
+  return key
+    .split("+")
+    .filter(Boolean)
+    .map(
+      (part) =>
+        symbols[part] ??
+        part.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    );
+}
 export function hotkeyName(key: string) {
-  return (
-    (
-      {
-        right_ctrl: "Right Ctrl",
-        left_ctrl: "Left Ctrl",
-        right_alt: "Right Alt",
-        left_alt: "Left Alt",
-        f8: "F8",
-        f9: "F9",
-      } as Record<string, string>
-    )[key] ?? key
-  );
+  return hotkeyParts(key).join(" + ");
 }

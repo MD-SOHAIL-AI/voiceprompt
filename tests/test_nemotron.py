@@ -17,6 +17,7 @@ from voiceprompt.config import Settings
 from voiceprompt.nemotron import NemotronTranscriber
 from voiceprompt.nemotron_process import NemotronProcessTranscriber
 from voiceprompt import nemotron_assets as assets
+from voiceprompt.graphics import KNOWN, GraphicsMistakes
 from voiceprompt.transcriber import create_transcriber
 
 
@@ -91,7 +92,7 @@ class FakeApi:
         self.closed = []
         self.destroyed_results = []
         self.delivered_results = []
-        self.texts = deque(["warmup silence", "warmup speech", " complete   dictation "])
+        self.texts = deque(["warmup silence", KNOWN["nemotron"], " complete   dictation "])
         self.fail_finish = False
         self.missing_final = False
         self.fail_push = False
@@ -172,6 +173,17 @@ class NemotronTests(unittest.TestCase):
         self.assertTrue(all(a.dtype == np.float32 and a.flags.c_contiguous for a in stream["chunks"]))
         self.assertEqual(self.api.destroyed_results, self.api.delivered_results)
 
+    def test_a_graphics_chip_that_writes_other_words_is_refused(self):
+        self.api.texts[1] = "uh because i love every thing under gardens and people"
+        with self.assertRaises(GraphicsMistakes):
+            self.backend.preload()
+        self.assertEqual((self.backend.loaded_model, self.api.destroyed), ("", ["recognizer"]))
+        on_processor = NemotronTranscriber("cpu")
+        self.addCleanup(on_processor.close)
+        self.api.texts = deque(["", "a slightly different build of the processor code"])
+        on_processor.preload()
+        self.assertTrue(on_processor.loaded_model)
+
     def test_cancel_discards_pending_audio_and_does_not_finalize(self):
         self.backend.begin_session()
         self.backend.accept_audio(np.ones(47, dtype=np.float32))
@@ -242,7 +254,23 @@ class NemotronTests(unittest.TestCase):
         self.assertEqual(len(self.api.closed), 3)
 
 
+RUNTIME = assets.RUNTIMES["vulkan"]
+
+
 class NemotronAssetTests(unittest.TestCase):
+    def pinned(self, archive):
+        return patch.dict(assets.RUNTIMES, vulkan=RUNTIME._replace(sha256=assets.sha256_file(archive)))
+
+    def test_each_device_has_its_own_verified_release(self):
+        import json
+        folder = Path(assets.__file__).parent / "assets"
+        for device, runtime in assets.RUNTIMES.items():
+            with self.subTest(device):
+                hashes = json.loads((folder / f"nemotron-runtime-hashes-{runtime.version}.json").read_text(encoding="utf-8"))
+                self.assertIn(runtime.library, hashes)
+                self.assertEqual({len(value) for value in [*hashes.values(), runtime.sha256]}, {64})
+        self.assertNotEqual(*(runtime.name for runtime in assets.RUNTIMES.values()))
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -250,9 +278,9 @@ class NemotronAssetTests(unittest.TestCase):
         self.asset_dir = self.root / "assets"
         self.asset_dir.mkdir()
         self.dll = b"verified test binary"
-        self.hashes = {"nemo_speech_asr_c-3.dll": hashlib.sha256(self.dll).hexdigest()}
+        self.hashes = {"nemo_speech_asr_c.dll": hashlib.sha256(self.dll).hexdigest()}
         import json
-        (self.asset_dir / "nemotron-runtime-hashes.json").write_text(json.dumps(self.hashes))
+        (self.asset_dir / f"nemotron-runtime-hashes-{RUNTIME.version}.json").write_text(json.dumps(self.hashes))
         for name, value in (("config_dir", self.root), ("ASSETS", self.asset_dir)):
             mock = patch.object(assets, name, value) if name == "ASSETS" else patch.object(assets, name, return_value=value)
             mock.start()
@@ -264,41 +292,41 @@ class NemotronAssetTests(unittest.TestCase):
     def archive(self, entries):
         folder = self.root / "runtimes"
         folder.mkdir(exist_ok=True)
-        path = folder / f"{assets.RUNTIME_NAME}.zip"
+        path = folder / f"{RUNTIME.name}.zip"
         with zipfile.ZipFile(path, "w") as output:
             for name, content in entries.items():
                 output.writestr(name, content)
         return path
 
     def test_verified_install_is_reused_without_network_or_archive(self):
-        folder = self.root / "runtimes" / assets.RUNTIME_NAME / "bin"
+        folder = self.root / "runtimes" / RUNTIME.name / "bin"
         folder.mkdir(parents=True)
-        (folder / "nemo_speech_asr_c-3.dll").write_bytes(self.dll)
+        (folder / "nemo_speech_asr_c.dll").write_bytes(self.dll)
         with patch.object(assets.urllib.request, "urlopen") as network:
-            self.assertEqual(assets.runtime_directory(), folder)
+            self.assertEqual(assets.runtime_directory("vulkan"), folder)
         network.assert_not_called()
 
     def test_corrupt_binary_is_repaired_from_verified_cached_archive(self):
-        path = self.archive({f"{assets.RUNTIME_NAME}/bin/nemo_speech_asr_c-3.dll": self.dll})
-        folder = self.root / "runtimes" / assets.RUNTIME_NAME / "bin"
+        path = self.archive({f"{RUNTIME.name}/bin/nemo_speech_asr_c.dll": self.dll})
+        folder = self.root / "runtimes" / RUNTIME.name / "bin"
         folder.mkdir(parents=True)
-        (folder / "nemo_speech_asr_c-3.dll").write_bytes(b"bad")
-        with patch.object(assets, "RUNTIME_SHA256", assets.sha256_file(path)), patch.object(assets.urllib.request, "urlopen") as network:
-            self.assertEqual(assets.runtime_directory(), folder)
-        self.assertEqual((folder / "nemo_speech_asr_c-3.dll").read_bytes(), self.dll)
+        (folder / "nemo_speech_asr_c.dll").write_bytes(b"bad")
+        with self.pinned(path), patch.object(assets.urllib.request, "urlopen") as network:
+            self.assertEqual(assets.runtime_directory("vulkan"), folder)
+        self.assertEqual((folder / "nemo_speech_asr_c.dll").read_bytes(), self.dll)
         network.assert_not_called()
 
     def test_invalid_download_is_rejected_before_native_install(self):
         with patch.object(assets.urllib.request, "urlopen", return_value=io.BytesIO(b"wrong archive")):
             with self.assertRaisesRegex(RuntimeError, "checksum"):
-                assets.runtime_directory()
-        self.assertFalse((self.root / "runtimes" / assets.RUNTIME_NAME).exists())
+                assets.runtime_directory("vulkan")
+        self.assertFalse((self.root / "runtimes" / RUNTIME.name).exists())
 
     def test_archive_paths_cannot_escape_install_staging(self):
         path = self.archive({"../../outside.dll": b"escape"})
-        with patch.object(assets, "RUNTIME_SHA256", assets.sha256_file(path)):
+        with self.pinned(path):
             with self.assertRaisesRegex(RuntimeError, "Unsafe path"):
-                assets.runtime_directory()
+                assets.runtime_directory("vulkan")
 
     def test_model_checks_content_and_repairs_same_size_corruption(self):
         path = self.root / "model.gguf"

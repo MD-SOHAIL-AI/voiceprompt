@@ -20,6 +20,7 @@ from voiceprompt.injector import TextInjector
 from voiceprompt.keys import ROLES, objection
 from voiceprompt import meter, prompts, vault
 from voiceprompt.cloud import PROVIDERS, CloudError, CloudTranscriber, check as check_key
+from voiceprompt.wire import Line, direct
 from voiceprompt.last_paste import LastPaste
 from voiceprompt.recorder import PushToTalkRecorder, RecorderConfig
 from voiceprompt.cleanup import clean_transcript
@@ -27,7 +28,8 @@ from voiceprompt.commands import Outcome, run_command
 from voiceprompt.session import DictationSession, IncompleteRecording
 from voiceprompt.stats import Stats
 from voiceprompt.startup import set_startup, startup_enabled
-from voiceprompt.backend_process import create_managed_transcriber as create_transcriber
+from voiceprompt import compare, graphics
+from voiceprompt.backend_process import ON_GRAPHICS, create_managed_transcriber as create_transcriber
 from voiceprompt.ui import FloatingPill, TrayApp
 from voiceprompt.worker import AudioWorkerContext
 from voiceprompt.planner import PlannerService
@@ -110,6 +112,8 @@ class VoicePromptApp:
         self._selecting = False
         self.written_by = ""  # Set when a local model stepped in for the cloud.
         self.key_check: dict | None = None  # The last answer about a cloud key.
+        self._gemini: Line | None = None  # Prompt mode's connection.
+        self.comparison: compare.Comparison | None = None
         self.injector = self._new_injector(self.settings)
         self.history = TranscriptionHistory(history_path(), limit=self.settings.max_history)
         try:
@@ -528,12 +532,20 @@ class VoicePromptApp:
                 self.start_recording(purpose="edit", selection=text)
             self._selecting = False
 
+    def _reach_gemini(self) -> None:
+        """Connect while the person speaks. It sends nothing yet."""
+        host = PROVIDERS["gemini"].host
+        if self._gemini is None and direct(host):
+            self._gemini = Line(host)
+        if self._gemini is not None:
+            self._gemini.warm()
+
     def _with_gemini(self, session: DictationSession, text: str, settings: Settings) -> Shaped | None:
         """What Prompt mode or an edit made of the words. None leaves the page as it is."""
         edit = session.purpose == "edit"
         self.detail = "Gemini is changing your text." if edit else "Gemini is shaping your prompt."
         options = dict(key=vault.read("gemini"), model=settings.cloud_models.get("prompts") or prompts.MODELS[0],
-                       used=lambda provider, amounts: self._cloud_used(provider, amounts), cancelled=lambda: session.cancel.is_set() or self._quitting)
+                       used=lambda provider, amounts: self._cloud_used(provider, amounts), cancelled=lambda: session.cancel.is_set() or self._quitting, send=self._gemini)
         try:
             meter.room(self.stats, settings, "gemini", requests=1)
             return (Shaped(prompts.edit(session.selection, text, **options), text, "Edit by voice") if edit
@@ -562,6 +574,8 @@ class VoicePromptApp:
             self.command = None
             self.written_by = ""
             session = DictationSession(sid, purpose=purpose, selection=selection)
+            if purpose != "text":
+                self._reach_gemini()
             if self.settings.speech_source == "cloud":
                 session.finalization_timeout = WAKE_TIMEOUT_SECONDS  # Time for a local model to take over.
             if self._asleep():
@@ -911,6 +925,56 @@ class VoicePromptApp:
                 self._record_error(exc)
         finally:
             self._record_metrics("retry", session_id=sid, **session.metrics)
+            self._complete_work(sid)
+
+    def compare_devices(self) -> None:
+        """Read one recording on the processor and on the graphics chip."""
+        with self._control:
+            if self._working or self._quitting or self._updating:
+                raise ValueError("Finish the current operation first.")
+            if self.settings.speech_source == "cloud" or self.settings.backend not in ON_GRAPHICS or self.settings.selected_model_id == "none":
+                raise ValueError("Choose Nemotron, Cohere or Parakeet 110M first. The others don't use your graphics chip.")
+            sid = self._begin_work()
+            self.last_error = ""
+            self._preparation_cancelled = False
+            self.comparison = compare.Comparison("recording" if self._recent_audio else "sample")
+            self.detail = "Comparing the processor with the graphics chip. The microphone is off."
+            self.set_status("loading model", sid)
+            self._submit_work(sid, self._compare_worker, sid, self._recent_audio)
+
+    def dismiss_comparison(self) -> None:
+        with self._control:
+            if self.comparison is not None and self.comparison.state != "running":
+                self.comparison = None
+
+    def _compare_worker(self, sid: int, chunks) -> None:
+        comparison = self.comparison
+        def cancelled():
+            return self._preparation_cancelled or self._quitting
+        def using(transcriber):
+            self.transcriber = transcriber  # So that Cancel reaches it.
+        try:
+            runtime = self.models.runtime_settings(self.settings, verify=True)
+            self._ready = False
+            self.transcriber.close()  # Two models at once would not fit.
+            self._asset_identity = None
+            audio = compare.sound(chunks) if chunks else compare.sample()
+            level = compare.run(comparison, runtime, audio, create=create_transcriber, cancelled=cancelled, using=using)
+            graphics.trust().remember(graphics.engine(runtime.backend), level)
+            compare.verdict(comparison, level)
+        except InterruptedError:
+            self.comparison = None
+            self._preparation_cancelled = False  # The test was stopped, not dictation: make ready again.
+        except Exception as exc:
+            comparison.state, comparison.step = "failed", ""
+            comparison.message = "The comparison did not finish. " + str(exc)
+        try:
+            self._prepare()
+            self.detail = "Hold your recording key, speak, then release to paste."
+        except Exception as exc:
+            self._ready = False
+            self._record_error(exc)
+        finally:
             self._complete_work(sid)
 
     def paste_result(self, session_id, *, replace_clipboard=False):

@@ -1,5 +1,12 @@
 /** Explicit, in-memory design preview. Never used by the native application. */
-import type { Bootstrap, HubSnapshot, Notice, Settings, Timer } from "../types";
+import type {
+  Bootstrap,
+  Comparison,
+  HubSnapshot,
+  Notice,
+  Settings,
+  Timer,
+} from "../types";
 import { hotkeyName } from "./format";
 import { themeList } from "../themes";
 import { dayIndex, type Summary, type VoiceDay } from "./voiceprint";
@@ -154,6 +161,8 @@ const value: Bootstrap = {
     },
   ],
 };
+const engine = new URLSearchParams(location.search).get("engine");
+if (engine) settings.backend = engine as Settings["backend"];
 const state = new URLSearchParams(location.search).get("state");
 if (new URLSearchParams(location.search).has("full")) fillSamples();
 /** A lived-in week, for design review and release pictures. */
@@ -722,6 +731,50 @@ export async function previewRequest(
       operation: structuredClone(modelOperation),
       catalogVersion: bundledModels.version,
     };
+  if (method === "models.compare") {
+    const heard =
+      "Gardening is a good way to clear your head. I think a pleasant place with a few plants makes people calmer.";
+    const comparison: Comparison = {
+      source: "recording",
+      state: "running",
+      step: "The processor is reading it…",
+      verdict: "",
+      message: "",
+      seconds: 9,
+      rows: [],
+    };
+    value.runtime.comparison = comparison;
+    value.runtime.working = true;
+    setTimeout(() => {
+      comparison.rows.push({
+        way: "cpu",
+        text: heard,
+        seconds: 3.4,
+        wrong: 0,
+        problem: "",
+      });
+      comparison.step = "The graphics chip is reading it…";
+    }, 1500);
+    setTimeout(() => {
+      comparison.rows.push({
+        way: "full",
+        text: heard.replace("few plants", "few plans"),
+        seconds: 1.6,
+        wrong: 1,
+        problem: "",
+      });
+      comparison.state = "done";
+      comparison.verdict = "full";
+      comparison.message =
+        "Your graphics chip writes all but one word the same as the processor, 2.1 times as fast.";
+      value.runtime.working = false;
+    }, 4500);
+    return { ok: true };
+  }
+  if (method === "models.compare.dismiss") {
+    value.runtime.comparison = null;
+    return { ok: true };
+  }
   if (method === "models.catalog.status" || method === "models.refresh")
     return structuredClone(catalogStatus);
   if (method === "models.preferences") {

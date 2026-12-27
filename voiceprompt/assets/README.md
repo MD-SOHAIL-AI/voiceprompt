@@ -6,8 +6,10 @@ Regenerate them with `python scripts/generate_sounds.py`. They use quiet sine to
 and smooth fades; final loudness also depends on the Windows output volume.
 
 `nemotron-warmup.wav` is public speech used to warm nonblank recognition paths and
-Vulkan kernels before VoicePrompt accepts dictation. Its transcript is discarded and
-its stream is closed. It is not a user recording.
+Vulkan kernels before VoicePrompt accepts dictation. Its transcript is compared with
+`graphics-check.json`, which holds what each model writes for it on a processor, and
+then discarded. A graphics chip that writes other words is not trusted. It is not a
+user recording.
 
 Attribution: VoiceArena, **MonsoonASR Open ASR leaderboard, Indian English**, sample
 `40631389_215_58_229_71` (14.13 seconds).
@@ -15,7 +17,8 @@ Attribution: VoiceArena, **MonsoonASR Open ASR leaderboard, Indian English**, sa
 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).
 Stored as 16 kHz, mono, 16-bit PCM WAV; no speech content was edited.
 
-`nemotron-runtime-hashes.json` contains SHA-256 hashes of the binaries in NVIDIA's
-`nemo-speech-0.4.0-windows-x86_64-vulkan.zip`. The official archive SHA-256 is pinned
+`nemotron-runtime-hashes-0.3.1.json` (graphics) and `nemotron-runtime-hashes-0.4.0.json`
+(processor) contain SHA-256 hashes of the binaries in NVIDIA's
+`nemo-speech-<version>-windows-x86_64-vulkan.zip`. The official archive SHA-256s are pinned
 in `nemotron_assets.py`. Downloaded runtime licenses and documentation are retained
 beside the binaries in the user's local cache.

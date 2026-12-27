@@ -118,8 +118,8 @@ def verdict(comparison: Comparison, level: str) -> None:
         return
     row = rows[level]
     count = row["wrong"]
-    same = "the same words" if not count else "the same words but one" if count == 1 else f"the same words but {count}"
+    same = "exactly the same words as" if not count else f"all but {'one word' if count == 1 else f'{count} words'} the same as"
     faster = rows["cpu"]["seconds"] / row["seconds"] if row["seconds"] else 0
     speed = f", {faster:.1f} times as fast" if faster >= 1.15 else ", but more slowly" if 0 < faster < 0.87 else ", about as fast"
-    comparison.message = f"Your graphics chip writes {same} as the processor{speed}." + (
+    comparison.message = f"Your graphics chip writes {same} the processor{speed}." + (
         " It needs the careful way, which VoicePrompt now uses." if level == "careful" else "")

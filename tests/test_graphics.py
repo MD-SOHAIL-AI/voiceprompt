@@ -166,7 +166,7 @@ class ComparisonTests(unittest.TestCase):
     def test_the_same_words_keep_the_graphics_chip(self):
         level, shown = self.compare({"cpu": RIGHT, "full": RIGHT})
         self.assertEqual((level, shown["state"], [row["way"] for row in shown["rows"]]), ("full", "done", ["cpu", "full"]))
-        self.assertIn("the same words as the processor", shown["message"])
+        self.assertIn("exactly the same words as the processor", shown["message"])
         # One model at a time, and every sample is read.
         self.assertEqual(self.log, [("load", "cpu", "cpu"), ("close", "cpu", 16050), ("load", "full", "vulkan"), ("close", "full", 16050)])
 
@@ -175,6 +175,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(level, "careful")
         self.assertEqual([row["wrong"] for row in shown["rows"]][2], 1)
         self.assertGreater(shown["rows"][1]["wrong"], 5)
+        self.assertIn("all but one word the same as the processor", shown["message"])
         self.assertIn("careful way", shown["message"])
 
     def test_wrong_words_crashes_and_a_silent_step_to_the_processor_all_count(self):

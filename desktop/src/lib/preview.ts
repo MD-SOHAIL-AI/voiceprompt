@@ -766,7 +766,7 @@ export async function previewRequest(
       comparison.state = "done";
       comparison.verdict = "full";
       comparison.message =
-        "Your graphics chip writes the same words but one as the processor, 2.1 times as fast.";
+        "Your graphics chip writes all but one word the same as the processor, 2.1 times as fast.";
       value.runtime.working = false;
     }, 4500);
     return { ok: true };

@@ -77,10 +77,23 @@ pub fn again(last: Option<Place>, areas: &[Area]) -> Option<Place> {
 }
 
 /// How large the contents are drawn in a window of this logical size, in small
-/// steps so that dragging an edge does not redraw at every pixel.
-pub fn zoom(width: f64, height: f64) -> f64 {
-    let fit = (width / PAGE.0).min(height / PAGE.1).clamp(0.8, 1.7);
-    (fit * 40.0).round() / 40.0
+/// steps so that dragging an edge does not redraw at every pixel. A small
+/// window shrinks them so that they fit. A large one only gives them more room.
+/// `size` is what the person chose, and the smallest page still has to fit.
+pub fn zoom(width: f64, height: f64, size: f64) -> f64 {
+    let fit = (width / PAGE.0).min(height / PAGE.1).clamp(0.8, 1.0);
+    let room = (width / SMALLEST.0).min(height / SMALLEST.1).max(1.0);
+    let zoom = (fit * size).clamp(0.6, room);
+    (zoom * 40.0).floor() / 40.0
+}
+
+/// The sizes a person can choose from.
+pub fn size(value: f64) -> f64 {
+    if value.is_finite() {
+        (value.clamp(0.8, 1.5) * 20.0).round() / 20.0
+    } else {
+        1.0
+    }
 }
 
 #[cfg(test)]
@@ -112,7 +125,7 @@ mod tests {
                 assert!(place.width <= area.width && place.height <= area.height);
                 let logical = (place.width / scale, place.height / scale);
                 let page = {
-                    let zoom = zoom(logical.0, logical.1);
+                    let zoom = zoom(logical.0, logical.1, 1.0);
                     (logical.0 / zoom, logical.1 / zoom)
                 };
                 if height / scale >= 512.0 {
@@ -174,10 +187,35 @@ mod tests {
     }
 
     #[test]
-    fn contents_scale_with_the_window_within_reason() {
-        assert_eq!(zoom(1000.0, 640.0), 1.0);
-        assert_eq!(zoom(1920.0, 1032.0), 1.625);
-        assert_eq!(zoom(640.0, 420.0), 0.8);
-        assert_eq!(zoom(1536.0, 816.0), 1.275);
+    fn contents_shrink_to_fit_but_never_grow_by_themselves() {
+        for (width, height) in [
+            (1000.0, 640.0),
+            (1280.0, 720.0),
+            (1536.0, 816.0),
+            (1920.0, 1032.0),
+            (3840.0, 2100.0),
+        ] {
+            assert_eq!(zoom(width, height, 1.0), 1.0, "{width} {height}");
+        }
+        assert_eq!(zoom(640.0, 420.0, 1.0), 0.8);
+        assert_eq!(zoom(1092.0, 624.0, 1.0), 0.975);
+    }
+
+    #[test]
+    fn a_chosen_size_leaves_room_for_the_smallest_page() {
+        assert_eq!(zoom(1920.0, 1032.0, 1.25), 1.25);
+        assert_eq!(zoom(1920.0, 1032.0, 0.8), 0.8);
+        for (width, height) in [(640.0, 420.0), (900.0, 560.0), (1366.0, 720.0)] {
+            for step in 16..=30 {
+                let zoom = zoom(width, height, size(step as f64 / 20.0));
+                assert!(
+                    zoom <= 1.0 || width / zoom >= SMALLEST.0 && height / zoom >= SMALLEST.1,
+                    "{width} {height} {zoom}"
+                );
+            }
+        }
+        assert_eq!(size(f64::NAN), 1.0);
+        assert_eq!(size(9.0), 1.5);
+        assert_eq!(size(1.1), 1.1);
     }
 }

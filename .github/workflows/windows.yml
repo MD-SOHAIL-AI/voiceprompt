@@ -114,10 +114,13 @@ jobs:
       - name: Verify actual native bridge and floating controls
         shell: pwsh
         run: ./scripts/check_native.ps1 -Python python
+      - name: Verify that the window draws again after it was put away
+        shell: pwsh
+        run: ./scripts/check_restore.ps1 -Python python
       - uses: ./.github/actions/previous-stable
       - name: Verify installation, upgrade, binary rollback and live uninstall
         shell: pwsh
-        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.0.1-x64.exe
+        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.0-x64.exe
       - name: Stage verified beta installer
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-beta]')
         uses: actions/upload-artifact@v4
@@ -141,6 +144,7 @@ jobs:
             build/packaged-model-checks.json
             build/installer-check.json
             build/native-checks.json
+            build/restore-checks.json
             build/rust-audit.json
             build/native-*.log
             build/uninstall-*.log

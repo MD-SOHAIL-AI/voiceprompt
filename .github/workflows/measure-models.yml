@@ -1,0 +1,30 @@
+# Temporary: compares speech engines and models. Never merged.
+name: Measure models
+on:
+  push:
+    branches: ['measure/models']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: nemotron, models: 'nemo@0.2.0 nemo@0.4.0 nemo@0.2.0 nemo@0.4.0@main'}
+          - {id: nemotron-tcpp, models: 'nemo@0.4.0 tcpp@nemotron-speech-streaming-en-0.6b@Q8_0@6 tcpp@nemotron-speech-streaming-en-0.6b@Q4_K_M@6 tcpp@nemotron-speech-streaming-en-0.6b@Q5_K_M@6'}
+          - {id: small, models: 'tcpp@cohere-transcribe-2.0-nano@Q4_K_M tcpp@cohere-transcribe-2.0-nano@Q8_0 tcpp@parakeet-tdt_ctc-110m@Q8_0 tcpp@parakeet-tdt_ctc-110m@Q4_K_M tcpp@canary-180m-flash@Q4_K_M tcpp@canary-180m-flash@Q8_0'}
+          - {id: medium, models: 'tcpp@granite-speech-5.0-470m-turboctc@Q4_K_M tcpp@granite-speech-5.0-470m-turboctc@Q8_0 tcpp@moonshine-streaming-medium@Q8_0 tcpp@moonshine-streaming-small@Q8_0'}
+          - {id: large, models: 'tcpp@parakeet-ultra@Q4_K_M tcpp@parakeet-unified-en-0.6b@Q4_K_M tcpp@parakeet-tdt-0.6b-v2@Q4_K_M tcpp@nemotron-labs-unified-asr-0.6b@Q4_K_M'}
+    name: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: python -m pip install -q -r requirements-lock.txt
+      - name: Measure
+        run: python .bench/bench.py ${{ matrix.models }}

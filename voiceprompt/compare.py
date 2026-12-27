@@ -113,7 +113,8 @@ def verdict(comparison: Comparison, level: str) -> None:
     rows = {row["way"]: row for row in comparison.rows}
     comparison.state, comparison.step, comparison.verdict = "done", "", level
     if level == "cpu":
-        comparison.message = "Your graphics chip gets words wrong, so the processor writes your text from now on."
+        ran = any(row["way"] != "cpu" and not row["problem"] for row in comparison.rows)
+        comparison.message = f"Your graphics chip {'gets words wrong' if ran else 'cannot run this model'}, so the processor writes your text from now on."
         return
     row = rows[level]
     count = row["wrong"]

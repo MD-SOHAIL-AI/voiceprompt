@@ -118,7 +118,7 @@ class ManagedTranscriber:
         self._level = level
         if level == "cpu":
             self.settings.nemotron_device = "cpu"
-            self._graphics_failure = "Your graphics chip made mistakes with this model, so the processor writes your text"
+            self._graphics_failure = "Your graphics chip isn't reliable with this model, so the processor writes your text"
 
     def _distrust(self):
         """The chip wrote wrong words. Try the next way, and remember it."""

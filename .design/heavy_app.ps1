@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Continue'
 $out = '.design\heavy'; New-Item -ItemType Directory -Force $out | Out-Null; $out = (Resolve-Path $out).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);' -Name U -Namespace W
+Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);' -Name U -Namespace W
 [W.U]::SetProcessDPIAware() | Out-Null
 function Say($t) { "$t" | Tee-Object -Append (Join-Path $out 'app.txt') }
 function Snap($name) { $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose() }
@@ -23,8 +23,10 @@ foreach ($round in 1) { foreach ($version in '2.1.1', 'new') {
   $env:VOICEPROMPT_ACCEPTANCE_DIR = $folder; $env:VOICEPROMPT_INSPECT_PORT = '9333'
   (New-Object -ComObject Shell.Application).MinimizeAll(); $began = Get-Date; $app = Start-Process $exe -PassThru; Start-Sleep 12
   node .design\talk.cjs ready; Start-Sleep 6
-  foreach ($try in 1, 2) { $h = (Get-Process VoicePrompt | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle; [W.U]::SetForegroundWindow($h) | Out-Null; (New-Object -ComObject WScript.Shell).AppActivate($app.Id) | Out-Null; Start-Sleep 1
-  node .design\talk.cjs hidden | ForEach-Object { Say "   $_" }; Talk "$version $round talking, app in front, try $try" $every
-  Say ("   graphics process " + ((Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '--type=gpu-process' } | ForEach-Object { $_.ProcessId }) -join ' ')) }
+  [W.U]::SetCursorPos(600, 780) | Out-Null; Start-Sleep -Milliseconds 300; [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2
+  node .design\talk.cjs count | Out-Null
+  foreach ($try in 1, 2) {
+    node .design\talk.cjs hidden | ForEach-Object { Say "   $_" }; Talk "$version $round talking, focused, try $try" $every
+    node .design\talk.cjs hidden | ForEach-Object { Say "   $_" }; node .design\talk.cjs frames | ForEach-Object { Say "   pictures $_" } }
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Stop-Process -Id $app.Id -Force; Start-Sleep 2; Get-Process | Where-Object { $_.ProcessName -match 'VoicePrompt|msedgewebview2' } | Stop-Process -Force; Start-Sleep 3
 } }

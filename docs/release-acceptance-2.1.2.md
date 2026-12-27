@@ -24,7 +24,10 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
   whose symptom is wrong text.
 - Version 0.3.1 has the graphics code of 0.2.0 with the later fixes for the first words and
   for memory. On hosted computers it wrote the same words as 0.4.0 on the processor and on a
-  software Vulkan device.
+  software Vulkan device in 12 clips.
+- On a hosted Windows processor, 530 clips came out the same with 0.3.1 and 0.4.0 but for 11,
+  and 0.4.0 needed about a fifth less time. So the processor keeps 0.4.0, and only the
+  graphics chip uses 0.3.1.
 
 This is strong evidence and not proof: no hosted computer has a Radeon chip, so the wrong
 words themselves were never reproduced. The check at every load and the test in Settings

@@ -1,0 +1,42 @@
+# Temporary: measures the packaged app's memory. Never merged.
+name: Measure app
+on:
+  push:
+    branches: ['measure/app']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          cache-on-failure: true
+      - run: python -m pip install -q -r requirements-lock.txt
+      - shell: pwsh
+        run: ./scripts/build_desktop.ps1 -Python python -AllowUnsignedPreview -SkipInstaller
+      - name: Measure
+        shell: pwsh
+        run: |
+          function M($label, $arguments) { try { ./scripts/measure_memory.ps1 -Label $label -BrowserArguments $arguments } catch { "FAILED $label $_" } }
+          M 'base' ''
+          M 'base again' ''
+          M 'process-per-site' '--process-per-site'
+          M 'in-process-gpu' '--in-process-gpu'
+          M 'optimize-size' '--js-flags=--optimize-for-size'
+          M 'site+gpu+size' '--process-per-site --in-process-gpu --js-flags=--optimize-for-size'
+          M 'site+size' '--process-per-site --js-flags=--optimize-for-size'
+          M 'site+size+features' '--process-per-site --js-flags=--optimize-for-size --disable-features=msSmartScreenProtection,msWebOOUI,msPdfOOUI,Translate,OptimizationHints,MediaRouter,SpareRendererForSitePerProcess,msEdgeAutofill --disable-background-networking --disable-component-update --disable-extensions'

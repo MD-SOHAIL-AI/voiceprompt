@@ -1,0 +1,47 @@
+# Temporary: updates from 2.0.0 before it is public. Never merged.
+name: Measure upgrade
+on:
+  push:
+    branches: ['measure/upgrade']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11', cache: pip, cache-dependency-path: requirements-lock.txt}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm, cache-dependency-path: desktop/package-lock.json}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: {workspaces: 'desktop/src-tauri -> target', cache-on-failure: true}
+      - run: python -m pip install -q -r requirements-lock.txt
+      - shell: pwsh
+        run: ./scripts/build_desktop.ps1 -Python python -InnoCompiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' -AllowUnsignedPreview
+      - name: Fetch both older installers
+        shell: pwsh
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          gh run download 52006384904 --repo $env:GITHUB_REPOSITORY --name verified-stable-package --dir old
+          gh release download v0.8.0 --repo $env:GITHUB_REPOSITORY --dir old8 --pattern VoicePrompt-Setup-0.8.0-x64.exe
+          $i = (Get-ChildItem old -Recurse -Filter VoicePrompt-Setup-2.0.0-x64.exe).FullName
+          $h = (Get-FileHash $i -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (-not (Select-String -Path "$i.sha256" -Pattern $h -Quiet)) { throw 'hash' }
+          Copy-Item $i two.exe
+          $t = Get-Content scripts/check_installer.ps1 -Raw
+          $t = $t.Replace('d3761cf537f923c1a09e062a885d5ae6d5c272a92df4d88d5231652a45d6917f', $h).Replace("'0.8.0'", "'2.0.0'").Replace('0_8_0', '2_0_0')
+          Set-Content scripts/check_installer_two.ps1 $t
+      - name: Settings survive
+        shell: pwsh
+        run: |
+          $new = (Get-ChildItem release/VoicePrompt-Setup-2.1.0-x64*.exe).FullName
+          ./scripts/check_kept_settings.ps1 -Old (Resolve-Path two.exe) -New $new -OldVersion 2.0.0
+          Remove-Item "$env:RUNNER_TEMP/kept-profile" -Recurse -Force
+          ./scripts/check_kept_settings.ps1 -Old (Resolve-Path old8/VoicePrompt-Setup-0.8.0-x64.exe) -New $new -OldVersion 0.8.0
+          $u = Join-Path $env:RUNNER_TEMP 'kept/unins000.exe'; Start-Process $u -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait; Start-Sleep 8
+      - name: Install, update, go back and uninstall
+        shell: pwsh
+        run: ./scripts/check_installer_two.ps1 -AllowUnsignedPreview -BaselineInstaller two.exe

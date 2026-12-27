@@ -45,6 +45,13 @@ voice while it is spoken.
 
 A provider's own thinking time comes on top and is outside VoicePrompt's control.
 
+## Dependency audit
+
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), published on
+27 December 2026, is a denial of service in `zbus`, a D-Bus library for Linux. Two Tauri plugins
+list it for Linux only and accept no fixed version yet. `scripts/audit_rust.ps1` leaves out this
+one notice, and only while `cargo tree` shows that the Windows app is built without `zbus`.
+
 ## Outstanding device acceptance
 
 Nemotron, Cohere and Parakeet 110M on a real AMD graphics chip, the cost and smoothness of

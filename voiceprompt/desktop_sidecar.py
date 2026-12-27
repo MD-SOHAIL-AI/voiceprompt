@@ -91,6 +91,7 @@ class DesktopService:
                     "liveText": self.live_text(), "target": self.target(),
                     "spokenText": getattr(app, "spoken_text", ""), "changedBy": getattr(app, "changed_by", ""),
                     "command": app.command.public() if getattr(app, "command", None) else None,
+                    "hotkeyCapture": app.capture.public() if getattr(app, "capture", None) else None,
                     "storageWarning": getattr(app, "storage_warning", ""),
                     "credentialWarning": getattr(app, "credential_warning", ""),
                     "desiredSettingsRevision": getattr(app, "_settings_revision", 0),
@@ -220,6 +221,10 @@ class DesktopService:
             app.correct_result(params.get("sessionId"), params.get("text"))
         elif method == "command.undo":
             app.undo_command(params.get("id"))
+        elif method == "hotkey.capture":
+            app.capture_keys(params.get("role"))
+        elif method == "hotkey.capture.stop":
+            app.capture.stop()
         elif method == "dictation.dismiss":
             app.delivery_pending = False
         elif method == "clipboard.restore":

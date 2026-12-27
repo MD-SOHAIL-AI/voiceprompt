@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import threading
 import time
 
@@ -19,8 +20,9 @@ class PasteError(RuntimeError):
 class TextInjector:
     """Serialize clipboard handoffs; a shortcut is not an insertion receipt."""
 
-    def __init__(self, preserve_clipboard: bool = True, restore_delay: float = 0.25) -> None:
+    def __init__(self, preserve_clipboard: bool = True, restore_delay: float = 0.25, *, receipts: bool = False) -> None:
         self.preserve_clipboard = preserve_clipboard
+        self.receipts = receipts  # Learn whether the destination read the text.
         self.restore_delay = restore_delay  # Compatibility; not a paste deadline.
         self._lock = threading.RLock()
         self._generation = 0
@@ -38,6 +40,11 @@ class TextInjector:
     def can_restore(self):
         with self._lock:
             return self._previous is not None and self._owns()
+
+    @property
+    def receipt(self):
+        """An event that is set once the destination has read the last paste, or None."""
+        return self._lease.consumed if self._lease is not None else None
 
     def inject(self, text: str, target_window: int = 0, cancelled=None, *, replace_clipboard=False) -> float:
         if not text.strip():
@@ -64,8 +71,11 @@ class TextInjector:
             self._lease = None
             self._previous = previous
             try:
-                if isinstance(previous, ClipboardSnapshot):
-                    self._lease = publish_delayed_text(text, previous, target_window)
+                original = previous
+                if previous is None and self.receipts and sys.platform == "win32":
+                    original = ClipboardSnapshot([], sequence_number())  # Nothing to bring back.
+                if isinstance(original, ClipboardSnapshot):
+                    self._lease = publish_delayed_text(text, original, target_window)
                     self._sequence = self._lease.sequence
                 else:
                     pyperclip.copy(text)

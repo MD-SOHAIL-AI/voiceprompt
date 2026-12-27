@@ -118,6 +118,20 @@ def window_application(handle) -> dict:
         return unknown
 
 
+def is_terminal(handle) -> bool:
+    """Undo means something else in a terminal, such as pausing a program."""
+    if sys.platform != "win32" or not handle:
+        return False
+    from ctypes import wintypes
+    user = ctypes.WinDLL("user32")
+    user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    kind = ctypes.create_unicode_buffer(256)
+    user.GetClassNameW(handle, kind, 256)
+    return kind.value in {"ConsoleWindowClass", "PseudoConsoleWindow", "CASCADIA_HOSTING_WINDOW_CLASS",
+                          "org.wezfurlong.wezterm", "mintty"} or window_application(handle)["name"] in {
+                              "Terminal", "Command Prompt", "PowerShell", "WezTerm", "Alacritty", "Git Bash"}
+
+
 def modifiers_down():
     if sys.platform != "win32":
         return False

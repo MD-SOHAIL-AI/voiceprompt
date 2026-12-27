@@ -14,12 +14,14 @@ from voiceprompt.audio import RNNoise
 from voiceprompt.config import ENGLISH_BACKENDS, Settings, config_dir, history_path, load_settings, save_settings, validate_settings, legacy_model_id
 from voiceprompt.diagnostics import Diagnostics
 from voiceprompt.history import TranscriptionHistory
-from voiceprompt.hotkeys import PushToTalkHotkey
+from voiceprompt.hotkeys import KeyCapture, PushToTalkHotkey
 from voiceprompt.instance import ShutdownRequest, SingleInstance
 from voiceprompt.injector import TextInjector
+from voiceprompt.keys import ROLES, objection
+from voiceprompt.last_paste import LastPaste
 from voiceprompt.recorder import PushToTalkRecorder, RecorderConfig
 from voiceprompt.cleanup import clean_transcript
-from voiceprompt.commands import run_command
+from voiceprompt.commands import Outcome, run_command
 from voiceprompt.session import DictationSession, IncompleteRecording
 from voiceprompt.usage import DailyUsage
 from voiceprompt.startup import set_startup, startup_enabled
@@ -28,7 +30,7 @@ from voiceprompt.ui import FloatingPill, TrayApp
 from voiceprompt.worker import AudioWorkerContext
 from voiceprompt.planner import PlannerService
 from voiceprompt.state import WAKE_TIMEOUT_SECONDS, SessionState, StopReason
-from voiceprompt.windows import foreground_window, modifiers_down, is_voiceprompt_window, restore_destination, window_application
+from voiceprompt.windows import clicked, foreground_window, is_terminal, modifiers_down, is_voiceprompt_window, restore_destination, undo_shortcut, window_application
 from voiceprompt.sounds import SoundFeedback
 from voiceprompt.writing import shape
 
@@ -59,6 +61,8 @@ class VoicePromptApp:
         self._delivery_session_id = 0
         self._delivery_text = ""
         self._history_id = ""
+        self._repeat_text = ""  # The last dictation, whatever happened to it.
+        self._last_paste: LastPaste | None = None
         self.spoken_text = self.changed_by = ""
         self.command = None
         self._recent_audio = None
@@ -100,15 +104,17 @@ class VoicePromptApp:
         self.models = ModelLibrary(config_dir() / 'models/library', busy=lambda: self._working or self._quitting)
         self.transcriber = create_transcriber(self.settings)
         self._asset_identity = None
-        self.injector = TextInjector(preserve_clipboard=self.settings.preserve_clipboard)
+        self.injector = self._new_injector(self.settings)
         self.history = TranscriptionHistory(history_path(), limit=self.settings.max_history)
         try:
-            self.latest_text = self.history.last()
+            self.latest_text = self._repeat_text = self.history.last()
         except (OSError, ValueError):
             self.storage_warning = "History could not be read. Its original file has been kept; voice typing is still available."
         self.usage = DailyUsage(config_dir() / "usage.json")
         self.diagnostics = Diagnostics(config_dir())
         self.hotkey = self._new_hotkey(self.settings)
+        self.capture = KeyCapture(in_front=lambda: is_voiceprompt_window(foreground_window()),
+                                  accept_injected=bool(os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR")))
         pill_factory, tray_factory = presentation or (FloatingPill, TrayApp)
         self.pill = pill_factory(
             get_settings=lambda: self.settings, on_open_settings=self.open_settings,
@@ -165,6 +171,7 @@ class VoicePromptApp:
         self._failed_audio = None
         self._recent_audio = None
         self.models.close()
+        self.capture.stop()
         self.hotkey.stop()
         self.tray.stop()
         if self.planner is not None:
@@ -496,7 +503,8 @@ class VoicePromptApp:
                 if self._quitting or sid != self._current_id or session.cancel.is_set():
                     return
                 if text.strip():
-                    self.latest_text = text
+                    self.latest_text = self._repeat_text = text
+                    self._last_paste = None
                     self._delivery_text = text
                     self._delivery_target = session.target_window
                     self._delivery_session_id = sid
@@ -522,6 +530,7 @@ class VoicePromptApp:
                     paste_allowed = modifiers_released and session.target_window and foreground_window() == session.target_window
                 if paste_allowed:
                     try:
+                        note = self._note_paste(session.target_window)
                         pasted_at = self.injector.inject(text, target_window=session.target_window,
                             cancelled=lambda: self._quitting or session.cancel.is_set() or sid != self._current_id)
                     except Exception as exc:
@@ -533,6 +542,7 @@ class VoicePromptApp:
                     else:
                         session.metrics["release_to_paste_seconds"] = pasted_at - session.released_at
                         outcome = "paste_sent"
+                        self._remember_paste(note)
                         self.insertion_status = "sent"
                         self.detail = "Paste sent. If text is missing, use Paste to previous app or Copy."
                 else:
@@ -718,7 +728,8 @@ class VoicePromptApp:
                 if not self._quitting and sid == self._current_id and not session.cancel.is_set():
                     self.insertion_status = "copy" if text.strip() else "none"
                     if text.strip():
-                        self.latest_text = text
+                        self.latest_text = self._repeat_text = text
+                        self._last_paste = None
                         self._delivery_text = text
                         self._delivery_target = session.target_window
                         self._delivery_session_id = sid
@@ -763,9 +774,11 @@ class VoicePromptApp:
             while modifiers_down() and time.monotonic() < deadline:
                 if self._work_cancel.wait(.02):
                     raise RuntimeError('Paste cancelled.')
+            note = self._note_paste(target)
             self.injector.inject(text, target_window=target,
                 cancelled=lambda: self._quitting or self._work_cancel.is_set() or sid != self._current_id,
                 replace_clipboard=replace_clipboard)
+            self._remember_paste(note)
             self.insertion_status = "sent"
             self.insertion_reason = ""
             self.delivery_pending = False
@@ -778,6 +791,112 @@ class VoicePromptApp:
         finally:
             self._complete_work(sid)
 
+    def _note_paste(self, window) -> LastPaste:
+        """Taken just before a paste, so that nothing after it goes unseen."""
+        clicked()  # Forget earlier clicks.
+        hook = self.hotkey
+        return LastPaste(window, is_terminal(window), hook, hook.touched, None, time.monotonic())
+
+    def _remember_paste(self, note: LastPaste) -> None:
+        note.receipt, note.at = self.injector.receipt, time.monotonic()
+        self._last_paste = note
+        self.hotkey.watch_clicks = bool(self.settings.undo_hotkey)
+
+    def paste_again(self) -> None:
+        """The last dictation once more, where the cursor is now."""
+        with self._control:
+            if self._working or self._quitting or self._updating:
+                return
+            text, target = self._repeat_text, foreground_window()
+            if not text:
+                self._tell("There is no text to paste yet.")
+            elif not target or is_voiceprompt_window(target):
+                self._tell("Click where the text should go, then press the key again.")
+            else:
+                sid = self._begin_work()
+                self._submit_work(sid, self._paste_again_worker, sid, target, text)
+
+    def _paste_again_worker(self, sid, target, text):
+        try:
+            self._wait_for_modifiers()
+            note = self._note_paste(target)
+            self.injector.inject(text, target_window=target,
+                                 cancelled=lambda: self._quitting or self._work_cancel.is_set() or sid != self._current_id)
+            self._remember_paste(note)
+            self.delivery_pending = False
+            if text == self.latest_text:
+                self.insertion_status, self.insertion_reason = "sent", ""
+            self._tell("Pasted your last text again.")
+        except Exception as exc:
+            self._tell(str(exc) if getattr(exc, "reason", None) else "Your last text could not be pasted here.")
+        finally:
+            self._complete_work(sid)
+
+    def undo_dictation(self) -> None:
+        """Take back the last thing a dictation did, or change nothing at all."""
+        with self._control:
+            if self._working or self._quitting or self._updating:
+                return
+            done = self.command
+            if done is not None and done.undo is not None:
+                try:
+                    done.undo()
+                except ValueError as exc:
+                    self._tell(str(exc))
+                else:
+                    self._tell("Undone.")
+                return
+            paste = self._last_paste
+            if paste is None:
+                self._tell("There is no dictation to undo.")
+                return
+            sid = self._begin_work()
+            self._submit_work(sid, self._undo_dictation_worker, sid, paste)
+
+    def _undo_dictation_worker(self, sid, paste: LastPaste):
+        try:
+            self._wait_for_modifiers()
+            if clicked():
+                paste.hook.touched += 1
+            problem = paste.objection(foreground_window(), self.hotkey)
+            if not problem and modifiers_down():
+                problem = "Let go of the keys, then try again. Nothing was removed."
+            if problem:
+                self._tell(problem)
+                return
+            undo_shortcut()
+            self._last_paste = None  # Once only. Another Undo could reach older text.
+            self.hotkey.watch_clicks = False
+            if self.insertion_status == "sent":
+                self.insertion_status = "removed"
+            self._tell("Took back your last dictation.")
+        except Exception as exc:
+            self._tell(str(exc))
+        finally:
+            self._complete_work(sid)
+
+    def _wait_for_modifiers(self) -> None:
+        deadline = time.monotonic() + 2
+        while modifiers_down() and time.monotonic() < deadline:
+            if self._work_cancel.wait(.02):
+                raise RuntimeError("Cancelled.")
+
+    def _tell(self, message: str) -> None:
+        """What a shortcut did, or why it did nothing."""
+        self.detail = message
+        self.command = Outcome("key", message)
+
+    def capture_keys(self, role: str) -> None:
+        """Let the person press the keys for one setting."""
+        with self._control:
+            if role not in ROLES:
+                raise ValueError("Choose which key to change.")
+            if self._recording_active():
+                raise ValueError("Finish the recording before changing a key.")
+            settings = self._desired_settings
+            chosen = {name: getattr(settings, name) for name in ROLES}
+        self.capture.start(lambda name: objection(role, name, chosen))
+
     def _run_command(self, session, text, duration) -> bool:
         """Do what was asked for. False means it was ordinary dictation."""
         with self._control:
@@ -787,6 +906,7 @@ class VoicePromptApp:
             if done is None:
                 return False
             self.latest_text = text.strip()
+            self._last_paste = None
             self.spoken_text = self.changed_by = ""
             # Nothing waits to be pasted, and the words stay available to copy.
             self._delivery_text, self._delivery_target, self._delivery_session_id = "", 0, 0
@@ -821,7 +941,8 @@ class VoicePromptApp:
             import pyperclip
             self.injector.cancel_restore()
             pyperclip.copy(text)
-            self.latest_text = self._delivery_text = text
+            self.latest_text = self._delivery_text = self._repeat_text = text
+            self.command = None
             self.delivery_pending = False
             self.insertion_status, self.insertion_reason = "copied", ""
             self.detail = "Fixed and copied."
@@ -975,9 +1096,9 @@ class VoicePromptApp:
                 self.settings = settings
                 self._applied_settings_revision = revision if revision is not None else self._settings_revision
             self.injector.cancel_restore()
-            self.injector = TextInjector(preserve_clipboard=settings.preserve_clipboard)
+            self.injector = self._new_injector(settings)
             self.history.limit = settings.max_history
-            if settings.hotkey != old.hotkey:
+            if self._changed(old, settings, ROLES):
                 self.hotkey.stop()
                 self.hotkey = self._new_hotkey(settings)
                 if not os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR"):
@@ -1010,7 +1131,12 @@ class VoicePromptApp:
 
     def _new_hotkey(self, settings: Settings) -> PushToTalkHotkey:
         return PushToTalkHotkey(settings.hotkey, self._hotkey_pressed, self._hotkey_released,
-                                on_cancel=self._hotkey_cancelled, can_cancel=self._recording_active)
+                                on_cancel=self._hotkey_cancelled, can_cancel=self._recording_active,
+                                shortcuts={settings.repaste_hotkey: self.paste_again, settings.undo_hotkey: self.undo_dictation})
+
+    @staticmethod
+    def _new_injector(settings: Settings) -> TextInjector:
+        return TextInjector(preserve_clipboard=settings.preserve_clipboard, receipts=bool(settings.undo_hotkey))
 
     @staticmethod
     def _new_recorder(settings: Settings) -> PushToTalkRecorder:

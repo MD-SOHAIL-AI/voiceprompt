@@ -392,6 +392,8 @@ fn interface_command(method: &str) -> bool {
             | "dictation.dismiss"
             | "dictation.correct"
             | "command.undo"
+            | "hotkey.capture"
+            | "hotkey.capture.stop"
             | "clipboard.copy"
             | "clipboard.restore"
             | "settings.save"

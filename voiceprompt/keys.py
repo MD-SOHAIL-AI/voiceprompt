@@ -128,3 +128,34 @@ def warning(name: str) -> str:
         return f"Many apps use {label(name)}. They won't get it while VoicePrompt runs."
     return ""
 
+
+#: Every setting that holds a shortcut, with what it does.
+ROLES = {"hotkey": "recording", "repaste_hotkey": "pasting your last text", "undo_hotkey": "undoing a dictation"}
+
+
+def objection(role: str, name: str, chosen: dict) -> str:
+    """Why a shortcut does not fit one setting next to the others, or an empty string."""
+    problem = refusal(name)
+    if problem:
+        return problem
+    shortcut = parse(name)
+    if role != "hotkey" and shortcut.key is None:
+        return f"Add another key to {label(name)}, so that it can't happen by accident."
+    for other, taken in chosen.items():
+        if other == role or not taken:
+            continue
+        if taken == name:
+            return f"{label(name)} is already your key for {ROLES[other]}."
+        recording, action = (name, taken) if role == "hotkey" else (taken, name)
+        if "hotkey" in {role, other} and _starts_with(parse(action), parse(recording)):
+            return f"{label(action)} begins with your recording key, so it would start a recording."
+    return ""
+
+
+def _starts_with(action: Shortcut, recording: Shortcut) -> bool:
+    """Whether holding the modifiers of an action already records.
+
+    A key on the right leaves the left one free for other shortcuts.
+    """
+    return recording.key is None and not recording.name.startswith("right_") and all(
+        any(set(group) <= set(held) for held in action.modifiers) for group in recording.modifiers)

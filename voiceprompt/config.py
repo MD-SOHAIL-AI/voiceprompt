@@ -9,6 +9,7 @@ from typing import Any
 
 from platformdirs import user_config_dir
 
+from voiceprompt import keys
 from voiceprompt.writing import APP_KINDS, load_snippets, load_styles, validate_snippets, validate_styles
 
 
@@ -44,6 +45,9 @@ class Settings:
     capture_mode: str = "auto"
     noise_suppression: bool = False
     hotkey: str = "right_ctrl"
+    # Off until the person chooses a key. Older versions ignore these two as well.
+    repaste_hotkey: str = ""
+    undo_hotkey: str = ""
     model: str = "base.en"
     language: str = "en"
     device: str = "cpu"
@@ -132,8 +136,12 @@ def load_settings(path: Path | None = None, *, migration_backup=True) -> Setting
     if not isinstance(settings.sound_feedback, bool):
         settings.sound_feedback = True
     settings.config_version = 8
-    if settings.hotkey not in {"right_ctrl", "left_ctrl", "right_alt", "left_alt", "f8", "f9"}:
-        settings.hotkey = "right_ctrl"
+    if keys.objection("hotkey", settings.hotkey, {}):
+        settings.hotkey = keys.DEFAULT
+    for role in ("repaste_hotkey", "undo_hotkey"):
+        chosen = {name: getattr(settings, name) for name in keys.ROLES}
+        if chosen[role] and keys.objection(role, chosen[role], chosen):
+            setattr(settings, role, "")
     if settings.recording_mode not in {"ptt", "toggle"}:
         settings.recording_mode = "ptt"
     try:
@@ -222,7 +230,6 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
             raise ValueError(f"Invalid value for {name}.")
     choices = {
         "backend": set(BACKENDS),
-        "hotkey": {"right_ctrl", "left_ctrl", "right_alt", "left_alt", "f8", "f9"},
         "capture_mode": {"auto", "wasapi", "mme"}, "recording_mode": {"ptt", "toggle"},
         "nemotron_device": {"cpu", "vulkan"}, "streaming_model": {"tiny", "small"},
         "device": {"cpu", "cuda", "auto"}, "compute_type": {"int8", "float16", "float32", "int8_float16", "auto"},
@@ -230,6 +237,11 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
     for name, allowed in choices.items():
         if getattr(result, name) not in allowed:
             raise ValueError(f"Choose a supported {name.replace('_', ' ')}.")
+    chosen = {role: getattr(result, role) for role in keys.ROLES}
+    for role, name in chosen.items():
+        problem = keys.objection(role, name, chosen) if name or role == "hotkey" else ""
+        if problem:
+            raise ValueError(problem)
     if type(result.idle_unload_minutes) is not int or result.idle_unload_minutes not in IDLE_UNLOAD_MINUTES:
         raise ValueError("Choose a supported time for freeing model memory.")
     for name, low, high in (("config_version", 8, 8), ("cpu_threads", 1, 12), ("beam_size", 1, 10),

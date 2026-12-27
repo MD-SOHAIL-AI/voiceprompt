@@ -130,8 +130,9 @@ class PushToTalkHotkey:
         return bool(data.flags & _INJECTED) and not self._accept_injected
 
     def _filter(self, message: int, data) -> bool:
-        if self._takes_escape(message, data) or self._takes(message in _KEY_DOWN, data):
-            self._listener.suppress_event()  # Raises, which ends this event.
+        listener = self._listener
+        if (self._takes_escape(message, data) or self._takes(message in _KEY_DOWN, data)) and listener is not None:
+            listener.suppress_event()  # Raises, which ends this event.
         return False  # Nothing else in this app listens to keys.
 
     def _takes(self, down: bool, data) -> bool:

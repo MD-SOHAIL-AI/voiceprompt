@@ -116,8 +116,8 @@ class Trust:
 def engine(backend: str) -> str:
     """The name under which a finding is kept. A new engine is checked afresh."""
     if backend == "nemotron":
-        from voiceprompt.nemotron_assets import RUNTIME_NAME
-        return RUNTIME_NAME
+        from voiceprompt.nemotron_assets import RUNTIMES
+        return RUNTIMES["vulkan"].name
     return f"{backend} transcribe-cpp 0.6.0"
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from voiceprompt import graphics
-from voiceprompt.nemotron_assets import ASSETS, model_file, runtime_directory, sha256_file
+from voiceprompt.nemotron_assets import ASSETS, RUNTIMES, model_file, runtime_directory, sha256_file
 from voiceprompt.resources import release_loading_memory
 
 
@@ -41,10 +41,10 @@ class _Config(c.Structure):
 
 
 class _NativeApi:
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, library: str) -> None:
         self._directory = os.add_dll_directory(str(folder))
         try:
-            self._library = c.CDLL(str(folder / "nemo_speech_asr_c.dll"))
+            self._library = c.CDLL(str(folder / library))
             self._create = self._bind("create", [c.POINTER(_Config), c.POINTER(c.c_void_p)], c.c_int)
             self.destroy = self._bind("destroy", [c.c_void_p], None)
             self._start = self._bind("streaming_recognize", [c.c_void_p, c.c_void_p, c.POINTER(c.c_void_p)], c.c_int)
@@ -134,14 +134,15 @@ _api_instance: _NativeApi | None = None
 _api_lock = threading.Lock()
 
 
-def _get_api() -> _NativeApi:
+def _get_api(device: str) -> _NativeApi:
     # Keep one SDK/DLL search directory for the process lifetime. Model handles
-    # are separate and destroyed on close. CPU/Vulkan use the same package to
-    # avoid loading conflicting DLLs with identical names when settings change.
+    # are separate and destroyed on close. The app starts a new worker process for
+    # each device. Within one process the first package stays, because the DLLs of
+    # both have identical names and either can run on both devices.
     global _api_instance
     with _api_lock:
         if _api_instance is None:
-            _api_instance = _NativeApi(runtime_directory())
+            _api_instance = _NativeApi(runtime_directory(device), RUNTIMES[device].library)
         return _api_instance
 
 
@@ -181,7 +182,7 @@ class NemotronTranscriber:
             speech = _warmup_audio()
             if self._recognizer is None:
                 weights = Path(self.model_path) if self.model_path else model_file()
-                self._api = _get_api()
+                self._api = _get_api(self.device)
                 try:
                     self._recognizer = self._api.create(weights, self.device)
                 except Exception as exc:

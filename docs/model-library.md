@@ -55,7 +55,7 @@ Version 0.8.0 adds the `cohere` engine to the bundled list (version 2). Apps up 
 0.7.1 reject an online list that names an engine they do not know; 0.8.0 and later
 skip those entries and ignore an online list older than their own.
 
-Version 2.1.0 adds the `compact` engine (version 3), which runs Parakeet 110M on the
+Version 2.0.1 adds the `compact` engine (version 3), which runs Parakeet 110M on the
 same transcribe.cpp runtime. The same rule holds: keep `cohere` and `compact` entries
 out of the online list while apps up to 0.7.1 are in use.
 

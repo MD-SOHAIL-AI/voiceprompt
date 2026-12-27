@@ -196,10 +196,13 @@ async function expand(tab) {
     if (name === "Settings") {
       await main.getByRole("tab", { name: "App", exact: true }).click();
       await expect(
-        main.getByText(
-          `Version ${appVersion}. Speech and text stay on this computer.`,
-          { exact: true },
-        ),
+        main.getByRole("heading", {
+          name: `VoicePrompt ${appVersion.split(".", 2).join(".")}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        main.getByText(`Installed version ${appVersion}`),
       ).toBeVisible();
       report.checks.push(
         "Settings displays the installed release version from build metadata",

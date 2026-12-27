@@ -286,7 +286,7 @@
           "sha256": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296"
         }
       ],
-      "min_app": "2.1.0",
+      "min_app": "2.0.1",
       "ram_mb": null,
       "performance": "The lightest and fastest we tested, with more errors than Cohere Nano"
     },

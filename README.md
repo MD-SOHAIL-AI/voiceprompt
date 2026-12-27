@@ -10,18 +10,19 @@ Hold **Right Ctrl**, speak, then release. VoicePrompt finishes the complete reco
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 2.1](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.0)
-needs less memory, for laptops with 8 GB or less, and adds a very small speech model.
-It follows the 2.0 redesign and arrives through the signed in-app update channel once
-the release workflow publishes it.
+[VoicePrompt 2.0](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.0.1)
+is a complete redesign with 32 living themes, a new logo and floating window, voice
+shortcuts, writing styles, spoken tasks and timers, and many fixes. It also needs less
+memory, for laptops with 8 GB or less, and adds a very small speech model. It arrives
+through the signed in-app update channel once the release workflow publishes it.
 On installed versions 0.6.1 or later, open **Settings → App → Check for updates**, choose
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-2.1.0.md) for installation and validation limits.
+[release notes](docs/release-notes-2.0.1.md) for installation and validation limits.
 
-The stable release version is **2.1.0**, newer than 2.0.0. See the
-[release record](docs/release-acceptance-2.1.0.md) for automated
+The stable release version is **2.0.1**, shown as VoicePrompt 2.0 and newer than 0.8.0. See the
+[release record](docs/release-acceptance-2.0.1.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 

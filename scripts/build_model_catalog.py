@@ -60,7 +60,7 @@ def main():
         if model['engine'] == 'cohere':
             model.update(min_app='0.8.0', performance='Fewest errors in our Indian English lecture test')
         if model['engine'] == 'compact':
-            model.update(min_app='2.1.0', performance='The lightest and fastest we tested, with more errors than Cohere Nano')
+            model.update(min_app='2.0.1', performance='The lightest and fastest we tested, with more errors than Cohere Nano')
     destination = ROOT / 'voiceprompt/assets/model-catalog.json'
     destination.write_text(json.dumps({'app': 'VoicePrompt Models', 'schema': 1, 'version': 3, 'models': models}, indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {len(models)} pinned models; verify recognition and licensing before publication.')

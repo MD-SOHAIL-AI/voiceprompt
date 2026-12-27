@@ -162,7 +162,7 @@ const value: Bootstrap = {
   ],
 };
 const engine = new URLSearchParams(location.search).get("engine");
-if (engine) settings.backend = engine;
+if (engine) settings.backend = engine as Settings["backend"];
 const state = new URLSearchParams(location.search).get("state");
 if (new URLSearchParams(location.search).has("full")) fillSamples();
 /** A lived-in week, for design review and release pictures. */

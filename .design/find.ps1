@@ -19,11 +19,19 @@ Get-Process | Where-Object { $_.ProcessName -match '^VoicePrompt' } | Stop-Proce
 $folder = Join-Path $PWD '.tools\profile'; python scripts\create_acceptance_profile.py $folder | Out-Null
 $env:VOICEPROMPT_ACCEPTANCE_DIR = $folder; $env:VOICEPROMPT_INSPECT_PORT = '9333'
 (New-Object -ComObject Shell.Application).MinimizeAll(); $app = Start-Process "$PWD\.tools\old-app\VoicePrompt.exe" -PassThru; Start-Sleep 12
-node .design\talk.cjs ready; Start-Sleep 30; Gauge 'open, left alone'
-Talk 'app in front' 33 both
+node .design\talk.cjs ready; Start-Sleep 10; node .design\talk.cjs info | ForEach-Object { Say $_ }
 node .design\talk.cjs close; Start-Sleep 3
-Talk 'only the pill' 33 both
-Talk 'pill, loudness only' 33 meter
-Talk 'pill, words only' 33 words
-Talk 'pill, loudness 10 a second' 100 meter
+function Try($name, $css, $theme = 'rift', $motion = 'full') {
+  node .design\talk.cjs style $css "$theme,$motion" | Out-Null; Start-Sleep 4; node .design\talk.cjs css $css | Out-Null
+  node .design\talk.cjs talk 14 33 both | Out-Null; Start-Sleep 3; node .design\talk.cjs size | ForEach-Object { Say "   $_" }; Snap ($name -replace '\W+', '-'); Gauge $name 6; Start-Sleep 6
+}
+Try 'as it is' ''
+Try 'no picture' 'canvas{display:none!important}'
+Try 'no shadows or blur' '*{box-shadow:none!important;filter:none!important;backdrop-filter:none!important;text-shadow:none!important}'
+Try 'no transitions' '*{animation:none!important;transition:none!important}'
+Try 'opaque page' 'html,body,#root{background:#123!important}'
+Try 'calm' '' 'rift' 'calm'
+Try 'metro, drawn without the graphics card' '' 'metro'
+Try 'deck' '' 'deck'
+Try 'as it is, again' ''
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

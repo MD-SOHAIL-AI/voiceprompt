@@ -1,3 +1,4 @@
+import { providerName } from "./providers";
 export function countdown(seconds: number): string {
   const total = Math.max(0, Math.ceil(Number.isFinite(seconds) ? seconds : 0));
   if (total >= 86400)
@@ -61,7 +62,11 @@ export function engineName(settings: {
   model: string;
   streaming_model: string;
   selected_model_id: string;
+  speech_source?: string;
+  cloud_provider?: string;
 }) {
+  if (settings.speech_source === "cloud")
+    return providerName(settings.cloud_provider ?? "");
   if (settings.selected_model_id === "none") return "No model selected";
   return (
     (

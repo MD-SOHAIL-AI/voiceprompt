@@ -5,7 +5,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from voiceprompt.stats import Stats, saved_seconds, streaks
+from voiceprompt.stats import REWARDS, Stats, saved_seconds, streaks
 
 
 class StreakTests(unittest.TestCase):
@@ -120,6 +120,12 @@ class StatsTests(unittest.TestCase):
         recap = self.stats.summary()["recap"]
         self.assertEqual((recap["monday"], recap["total"], recap["days"], recap["app"]), ("2026-12-14", 4, 1, "Slack"))
         self.assertEqual(recap["words"], [0, 0, 4, 0, 0, 0, 0])
+
+    def test_the_interface_shows_the_same_goals(self):
+        import re
+        themes = (Path(__file__).resolve().parents[1] / "desktop/src/themes.ts").read_text(encoding="utf-8")
+        shown = re.findall(r'^  (\w+): \{(?:(?!^  \},).)*?earned: \{ kind: "(\w+)", goal: ([\d_]+) \}', themes, re.MULTILINE | re.DOTALL)
+        self.assertEqual({(name, kind, int(goal)) for name, kind, goal in shown}, set(REWARDS))
 
     def test_themes_are_earned_once_and_kept(self):
         self.stats.add("word " * 2500, 900)

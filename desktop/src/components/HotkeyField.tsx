@@ -16,11 +16,13 @@ export function HotkeyField({
   label,
   hint,
   value: saved,
+  disabled = false,
 }: {
   role: HotkeyRole;
   label: string;
   hint?: string;
   value: string;
+  disabled?: boolean;
 }) {
   const action = useAction(),
     capture = useRuntime("hotkeyCapture"),
@@ -87,7 +89,7 @@ export function HotkeyField({
           ref={button}
           className={`hotkey-box ${listening ? "listening" : ""}`}
           aria-pressed={listening}
-          disabled={action.pending || recording}
+          disabled={disabled || action.pending || recording}
           onClick={() => (listening ? stop() : void start())}
         >
           {listening ? (

@@ -37,6 +37,7 @@ const summary = (days: [string, number][]): Summary => ({
   longest: 0,
   recap: null,
   use: {},
+  rewards: [],
 });
 
 test("a day keeps its number across months and clock changes", () => {

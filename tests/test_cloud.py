@@ -284,6 +284,15 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((settings.cloud_agreed, settings.cloud_limits, settings.cloud_models), ({"gemini": True}, {"groq:requests": 50}, {}))
 
 
+class PreviewTests(unittest.TestCase):
+    def test_the_sample_list_matches_the_real_one(self):
+        path = Path(__file__).resolve().parents[1] / "desktop/src/lib/sample-providers.json"
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
+                         [{"id": item.id, "name": item.name, "about": item.about, "offer": item.offer, "note": item.note, "tamil": item.tamil,
+                           "models": list(item.models), "keyPage": item.key_page, "unit": item.unit, "published": dict(item.limits)}
+                          for item in PROVIDERS.values()])
+
+
 class MeterTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()

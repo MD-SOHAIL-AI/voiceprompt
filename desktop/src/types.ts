@@ -1,3 +1,5 @@
+import type { KeyCheck, Meter } from "./lib/providers";
+
 export const pages = [
   "Dictation",
   "History",
@@ -24,6 +26,8 @@ export type SessionStatus =
   | "catching up"
   | "transcribing"
   | "error";
+export type SoundPack =
+  "classic" | "glass" | "marimba" | "tape" | "arcade" | "space";
 export interface Settings {
   selected_model_id: string;
   config_version: number;
@@ -54,6 +58,21 @@ export interface Settings {
   max_history: number;
   recording_mode: "ptt" | "toggle";
   sound_feedback: boolean;
+  sound_pack: SoundPack;
+  win_sounds: boolean;
+  speech_source: "local" | "cloud";
+  cloud_provider: string;
+  cloud_language: "en" | "ta" | "mix";
+  tanglish_style: "latin" | "tamil";
+  azure_resource: string;
+  /** Providers that may hear recordings, and "prompts" for text to Gemini. */
+  cloud_agreed: Record<string, boolean>;
+  cloud_models: Record<string, string>;
+  /** Named "groq:requests" and so on. */
+  cloud_limits: Record<string, number>;
+  prompt_mode: boolean;
+  prompt_hotkey: string;
+  edit_hotkey: string;
   pill_position_x: number;
   pill_position_y: number;
   replacements: Record<string, string>;
@@ -62,7 +81,8 @@ export interface Settings {
   undo_hotkey: string;
   writing_styles: Record<AppKind, WritingStyle>;
 }
-export type HotkeyRole = "hotkey" | "repaste_hotkey" | "undo_hotkey";
+export type HotkeyRole =
+  "hotkey" | "repaste_hotkey" | "undo_hotkey" | "prompt_hotkey" | "edit_hotkey";
 export interface HotkeyCapture {
   state: "listening" | "done" | "cancelled";
   /** The keys held right now. */
@@ -144,7 +164,20 @@ export interface Runtime {
     saved: number;
   } | null;
   /** A milestone that the last dictation reached. */
-  moment?: { id: string; kind: string; title: string; detail: string } | null;
+  moment?: Moment | null;
+  /** The cloud provider in use, with its day so far. */
+  cloud?: { id: string; name: string; meter: Meter } | null;
+  keyCheck?: KeyCheck | null;
+  /** Why a local model wrote the last text instead of the cloud. */
+  writtenBy?: string;
+}
+export interface Moment {
+  id: string;
+  kind: "words" | "streak" | "day" | "longest" | "theme";
+  title: string;
+  detail: string;
+  /** An earned theme. */
+  theme?: string;
 }
 export interface Task {
   id: string;

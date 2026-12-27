@@ -17,6 +17,7 @@ import { useApp } from "./store";
 import { timerPages, type Page } from "./types";
 import { Button, Mark, Modal, useAction } from "./components/ui";
 import { Scene } from "./components/Scene";
+import { Celebration } from "./components/Win";
 import { DeckBody } from "./components/DeckBody";
 import { HomePage } from "./pages/Home";
 import { Onboarding } from "./pages/Onboarding";
@@ -190,6 +191,7 @@ export default function App() {
         />
       )}
       <Navigation />
+      {ready && <Celebration />}
       {ready && <Onboarding />}
       {toast && (
         <div className="toast" role="status">

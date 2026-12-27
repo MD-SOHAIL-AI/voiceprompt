@@ -42,6 +42,15 @@ export interface Summary {
     app: string;
   } | null;
   use: Record<string, { today: Use; week: Use; all: Use }>;
+  rewards: Reward[];
+}
+/** A theme that comes with use, and how far along it is. */
+export interface Reward {
+  theme: string;
+  kind: "streak" | "words";
+  goal: number;
+  have: number;
+  won: boolean;
 }
 
 /** Days are counted from 1970, so distances are plain subtraction. */

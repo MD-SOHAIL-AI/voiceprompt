@@ -61,6 +61,8 @@ import {
 } from "./ui";
 import { Scene } from "./Scene";
 import { AppIcon } from "./AppIcon";
+import { Burst, momentIcon, savedText, useArrival } from "./Win";
+import type { Moment } from "../types";
 import {
   updatePreferences,
   usePreferences,
@@ -98,8 +100,11 @@ export function Island() {
     tabs.find((name) => name.toLowerCase() === params.get("panel")) ?? "Focus",
   );
   const [peek, setPeek] = useState<Notice | null>(null),
+    [win, setWin] = useState<Moment | null>(null),
     [addingAlarm, setAddingAlarm] = useState(false),
     [success, setSuccess] = useState("");
+  const wins = usePreferences((p) => p.wins),
+    [moment, closeMoment] = useArrival(useRuntime("moment"), 8000);
   const pending = hub?.pendingCount ?? 0;
   const presented = useRef(new Set<string>()),
     showing = useRef<Notice[]>([]),
@@ -175,7 +180,7 @@ export function Island() {
   }, [enabled]);
   useEffect(() => {
     if (view !== "peek" || !enabled) return;
-    const timer = setTimeout(collapse, 8000);
+    const timer = setTimeout(collapse, win && !peek ? 5200 : 8000);
     return () => clearTimeout(timer);
   }, [view, enabled]);
   useEffect(() => {
@@ -194,6 +199,26 @@ export function Island() {
     );
     return () => clearTimeout(timer);
   }, [success]);
+
+  // A record gets the bigger card once the pill has said that the text landed.
+  useEffect(() => {
+    if (
+      !moment ||
+      wins !== "full" ||
+      deferred ||
+      view !== "compact" ||
+      !enabled
+    )
+      return;
+    const show = setTimeout(() => {
+      setWin(moment);
+      setView("peek");
+    }, 1500);
+    return () => clearTimeout(show);
+  }, [moment?.id, deferred, enabled]);
+  useEffect(() => {
+    if (view !== "peek") setWin(null);
+  }, [view]);
 
   const visible =
     ready &&
@@ -238,6 +263,20 @@ export function Island() {
           pending={pending}
           drag={drag}
           open={open}
+        />
+      )}
+      {view === "peek" && win && !peek && (
+        <WinCard
+          moment={win}
+          open={() => {
+            closeMoment();
+            collapse();
+            void native("open_main", { page: "Voiceprint" });
+          }}
+          collapse={() => {
+            closeMoment();
+            collapse();
+          }}
         />
       )}
       {view === "peek" && peek && (
@@ -424,7 +463,9 @@ function Pill({
     ready = useRuntime("ready"),
     target = useRuntime("target"),
     command = useRuntime("command"),
-    reason = useRuntime("insertionReason");
+    reason = useRuntime("insertionReason"),
+    last = useRuntime("lastSaved"),
+    wins = usePreferences((p) => p.wins);
   const theme = useTheme();
   const timer = hub?.timer,
     alarm = hub?.nextAlarm;
@@ -454,11 +495,16 @@ function Pill({
     label = command?.message ?? success;
     body = (
       <>
-        <Check size={17} strokeWidth={3.2} />
+        <span className="pill-check">
+          <Check size={17} strokeWidth={3.2} />
+        </span>
         <span className="pill-text">
           {command?.message ??
             `${success || "Done"} ${plural(wordCount(text), "word")}`}
         </span>
+        {!command && wins !== "off" && savedText(last) && (
+          <strong className="pill-saved">{savedText(last)}</strong>
+        )}
       </>
     );
   } else if (kind === "recording") {
@@ -556,6 +602,15 @@ function Pill({
           <i className="pill-fade" />
         </>
       )}
+      {kind === "success" && !command && wins === "full" && (
+        <Burst
+          play={last?.id ?? "done"}
+          count={18}
+          power={0.62}
+          from={[0.09, 0.5]}
+          fall={60}
+        />
+      )}
       <button
         className="island-capsule"
         aria-label={label}
@@ -614,6 +669,39 @@ function Pill({
         </>
       )}
     </div>
+  );
+}
+/** A record, a streak or a new theme, in the size of a reminder. */
+function WinCard({
+  moment,
+  open,
+  collapse,
+}: {
+  moment: Moment;
+  open: () => void;
+  collapse: () => void;
+}) {
+  const Icon = momentIcon(moment);
+  return (
+    <section className="island-peek island-win" role="status">
+      <Burst
+        play={moment.id}
+        count={40}
+        power={0.9}
+        from={[0.12, 0.5]}
+        fall={150}
+      />
+      <span className="win-icon">
+        <Icon size={20} />
+      </span>
+      <button className="win-words" onClick={open}>
+        <strong>{moment.title}</strong>
+        <small>{moment.detail}</small>
+      </button>
+      <button className="pill-action" aria-label="Close" onClick={collapse}>
+        <X size={15} />
+      </button>
+    </section>
   );
 }
 function PillElapsed() {

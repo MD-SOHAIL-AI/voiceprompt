@@ -844,6 +844,17 @@ fn allowed_url(text: &str) -> bool {
     match url.host_str().unwrap_or("") {
         "codeforces.com" | "www.codeforces.com" | "leetcode.com" | "www.leetcode.com"
         | "codechef.com" | "www.codechef.com" | "atcoder.jp" | "www.atcoder.jp" => true,
+        // The pages where a person makes a key of their own.
+        "console.deepgram.com"
+        | "dashboard.sarvam.ai"
+        | "console.groq.com"
+        | "aistudio.google.com"
+        | "www.assemblyai.com"
+        | "platform.openai.com"
+        | "elevenlabs.io"
+        | "portal.azure.com"
+        | "portal.speechmatics.com"
+        | "app.gladia.io" => true,
         "github.com" => url.path().starts_with("/MD-SOHAIL-AI/voiceprompt/releases"),
         _ => false,
     }
@@ -852,7 +863,7 @@ fn allowed_url(text: &str) -> bool {
 #[tauri::command]
 fn open_link(app: AppHandle, url: String) -> Result<(), String> {
     if !allowed_url(&url) {
-        return Err("Only verified contest and VoicePrompt release links can be opened.".into());
+        return Err("Only links that VoicePrompt knows can be opened.".into());
     }
     app.opener()
         .open_url(url, None::<&str>)

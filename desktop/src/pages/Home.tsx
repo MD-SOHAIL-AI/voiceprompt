@@ -31,6 +31,8 @@ import { statusLabels, type HistoryItem } from "../types";
 import { Button, Clock, KeyCap, Keys, useAction } from "../components/ui";
 import { AppIcon } from "../components/AppIcon";
 import { FixText } from "../components/FixText";
+import { Count, SavedLine } from "../components/Win";
+import { CloudBadge } from "../components/Cloud";
 
 /** How long a finished text stays up before the room goes back to rest. */
 const keepResult = 120_000;
@@ -258,7 +260,8 @@ function Invitation() {
   const settings = useApp((s) => s.settings)!;
   const ready = useRuntime("ready"),
     status = useRuntime("status");
-  const none = settings.selected_model_id === "none";
+  const none =
+    settings.selected_model_id === "none" && settings.speech_source !== "cloud";
   if (none || !ready)
     return (
       <>
@@ -267,7 +270,7 @@ function Invitation() {
         </div>
         <p className="hint">
           {none
-            ? "It downloads once, and then works without the internet."
+            ? "One on this computer works without the internet. A cloud one needs no download."
             : status === "error"
               ? "Something stopped working. The details are here."
               : "Load the voice model once, then talk in any app."}
@@ -333,7 +336,8 @@ function Result() {
     detail = useRuntime("detail"),
     command = useRuntime("command"),
     changedBy = useRuntime("changedBy"),
-    spoken = useRuntime("spokenText");
+    spoken = useRuntime("spokenText"),
+    writtenBy = useRuntime("writtenBy");
   const paste = (extra = {}) =>
     void action.run("dictation.paste", { sessionId: delivery, ...extra });
   const copy = async (words: string) => {
@@ -394,6 +398,8 @@ function Result() {
         <span className="numeric">{plural(wordCount(text), "word")}</span>
       </p>
       <Words text={text} />
+      {!pending && insertion !== "removed" && <SavedLine />}
+      {writtenBy && <p className="hint">{writtenBy}</p>}
       {command ? (
         <p className="hint">{command.message}</p>
       ) : (
@@ -569,6 +575,7 @@ function Status({ live, busy }: { live: boolean; busy: boolean }) {
             />
             {target === null ? "VoicePrompt" : target?.name || "your app"}
           </strong>
+          <CloudBadge />
         </div>
       </div>
     );
@@ -599,18 +606,30 @@ function Next() {
         </span>
       </button>
     );
+  const streak = today?.streak ?? 0;
   return (
-    <div className="home-status">
+    <button
+      className="home-status"
+      onClick={() => navigate("Voiceprint")}
+      title="See your voiceprint"
+    >
       <span className="big-clock numeric">
-        {(today?.words ?? 0).toLocaleString()}
+        <Count value={today?.words ?? 0} />
       </span>
       <span className="going-to">
         <span>{today?.words === 1 ? "word" : "words"} today</span>
-        {!!today && savedMinutes(today) > 0 && (
-          <strong>{savedMinutes(today)} min saved</strong>
+        {!!today && (savedMinutes(today) > 0 || streak > 1) && (
+          <strong>
+            {[
+              savedMinutes(today) > 0 && `${savedMinutes(today)} min saved`,
+              streak > 1 && `${streak} days in a row`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </strong>
         )}
       </span>
-    </div>
+    </button>
   );
 }
 

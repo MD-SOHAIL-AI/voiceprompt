@@ -29,7 +29,10 @@ class CloudFlowTests(unittest.TestCase):
 
     def speak(self, press, words, **answer):
         """Press the key, say the words, and let Gemini answer."""
-        with patch.object(DictationSession, "run", return_value=(words, 2.0)), patch("voiceprompt.main.prompts.improve", **answer) as improve, \
+        def run(session, *_, **__):
+            session.request_release()
+            return words, 2.0
+        with patch.object(DictationSession, "run", run), patch("voiceprompt.main.prompts.improve", **answer) as improve, \
                 patch("voiceprompt.main.prompts.edit", **answer) as edit:
             press()
             deadline = time.monotonic() + 3

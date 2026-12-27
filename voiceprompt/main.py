@@ -20,6 +20,7 @@ from voiceprompt.injector import TextInjector
 from voiceprompt.keys import ROLES, objection
 from voiceprompt import meter, prompts, vault
 from voiceprompt.cloud import PROVIDERS, CloudError, CloudTranscriber, check as check_key
+from voiceprompt.wire import Line, direct
 from voiceprompt.last_paste import LastPaste
 from voiceprompt.recorder import PushToTalkRecorder, RecorderConfig
 from voiceprompt.cleanup import clean_transcript
@@ -110,6 +111,7 @@ class VoicePromptApp:
         self._selecting = False
         self.written_by = ""  # Set when a local model stepped in for the cloud.
         self.key_check: dict | None = None  # The last answer about a cloud key.
+        self._gemini: Line | None = None  # Prompt mode's connection.
         self.injector = self._new_injector(self.settings)
         self.history = TranscriptionHistory(history_path(), limit=self.settings.max_history)
         try:
@@ -528,12 +530,20 @@ class VoicePromptApp:
                 self.start_recording(purpose="edit", selection=text)
             self._selecting = False
 
+    def _reach_gemini(self) -> None:
+        """Connect while the person speaks. It sends nothing yet."""
+        host = PROVIDERS["gemini"].host
+        if self._gemini is None and direct(host):
+            self._gemini = Line(host)
+        if self._gemini is not None:
+            self._gemini.warm()
+
     def _with_gemini(self, session: DictationSession, text: str, settings: Settings) -> Shaped | None:
         """What Prompt mode or an edit made of the words. None leaves the page as it is."""
         edit = session.purpose == "edit"
         self.detail = "Gemini is changing your text." if edit else "Gemini is shaping your prompt."
         options = dict(key=vault.read("gemini"), model=settings.cloud_models.get("prompts") or prompts.MODELS[0],
-                       used=lambda provider, amounts: self._cloud_used(provider, amounts), cancelled=lambda: session.cancel.is_set() or self._quitting)
+                       used=lambda provider, amounts: self._cloud_used(provider, amounts), cancelled=lambda: session.cancel.is_set() or self._quitting, send=self._gemini)
         try:
             meter.room(self.stats, settings, "gemini", requests=1)
             return (Shaped(prompts.edit(session.selection, text, **options), text, "Edit by voice") if edit
@@ -562,6 +572,8 @@ class VoicePromptApp:
             self.command = None
             self.written_by = ""
             session = DictationSession(sid, purpose=purpose, selection=selection)
+            if purpose != "text":
+                self._reach_gemini()
             if self.settings.speech_source == "cloud":
                 session.finalization_timeout = WAKE_TIMEOUT_SECONDS  # Time for a local model to take over.
             if self._asleep():

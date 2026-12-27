@@ -31,12 +31,6 @@ jobs:
       - name: Measure
         shell: pwsh
         run: |
-          function M($label, $arguments) { try { ./scripts/measure_memory.ps1 -Label $label -BrowserArguments $arguments } catch { "FAILED $label $_" } }
-          M 'base' ''
-          M 'base again' ''
-          M 'process-per-site' '--process-per-site'
-          M 'in-process-gpu' '--in-process-gpu'
-          M 'optimize-size' '--js-flags=--optimize-for-size'
-          M 'site+gpu+size' '--process-per-site --in-process-gpu --js-flags=--optimize-for-size'
-          M 'site+size' '--process-per-site --js-flags=--optimize-for-size'
-          M 'site+size+features' '--process-per-site --js-flags=--optimize-for-size --disable-features=msSmartScreenProtection,msWebOOUI,msPdfOOUI,Translate,OptimizationHints,MediaRouter,SpareRendererForSitePerProcess,msEdgeAutofill --disable-background-networking --disable-component-update --disable-extensions'
+          function M($label, $arguments) { try { ./scripts/measure_memory.ps1 -Settle 70 -Label $label -BrowserArguments $arguments } catch { "FAILED $label $_" } }
+          M 'new' ''
+          M 'new again' ''

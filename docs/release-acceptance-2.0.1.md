@@ -67,7 +67,9 @@ and asks for another model.
 ## Outstanding device acceptance
 
 Nemotron's new runtime is unverified on real graphics hardware, where the app runs it by
-default. Also unverified: the scenes' speed and the floating window's transparency on
+default. On Mesa's software Vulkan, both runtimes loaded, wrote the same words as on the CPU
+in six clips, and took the same total time within 2%. With graphics processing the model
+sits in graphics memory, so the savings in the table apply to the processor. Also unverified: the scenes' speed and the floating window's transparency on
 AMD, Intel and NVIDIA graphics, Esc on a physical keyboard, physical microphones, mixed
 display scales, screen readers, and the destination-app matrix. Windows publisher signing
 remains deferred.

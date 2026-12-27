@@ -36,6 +36,23 @@ own published figures, dated in `voiceprompt/cloud.py`.
 
 **No request has been made to a real provider.** There were no keys to test with.
 
+## Memory and processor
+
+2.0.1 and 2.1 installed side by side on the same hosted Windows computer (four cores, no
+graphics card, 1366 by 768), run in turn, two rounds each, with every process and WebView2
+counted. "Reserved" is committed private memory. The processor is a share of one core over
+eight seconds. No speech model was loaded.
+
+| State | 2.0.1 reserved | 2.1 reserved | 2.0.1 processor | 2.1 processor |
+| --- | --- | --- | --- | --- |
+| Home, left alone | 219 to 223 MB | 221 to 223 MB | 0.2 to 0.4% | 0 to 0.2% |
+| In the tray | 221 to 225 MB | 223 to 232 MB | 0.2% | 0.2 to 0.4% |
+| Talking, app open | 237 to 240 MB | 240 to 241 MB | 4.5 to 7.2% | 5.1 to 10.4% |
+| Talking, only the pill | 230 to 232 MB | 232 to 240 MB | 36 to 41% | 33 to 34% |
+
+The measured 2.1 build drew its scenes one step sharper than the release does without a
+graphics card, so its figures while talking are on the high side.
+
 ## Outstanding device acceptance
 
 Real provider keys, physical microphones and keyboards, the scenes' speed and the floating

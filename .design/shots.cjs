@@ -14,6 +14,8 @@ async function one(browser, p) {
   page.on("pageerror", (e) => log.push(`${p.name}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && log.push(`${p.name}: console ${m.text()}`));
   try {
+    // The render computer has no graphics card. Pretend, so that the picture is as sharp as on one.
+    if (p.card) await page.addInitScript(() => { for (const G of [WebGLRenderingContext, WebGL2RenderingContext]) { const real = G.prototype.getParameter; G.prototype.getParameter = function (n) { const v = real.call(this, n); return typeof v === "string" && /swiftshader|llvmpipe|software|basic/i.test(v) ? "Test card" : v; }; } });
     await page.addInitScript((v) => { Math.random = () => 0.06; localStorage.setItem("voiceprompt.preferences.v2", JSON.stringify(v)); }, { ...base0, ...p.prefs });
     await page.goto(base + (p.url ?? "?preview=1&full"));
     await page.evaluate(() => document.fonts.ready);

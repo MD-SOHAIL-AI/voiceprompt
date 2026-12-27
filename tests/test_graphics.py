@@ -94,11 +94,11 @@ class LadderTests(unittest.TestCase):
         worker, tried = self.worker({"cpu"})
         worker.preload()
         self.assertEqual(tried, ["full", "careful", "cpu"])
-        self.assertIn("graphics chip made mistakes", worker.fallback_reason)
+        self.assertIn("graphics chip isn't reliable", worker.fallback_reason)
         again, tried = self.worker({"cpu"})
         again.preload()
         self.assertEqual(tried, ["cpu"])
-        self.assertIn("graphics chip made mistakes", again.fallback_reason)
+        self.assertIn("graphics chip isn't reliable", again.fallback_reason)
 
     def test_a_crash_goes_straight_to_the_processor(self):
         worker, tried = self.worker({"cpu"}, crash={"full"})
@@ -183,6 +183,7 @@ class ComparisonTests(unittest.TestCase):
                 level, shown = self.compare({"cpu": RIGHT, "full": reply, "careful": reply})
                 self.assertEqual(level, "cpu")
                 self.assertIn("processor writes your text", shown["message"])
+                self.assertIn("gets words wrong" if reply is WRONG else "cannot run", shown["message"])
                 if reply is not WRONG: self.assertTrue(shown["rows"][1]["problem"])
 
     def test_nothing_is_judged_without_the_processor(self):

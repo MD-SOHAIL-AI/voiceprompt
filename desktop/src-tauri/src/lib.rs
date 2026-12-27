@@ -8,7 +8,7 @@ use std::{
         mpsc, Arc, Mutex,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
@@ -178,11 +178,54 @@ struct DesktopState {
     main_place: Mutex<Option<place::Place>>,
     /// How large the main window draws its contents.
     zoom: Mutex<f64>,
+    /// How large the person wants them, 1 being the usual size.
+    contents_size: Mutex<f64>,
+    /// Whether WebView2 was last told that the main window can be seen.
+    on_screen: AtomicBool,
     opening: AtomicBool,
 }
 
 fn place_file(app: &AppHandle) -> Option<std::path::PathBuf> {
     Some(app.path().app_config_dir().ok()?.join("window.json"))
+}
+
+fn size_file(app: &AppHandle) -> Option<std::path::PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join("contents.json"))
+}
+
+/// The size kept from last time. Read once, before the window first shows.
+fn read_size(app: &AppHandle) {
+    let kept = size_file(app)
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|value| value["size"].as_f64());
+    if let (Some(kept), Ok(mut size)) = (kept, app.state::<DesktopState>().contents_size.lock()) {
+        *size = place::size(kept);
+    }
+}
+
+/// Answers how large the contents are drawn, after changing it if asked to.
+#[tauri::command]
+fn contents_size(window: WebviewWindow, size: Option<f64>) -> Result<f64, String> {
+    if window.label() != "main" {
+        return Err("This action requires the main window.".into());
+    }
+    let app = window.app_handle();
+    let state = app.state::<DesktopState>();
+    if let Some(size) = size {
+        let size = place::size(size);
+        *state
+            .contents_size
+            .lock()
+            .map_err(|_| "Cannot change the size.")? = size;
+        fit_contents(&window);
+        if let Some(file) = size_file(app) {
+            let _ = file.parent().map(std::fs::create_dir_all);
+            let _ = std::fs::write(file, json!({ "size": size }).to_string());
+        }
+    }
+    let size = state.contents_size.lock().map_or(1.0, |size| *size);
+    Ok(size)
 }
 
 fn work_areas(window: &WebviewWindow) -> Vec<place::Area> {
@@ -237,8 +280,9 @@ fn fit_contents(main: &WebviewWindow) {
     };
     if size.width > 0 && size.height > 0 {
         let size = size.to_logical::<f64>(scale);
-        let zoom = place::zoom(size.width, size.height);
         let state = main.app_handle().state::<DesktopState>();
+        let chosen = state.contents_size.lock().map_or(1.0, |size| *size);
+        let zoom = place::zoom(size.width, size.height, chosen);
         let Ok(mut current) = state.zoom.lock() else {
             return;
         };
@@ -658,32 +702,135 @@ fn window_action(window: WebviewWindow, action: &str) -> Result<(), String> {
 }
 
 /// A hidden window does not tell WebView2 that nobody is looking. Saying so
-/// stops layout, painting and animation while the app waits in the tray, and
-/// lets it hand back what it only keeps to be faster.
+/// stops layout, painting and animation while the app waits. It is not asked to
+/// give up memory as well: on a full computer that sends the page to the disk,
+/// and the window stays empty until it has been read back.
 fn set_rendering(window: &WebviewWindow, visible: bool) {
     #[cfg(windows)]
     let _ = window.with_webview(move |webview| unsafe {
-        use webview2_com::Microsoft::Web::WebView2::Win32::{
-            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
-        };
-        use windows_core::Interface;
         let controller = webview.controller();
         let _ = controller.SetIsVisible(visible);
-        // Older WebView2 versions cannot be asked. They work as before.
-        if let Ok(page) = controller
-            .CoreWebView2()
-            .and_then(|page| page.cast::<ICoreWebView2_19>())
-        {
-            let _ = page.SetMemoryUsageTargetLevel(if visible {
-                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
-            } else {
-                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
-            });
+        if visible {
+            draw_again(&controller);
         }
     });
     #[cfg(not(windows))]
     let _ = (window, visible);
+}
+
+/// Asks for a whole new picture. Coming back from the taskbar, a window can
+/// otherwise keep the empty one it had while nobody could see it: nothing in
+/// it changed, so nothing was drawn.
+#[cfg(windows)]
+unsafe fn draw_again(
+    controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
+) {
+    let _ = controller.NotifyParentWindowPositionChanged();
+    let mut bounds = Default::default();
+    if controller.Bounds(&mut bounds).is_ok() && bounds.bottom > bounds.top + 1 {
+        let whole = bounds;
+        bounds.bottom -= 1;
+        let _ = controller.SetBounds(bounds);
+        let _ = controller.SetBounds(whole);
+    }
+}
+
+/// Windows can end the process that holds a page when memory runs out, and a
+/// graphics driver can take one with it. The window would stay empty for good.
+#[cfg(windows)]
+fn survive_lost_page(window: &WebviewWindow) {
+    let app = window.app_handle().clone();
+    let label = window.label().to_string();
+    let _ = window.with_webview(move |webview| unsafe {
+        use webview2_com::{
+            Microsoft::Web::WebView2::Win32::{
+                COREWEBVIEW2_PROCESS_FAILED_KIND,
+                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+            },
+            ProcessFailedEventHandler,
+        };
+        let Ok(page) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        let mut lost: Vec<Instant> = Vec::new();
+        let mut token = Default::default();
+        let _ = page.add_ProcessFailed(
+            &ProcessFailedEventHandler::create(Box::new(move |page, args| {
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                if let Some(args) = args {
+                    args.ProcessFailedKind(&mut kind)?;
+                }
+                note_trouble(
+                    &app,
+                    &format!("{label}: page process failed, kind {}", kind.0),
+                );
+                if kind != COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                    return Ok(()); // The others come back by themselves.
+                }
+                lost.retain(|at| at.elapsed() < Duration::from_secs(60));
+                lost.push(Instant::now());
+                if let (Some(page), true) = (page, lost.len() <= 3) {
+                    page.Reload()?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        );
+    });
+}
+
+/// A short list of what went wrong with the windows, for finding a fault that
+/// only happens on one computer. It holds no words anyone dictated.
+fn note_trouble(app: &AppHandle, what: &str) {
+    let Ok(folder) = app.path().app_log_dir() else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(&folder);
+    let file = folder.join("windows.log");
+    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs());
+    let version = env!("CARGO_PKG_VERSION");
+    let what: String = what.chars().take(900).collect();
+    let mut entries: Vec<&str> = old.split_inclusive("\n\n").collect();
+    let entry = format!("{seconds} {version} {what}\n\n");
+    entries.push(&entry);
+    let kept = entries.len().saturating_sub(30);
+    let _ = std::fs::write(file, entries[kept..].concat());
+}
+
+/// A page that failed to draw says where in the program, never with what text.
+#[tauri::command]
+fn page_trouble(window: WebviewWindow, place: String) {
+    note_trouble(
+        window.app_handle(),
+        &format!("{}: page stopped at {place}", window.label()),
+    );
+}
+
+/// Minimizing does not hide a window as far as WebView2 can tell. It is told
+/// here, both ways, so that the page rests in the taskbar and is drawn afresh
+/// when it returns.
+fn follow_taskbar(main: &WebviewWindow) {
+    if !main.is_visible().unwrap_or(false) {
+        return; // Hidden in the tray. hide_main and show_main take care of that.
+    }
+    let seen = !main.is_minimized().unwrap_or(false);
+    let state = main.app_handle().state::<DesktopState>();
+    if state.on_screen.swap(seen, Ordering::AcqRel) != seen {
+        set_rendering(main, seen);
+        #[cfg(windows)]
+        if seen {
+            // Once more when the window has settled. Some graphics drivers drop
+            // what is drawn while it is still growing out of the taskbar.
+            let main = main.clone();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(700));
+                let _ = main.with_webview(|webview| unsafe { draw_again(&webview.controller()) });
+            });
+        }
+    }
 }
 
 /// Windows gives the keyboard to the next window in line when one goes away.
@@ -717,15 +864,23 @@ fn hide_main(main: &WebviewWindow) {
     note_place(main);
     save_place(main.app_handle());
     if without_island(main.app_handle(), || main.hide()).is_ok() {
+        main.app_handle()
+            .state::<DesktopState>()
+            .on_screen
+            .store(false, Ordering::Release);
         set_rendering(main, false);
     }
 }
 
 fn show_main(main: &WebviewWindow) -> Result<(), String> {
-    set_rendering(main, true);
     if main.is_minimized().unwrap_or(false) {
         let _ = main.unminimize();
     }
+    main.app_handle()
+        .state::<DesktopState>()
+        .on_screen
+        .store(true, Ordering::Release);
+    set_rendering(main, true);
     main.show().map_err(|_| "Cannot open the app.")?;
     let _ = main.set_focus();
     Ok(())
@@ -785,6 +940,8 @@ fn build_main(app: &AppHandle, page: Option<&str>) -> Result<(), String> {
     if let Ok(mut zoom) = app.state::<DesktopState>().zoom.lock() {
         *zoom = 1.0;
     }
+    #[cfg(windows)]
+    survive_lost_page(&main);
     place_main(app, &main);
     show_main(&main)
 }
@@ -1254,6 +1411,8 @@ pub fn run() {
             previous_focus: Mutex::new(0),
             main_place: Mutex::new(None),
             zoom: Mutex::new(1.0),
+            contents_size: Mutex::new(1.0),
+            on_screen: AtomicBool::new(false),
             opening: AtomicBool::new(false),
         })
         .plugin(tauri_plugin_opener::init());
@@ -1268,7 +1427,10 @@ pub fn run() {
                 updates::schedule(app.handle().clone());
             }
             if let Some(main) = app.get_webview_window("main") {
+                #[cfg(windows)]
+                survive_lost_page(&main);
                 if !smoke {
+                    read_size(app.handle());
                     place_main(app.handle(), &main);
                     let _ = show_main(&main);
                 }
@@ -1393,7 +1555,9 @@ pub fn run() {
                     | tauri::WindowEvent::ScaleFactorChanged { .. } => {
                         note_place(&main);
                         fit_contents(&main);
+                        follow_taskbar(&main);
                     }
+                    tauri::WindowEvent::Focused(true) => follow_taskbar(&main),
                     _ => (),
                 }
             }
@@ -1403,6 +1567,8 @@ pub fn run() {
             restart_engine,
             window_action,
             open_main,
+            contents_size,
+            page_trouble,
             rest_main,
             open_link,
             island_view,

@@ -7,7 +7,8 @@ import {
 } from "../lib/preferences";
 import type { Preferences } from "../lib/preferences-model";
 import { pillStills, stills } from "../lib/stills";
-import { request } from "../lib/backend";
+import { native, request } from "../lib/backend";
+import { notify } from "../store";
 import type { Reward, Summary } from "../lib/voiceprint";
 import { themeGroups, themeList, themes, type ThemeId } from "../themes";
 import { Toggle } from "./ui";
@@ -190,6 +191,7 @@ export function AppearanceSettings() {
           }}
         />
       </section>
+      <ContentsSize />
       <section className="settings-section">
         <h2>Motion</h2>
         <Toggle
@@ -231,6 +233,57 @@ export function AppearanceSettings() {
       </section>
       <FloatingWindow />
     </div>
+  );
+}
+
+const sizes = [
+  [0.85, "Small"],
+  [1, "Normal"],
+  [1.15, "Large"],
+  [1.3, "Larger"],
+] as const;
+
+/** How large the words and buttons are. The shell draws them, so it keeps it. */
+function ContentsSize() {
+  const [size, setSize] = useState(1);
+  useEffect(() => {
+    void native("contents_size")
+      .then((kept) => typeof kept === "number" && setSize(kept))
+      .catch(() => undefined);
+  }, []);
+  const choose = (next: number) => {
+    setSize(next);
+    void native("contents_size", { size: next }).catch((error) =>
+      notify(String(error)),
+    );
+  };
+  return (
+    <section className="settings-section">
+      <h2 id="size-title">Size</h2>
+      <div className="wins">
+        <div
+          className="segments"
+          role="radiogroup"
+          aria-labelledby="size-title"
+        >
+          {sizes.map(([value, name]) => (
+            <label key={name}>
+              <input
+                type="radio"
+                name="contents-size"
+                checked={Math.abs(size - value) < 0.01}
+                onChange={() => choose(value)}
+              />
+              <span>{name}</span>
+            </label>
+          ))}
+        </div>
+        <small>
+          Words and buttons in this window. In a small window they still shrink
+          to fit.
+        </small>
+      </div>
+    </section>
   );
 }
 

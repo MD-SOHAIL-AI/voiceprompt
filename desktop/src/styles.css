@@ -3157,7 +3157,12 @@ details.settings-section > * + * {
   );
 }
 .kind-success .pill-fade {
-  background: linear-gradient(90deg, var(--island) 0 62%, transparent);
+  background: linear-gradient(
+    90deg,
+    var(--island) 0 60%,
+    color-mix(in srgb, var(--island) 45%, transparent) 71%,
+    var(--island) 80%
+  );
 }
 .pill.kind-error {
   color: var(--danger);
@@ -3230,7 +3235,8 @@ details.settings-section > * + * {
   font-size: 16px;
 }
 [data-theme="vinyl"] .kind-recording .numeric,
-[data-theme="vinyl"] .kind-processing .island-capsule > span:first-child {
+[data-theme="vinyl"] .kind-processing .island-capsule > span:first-child,
+[data-theme="vinyl"] .kind-success .pill-check {
   margin-left: 42px;
 }
 [data-theme="vinyl"] .pill-fade {

@@ -3719,7 +3719,9 @@ details.settings-section > * + * {
   [data-layout="low"] .is-result .home-words {
     top: 52%;
   }
-  :is([data-theme="deck"], [data-layout="tape"]) .is-result .saved-line {
+  :is([data-theme="deck"], [data-layout="tape"])
+    .is-result
+    :is(.saved-line, .outcome:not(.due)) {
     display: none;
   }
   [data-theme="sunset"] .is-result .after {

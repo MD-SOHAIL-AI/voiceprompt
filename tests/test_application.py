@@ -23,7 +23,7 @@ class ApplicationTests(unittest.TestCase):
         for name, value in (
             ("load_settings", settings), ("startup_enabled", False), ("config_dir", root),
             ("history_path", root / "history.json"), ("save_settings", None),
-            ("foreground_window", 123), ("is_voiceprompt_window", False), ("modifiers_down", False),
+            ("foreground_window", 123), ("is_terminal", False), ("clicked", False), ("is_voiceprompt_window", False), ("modifiers_down", False),
         ):
             p = patch(f"voiceprompt.main.{name}", return_value=value)
             p.start()
@@ -441,7 +441,7 @@ class ApplicationTests(unittest.TestCase):
         self.app._current_id = 3
         session = DictationSession(3)
         self.app._recording_cue("start", session, self.app.settings)
-        self.app.sounds.play.assert_called_once_with("start")
+        self.app.sounds.play.assert_called_once_with("start", "classic")
         self.app.sounds.play.reset_mock()
         self.app._recording_cue("stop", session, replace(self.app.settings, sound_feedback=False))
         self.app._recording_cue("start", DictationSession(2), self.app.settings)
@@ -462,6 +462,19 @@ class ApplicationTests(unittest.TestCase):
             self.app.start_recording()
             self.wait_idle()
         self.app.sounds.stop.assert_called_once()
+
+    def test_words_that_land_are_heard_once(self):
+        self.app._landed(self.app.settings)
+        self.app.sounds.play.assert_called_once_with("win", "classic")
+        self.app.stats.moment = {"id": "a", "kind": "words"}
+        self.app._landed(self.app.settings)
+        self.app.sounds.play.assert_called_with("big", "classic")
+        self.app._landed(self.app.settings)
+        self.app.sounds.play.assert_called_with("win", "classic")
+        self.app.sounds.play.reset_mock()
+        for off in ({"sound_feedback": False}, {"win_sounds": False}):
+            self.app._landed(replace(self.app.settings, **off))
+        self.app.sounds.play.assert_not_called()
 
     def test_everyday_settings_leave_a_resting_model_alone(self):
         self.app.update_settings(replace(self.app.settings, sound_feedback=False, max_history=5))
@@ -513,6 +526,83 @@ class ApplicationTests(unittest.TestCase):
         self.app._session = current
         with patch.object(DictationSession, "run", return_value=(text, 2.0)):
             self.app._dictation_worker(current, settings or self.app.settings)
+
+    def pasted(self, text="hello there"):
+        self.app.hotkey.touched = 0
+        self.app.injector.receipt = threading.Event()
+        self.app.injector.receipt.set()
+        self.dictate(text, target_window=123, released_at=time.perf_counter())
+        self.assertEqual(self.app.insertion_status, "sent")
+
+    def undo(self):
+        with patch("voiceprompt.main.undo_shortcut") as shortcut, patch("voiceprompt.main.clicked", return_value=False):
+            self.app.undo_dictation()
+            self.wait_idle()
+        return shortcut.call_count
+
+    def test_undo_takes_back_the_last_dictation_once(self):
+        self.pasted()
+        self.assertEqual(self.undo(), 1)
+        self.assertEqual((self.app.insertion_status, self.app.latest_text), ("removed", "hello there"))
+        self.assertEqual(self.app.history.last(), "hello there")
+        self.assertEqual(self.undo(), 0)
+        self.assertEqual(self.app.command.message, "There is no dictation to undo.")
+
+    def test_undo_leaves_everything_alone_when_in_doubt(self):
+        def typed(): self.app.hotkey.touched += 1
+        def moved(): self.app._last_paste.window = 456
+        def unread(): self.app._last_paste.receipt = threading.Event()
+        def unknown(): self.app._last_paste.receipt = None
+        def terminal(): self.app._last_paste.terminal = True
+        def later(): self.app._last_paste.at -= 301
+        def rebound(): self.app.hotkey = MagicMock(touched=0, pressed=False)
+        for change in (typed, moved, unread, unknown, terminal, later, rebound):
+            with self.subTest(change.__name__):
+                self.pasted()
+                change()
+                self.assertEqual(self.undo(), 0)
+                self.assertIn("othing was removed", self.app.command.message)
+                self.assertEqual(self.app.insertion_status, "sent")
+        self.pasted()
+        with patch("voiceprompt.main.undo_shortcut") as shortcut, patch("voiceprompt.main.clicked", return_value=True):
+            self.app.undo_dictation()
+            self.wait_idle()
+        shortcut.assert_not_called()
+
+    def test_undo_takes_back_a_spoken_command_first(self):
+        self.pasted()
+        self.dictate("Start a 25 minute timer.", commands=True)
+        self.assertEqual(self.undo(), 0)
+        self.assertEqual(self.app.command.message, "Undone.")
+        self.assertEqual(self.undo(), 0)
+
+    def test_paste_again_uses_the_window_in_front(self):
+        self.app.paste_again()
+        self.assertEqual(self.app.command.message, "There is no text to paste yet.")
+        self.pasted()
+        self.dictate("Start a 25 minute timer.", commands=True)
+        self.app.injector.inject.reset_mock()
+        with patch("voiceprompt.main.foreground_window", return_value=789):
+            self.app.paste_again()
+            self.wait_idle()
+        self.app.injector.inject.assert_called_once_with("hello there", target_window=789, cancelled=ANY)
+        self.assertEqual(self.app._last_paste.window, 789)
+        with patch("voiceprompt.main.is_voiceprompt_window", return_value=True):
+            self.app.paste_again()
+        self.app.injector.inject.assert_called_once()
+
+    def test_choosing_a_key_knows_the_other_keys(self):
+        self.app.capture = MagicMock()
+        self.app.capture_keys("undo_hotkey")
+        allowed = self.app.capture.start.call_args.args[0]
+        self.assertEqual(allowed("ctrl+alt+z"), "")
+        self.assertTrue(allowed("ctrl+win"))
+        with self.assertRaises(ValueError):
+            self.app.capture_keys("volume")
+        self.app._session = DictationSession(1)
+        with self.assertRaises(ValueError):
+            self.app.capture_keys("hotkey")
+        self.app._session = None
 
     def test_a_command_is_done_and_never_pasted_or_saved(self):
         self.dictate("Start a 25 minute timer.", commands=True)
@@ -568,7 +658,7 @@ class ApplicationTests(unittest.TestCase):
         with patch.object(DictationSession, "run", return_value=("three little words", 1.5)):
             self.app.start_recording()
             self.wait_idle()
-        self.assertEqual(self.app.usage.snapshot(), {"words": 3, "recordings": 1, "seconds": 1.5})
+        self.assertEqual(self.app.stats.snapshot(), {"words": 3, "recordings": 1, "seconds": 1.5, "streak": 1, "streakToday": True})
 
     def test_nemotron_device_change_reloads_and_warms_the_backend(self):
         self.app.settings = replace(self.app.settings, backend="nemotron", nemotron_device="vulkan")

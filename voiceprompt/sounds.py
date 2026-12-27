@@ -10,6 +10,10 @@ except ImportError:  # Allows headless service tests on other operating systems.
     winsound = None
 
 
+PACKS = ("classic", "glass", "marimba", "tape", "arcade", "space")
+CUES = {"start", "stop", "reminder", "win", "big"}
+
+
 class SoundFeedback:
     """Short, asynchronous WAV cues. Audio failures never become dictation failures."""
 
@@ -18,15 +22,19 @@ class SoundFeedback:
         self._lock = threading.Lock()
         self._directory = Path(__file__).resolve().parent / "assets"
 
-    def play(self, cue: str) -> bool:
-        if cue not in {"start", "stop", "reminder"}:
+    def play(self, cue: str, pack: str = PACKS[0]) -> bool:
+        if cue not in CUES:
             return False
+        # The first pack begins and ends with the sounds VoicePrompt always had.
+        path = self._directory / "sounds" / f"{pack}-{cue}.wav" if pack in PACKS else None
+        if path is None or cue == "reminder" or not path.is_file():
+            path = self._directory / f"{cue}.wav"
         with self._lock:
             if self._closed or winsound is None:
                 return False
             try:
                 winsound.PlaySound(
-                    str(self._directory / f"{cue}.wav"),
+                    str(path),
                     winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
                 )
                 return True

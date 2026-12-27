@@ -4,9 +4,10 @@ import { themeGroups, themeList, themeTokens } from "./themes";
 
 const scenes = import.meta.glob("./scenes/list/*.ts");
 
-test("there are thirty-two themes, each with a scene and a group", () => {
-  expect(themeList).toHaveLength(32);
-  expect(new Set(themeList.map((theme) => theme.name)).size).toBe(32);
+test("there are thirty-two free themes and four earned ones, each with a scene and a group", () => {
+  expect(themeList).toHaveLength(36);
+  expect(new Set(themeList.map((theme) => theme.name)).size).toBe(36);
+  expect(themeList.filter((theme) => !theme.earned)).toHaveLength(32);
   for (const theme of themeList) {
     expect(themeGroups).toContain(theme.group);
     expect(Object.keys(scenes)).toContain(`./scenes/list/${theme.id}.ts`);

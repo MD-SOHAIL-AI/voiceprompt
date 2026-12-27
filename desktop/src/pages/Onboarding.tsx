@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Mic } from "lucide-react";
 import { act, native, request } from "../lib/backend";
-import { hotkeyName } from "../lib/format";
 import { useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
-import { Button, KeyCap, Mark, Modal, useAction } from "../components/ui";
+import { Button, Keys, Mark, Modal, useAction } from "../components/ui";
+import { HotkeyField } from "../components/HotkeyField";
 import { MicrophonePicker } from "./Home";
+import { CloudVoices, VoiceSource } from "../components/Cloud";
 import { diskSize, type Library, type Model } from "../components/ModelLibrary";
 
 const steps = ["Microphone", "Speech model", "First words"] as const;
@@ -32,7 +33,7 @@ export function Onboarding() {
       open={open}
       onClose={() => setOpen(false)}
       title="Welcome to VoicePrompt"
-      description="Speak anywhere on Windows and get text. Three quick steps, all on this computer."
+      description="Speak anywhere on Windows and get text. Three quick steps."
       className="setup"
     >
       <SetupSteps close={() => setOpen(false)} />
@@ -50,6 +51,7 @@ function SetupSteps({ close }: { close: () => void }) {
     status = useRuntime("status"),
     error = useRuntime("error"),
     detail = useRuntime("detail");
+  const [source, setSource] = useState(settings.speech_source);
   const [checked, setChecked] = useState(false);
   const [before] = useState(latest);
   const [models, setModels] = useState<Model[]>([]);
@@ -125,14 +127,16 @@ function SetupSteps({ close }: { close: () => void }) {
         )}
         {step === 1 && (
           <>
-            <h3>Choose the model that listens</h3>
-            <p>It downloads once and then works offline.</p>
-            <ul className="setup-models">
+            <h3>Who turns your voice into text?</h3>
+            <VoiceSource value={source} onChange={setSource} />
+            {source === "cloud" && <CloudVoices short />}
+            <ul className="setup-models" hidden={source === "cloud"}>
               {models.map((item) => {
                 const downloading =
                   operation?.id === item.id &&
                   operation.state === "downloading";
-                const chosen = item.selected && ready;
+                const chosen =
+                  item.selected && ready && settings.speech_source === "local";
                 return (
                   <li key={item.id}>
                     <div>
@@ -188,15 +192,17 @@ function SetupSteps({ close }: { close: () => void }) {
                 {working ? detail : error ? message : operation?.error}
               </p>
             )}
-            <Button
-              tone="ghost"
-              onClick={() => {
-                close();
-                useApp.setState({ page: "Settings", settingsTab: "Models" });
-              }}
-            >
-              See every model
-            </Button>
+            {source === "local" && (
+              <Button
+                tone="ghost"
+                onClick={() => {
+                  close();
+                  useApp.setState({ page: "Settings", settingsTab: "Models" });
+                }}
+              >
+                See every model
+              </Button>
+            )}
           </>
         )}
         {step === 2 && (
@@ -204,9 +210,7 @@ function SetupSteps({ close }: { close: () => void }) {
             <h3>Say something</h3>
             <p>
               {settings.recording_mode === "ptt" ? "Hold " : "Press "}
-              <KeyCap down={status === "recording"}>
-                {hotkeyName(settings.hotkey)}
-              </KeyCap>
+              <Keys keys={settings.hotkey} down={status === "recording"} />
               {settings.recording_mode === "ptt"
                 ? ", say a sentence, then let go."
                 : ", say a sentence, then press it again."}
@@ -230,6 +234,11 @@ function SetupSteps({ close }: { close: () => void }) {
             <p className="muted">
               In other apps the text goes straight to your cursor.
             </p>
+            <HotkeyField
+              role="hotkey"
+              label="Rather use another key?"
+              value={settings.hotkey}
+            />
           </>
         )}
       </div>

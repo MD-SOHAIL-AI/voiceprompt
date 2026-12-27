@@ -9,6 +9,8 @@ export interface Preferences {
   /** The floating window can wear a theme of its own. */
   islandTheme: ThemeId | "same";
   motion: "full" | "calm";
+  /** How much is made of a good moment. */
+  wins: "full" | "soft" | "off";
   islandEnabled: boolean;
   islandPinned: boolean;
   islandTransparency: number;
@@ -20,6 +22,7 @@ export const defaultPreferences: Preferences = {
   dayTheme: "metro",
   islandTheme: "same",
   motion: "full",
+  wins: "full",
   islandEnabled: true,
   islandPinned: false,
   islandTransparency: 0,
@@ -69,6 +72,7 @@ export function parsePreferences(value: unknown): Preferences {
     followWindows: flag("followWindows", false),
     islandTheme: isTheme(p.islandTheme) ? p.islandTheme : "same",
     motion: p.motion === "calm" ? "calm" : "full",
+    wins: p.wins === "soft" || p.wins === "off" ? p.wins : "full",
   };
 }
 

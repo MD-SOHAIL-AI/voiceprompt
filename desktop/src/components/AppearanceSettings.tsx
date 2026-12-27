@@ -1,4 +1,5 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { Lock } from "lucide-react";
 import {
   themeStyle,
   updatePreferences,
@@ -6,6 +7,9 @@ import {
 } from "../lib/preferences";
 import type { Preferences } from "../lib/preferences-model";
 import { pillStills, stills } from "../lib/stills";
+import { native, request } from "../lib/backend";
+import { notify } from "../store";
+import type { Reward, Summary } from "../lib/voiceprint";
 import { themeGroups, themeList, themes, type ThemeId } from "../themes";
 import { Toggle } from "./ui";
 
@@ -17,7 +21,24 @@ function chosen(p: Preferences, target: Target): ThemeId | "same" {
   return target === "day" ? p.dayTheme : p.theme;
 }
 
+/** What the engine says about earned themes. Empty until it has answered. */
+function useRewards() {
+  const [rewards, setRewards] = useState<Reward[]>([]);
+  useEffect(() => {
+    void request<Summary>("stats.summary")
+      .then((summary) => setRewards(summary.rewards ?? []))
+      .catch(() => undefined);
+  }, []);
+  return rewards;
+}
+
+const goalText = ({ kind, goal }: Pick<Reward, "kind" | "goal">) =>
+  kind === "words"
+    ? `${goal.toLocaleString()} words spoken`
+    : `${goal} days in a row`;
+
 export function AppearanceSettings() {
+  const rewards = useRewards();
   const preferences = usePreferences();
   const { followWindows, islandTheme } = preferences;
   const targets: { id: Target; name: string }[] = [
@@ -105,31 +126,58 @@ export function AppearanceSettings() {
               <legend className="sr-only">
                 {target === "island" ? "Floating window theme" : "App theme"}
               </legend>
-              {shown.map((theme) => (
-                <label className="theme-card" key={theme.id}>
-                  <input
-                    type="radio"
-                    name="theme"
-                    value={theme.id}
-                    checked={current === theme.id}
-                    onClick={(event) => pick(theme.id, event)}
-                    onChange={() => undefined}
-                  />
-                  <span className="theme-picture" style={themeStyle(theme.id)}>
-                    {target === "island" ? (
-                      <PillSample id={theme.id} />
-                    ) : (
-                      <img
-                        src={stills[theme.id]}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                      />
+              {shown.map((theme) => {
+                const reward = rewards.find(({ theme: id }) => id === theme.id);
+                // A theme already in use is never taken away.
+                const locked =
+                  !!theme.earned && !reward?.won && current !== theme.id;
+                return (
+                  <label
+                    className="theme-card"
+                    key={theme.id}
+                    data-locked={locked || undefined}
+                  >
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={theme.id}
+                      checked={current === theme.id}
+                      disabled={locked}
+                      onClick={(event) => pick(theme.id, event)}
+                      onChange={() => undefined}
+                    />
+                    <span
+                      className="theme-picture"
+                      style={themeStyle(theme.id)}
+                    >
+                      {target === "island" ? (
+                        <PillSample id={theme.id} />
+                      ) : (
+                        <img
+                          src={stills[theme.id]}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      )}
+                    </span>
+                    <span className="theme-name">
+                      {theme.name}
+                      {locked && <Lock size={13} aria-label="Not earned yet" />}
+                    </span>
+                    {locked && (
+                      <span className="theme-goal">
+                        <small>{goalText(theme.earned!)}</small>
+                        <progress
+                          max={theme.earned!.goal}
+                          value={reward?.have ?? 0}
+                          aria-label={`${theme.name} progress`}
+                        />
+                      </span>
                     )}
-                  </span>
-                  <span className="theme-name">{theme.name}</span>
-                </label>
-              ))}
+                  </label>
+                );
+              })}
             </fieldset>
           </>
         )}
@@ -143,6 +191,7 @@ export function AppearanceSettings() {
           }}
         />
       </section>
+      <ContentsSize />
       <section className="settings-section">
         <h2>Motion</h2>
         <Toggle
@@ -151,9 +200,90 @@ export function AppearanceSettings() {
           checked={preferences.motion === "full"}
           onChange={(on) => updatePreferences({ motion: on ? "full" : "calm" })}
         />
+        <div className="wins">
+          <span id="wins-label">Good moments</span>
+          <div
+            className="segments"
+            role="radiogroup"
+            aria-labelledby="wins-label"
+          >
+            {(
+              [
+                ["full", "Celebrate"],
+                ["soft", "Just say it"],
+                ["off", "Leave them out"],
+              ] as const
+            ).map(([id, name]) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="wins"
+                  checked={preferences.wins === id}
+                  onChange={() => updatePreferences({ wins: id })}
+                />
+                <span>{name}</span>
+              </label>
+            ))}
+          </div>
+          <small>
+            Time saved after a dictation, records and new themes. All of it is
+            counted on this computer.
+          </small>
+        </div>
       </section>
       <FloatingWindow />
     </div>
+  );
+}
+
+const sizes = [
+  [0.85, "Small"],
+  [1, "Normal"],
+  [1.15, "Large"],
+  [1.3, "Larger"],
+] as const;
+
+/** How large the words and buttons are. The shell draws them, so it keeps it. */
+function ContentsSize() {
+  const [size, setSize] = useState(1);
+  useEffect(() => {
+    void native("contents_size")
+      .then((kept) => typeof kept === "number" && setSize(kept))
+      .catch(() => undefined);
+  }, []);
+  const choose = (next: number) => {
+    setSize(next);
+    void native("contents_size", { size: next }).catch((error) =>
+      notify(String(error)),
+    );
+  };
+  return (
+    <section className="settings-section">
+      <h2 id="size-title">Size</h2>
+      <div className="wins">
+        <div
+          className="segments"
+          role="radiogroup"
+          aria-labelledby="size-title"
+        >
+          {sizes.map(([value, name]) => (
+            <label key={name}>
+              <input
+                type="radio"
+                name="contents-size"
+                checked={Math.abs(size - value) < 0.01}
+                onChange={() => choose(value)}
+              />
+              <span>{name}</span>
+            </label>
+          ))}
+        </div>
+        <small>
+          Words and buttons in this window. In a small window they still shrink
+          to fit.
+        </small>
+      </div>
+    </section>
   );
 }
 

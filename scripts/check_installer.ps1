@@ -29,11 +29,11 @@ $installedExe = Join-Path $target 'VoicePrompt.exe'
 $report = [ordered]@{ install = $false; reinstall = $false; workers = $false; live_uninstall = $false; runtime_startup_removed = $false; legacy_startup_removed = $false; unrelated_startup_preserved = $false; portable_preserved = $false; shortcuts_removed = $false; data_preserved = $false; uninstall = $false; startup_preserved = $false }
 if ($BaselineInstaller) {
     $BaselineInstaller = (Resolve-Path -LiteralPath $BaselineInstaller).Path
-    if ((Get-FileHash -LiteralPath $BaselineInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd3761cf537f923c1a09e062a885d5ae6d5c272a92df4d88d5231652a45d6917f') {
-        throw 'The previous-stable installer does not match the reviewed 0.8.0 artifact.'
+    if ((Get-FileHash -LiteralPath $BaselineInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'be6b4e067aab352420ba18089d398c0fda2b7c23098b08584d485d2cb17900e4') {
+        throw 'The previous-stable installer does not match the reviewed 2.1.0 artifact.'
     }
-    $report.upgrade_from_0_8_0 = $false
-    $report.binary_rollback_to_0_8_0 = $false
+    $report.upgrade_from_2_1_0 = $false
+    $report.binary_rollback_to_2_1_0 = $false
 }
 $dataDirectory = Join-Path $env:LOCALAPPDATA 'VoicePrompt'
 New-Item -ItemType Directory -Force -Path $dataDirectory | Out-Null
@@ -90,7 +90,7 @@ try {
         $startupTask = if ($scenario -eq 'installer-startup') { 'startup' } else { '!startup' }
         if ($BaselineInstaller -and $scenario -eq 'installer-startup') {
             $baseline = Start-Process -FilePath $BaselineInstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=!startup') -WindowStyle Hidden -Wait -PassThru
-            if ($baseline.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '0.8.0') { throw 'Previous stable installation failed' }
+            if ($baseline.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.0') { throw 'Previous stable installation failed' }
         }
         foreach ($pass in 1,2) {
             $process = Start-Process -FilePath $installerPath -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),('/MERGETASKS=desktopicon,' + $startupTask)) -WindowStyle Hidden -Wait -PassThru
@@ -105,10 +105,10 @@ try {
         if ($BaselineInstaller -and $scenario -eq 'installer-startup') {
             $candidateHash = (Get-FileHash -LiteralPath $installedExe).Hash
             if ($candidateHash -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot 'dist\VoicePrompt\VoicePrompt.exe')).Hash) { throw 'Upgrade did not install the verified candidate shell' }
-            $report.upgrade_from_0_8_0 = $true
+            $report.upgrade_from_2_1_0 = $true
             $rollback = Start-Process -FilePath $BaselineInstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=!startup') -WindowStyle Hidden -Wait -PassThru
-            if ($rollback.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '0.8.0') { throw 'Binary rollback failed' }
-            $report.binary_rollback_to_0_8_0 = $true
+            if ($rollback.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.0') { throw 'Binary rollback failed' }
+            $report.binary_rollback_to_2_1_0 = $true
             $restore = Start-Process -FilePath $installerPath -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=desktopicon,startup') -WindowStyle Hidden -Wait -PassThru
             if ($restore.ExitCode -ne 0 -or (Get-FileHash -LiteralPath $installedExe).Hash -ne $candidateHash) { throw 'Candidate restoration after rollback failed' }
         }
@@ -125,7 +125,7 @@ try {
         Set-ItemProperty -LiteralPath $runKey -Name 'Voice Prompt' -Value '"C:\UnrelatedApp\Other.exe"'
         $smoke = Start-LiveSmoke $installedExe ('installed-' + $scenario)
         $checks = $smoke.Checks
-        $report.workers = @($checks.workers.PSObject.Properties).Count -eq 5 -and $checks.rnnoise
+        $report.workers = @($checks.workers.PSObject.Properties).Count -eq 6 -and $checks.rnnoise
         if (-not $report.workers -or @(Get-InstalledProcesses).Count -lt 2) { throw 'Live app and speech worker were not verified' }
         Invoke-Uninstaller ('uninstall-' + $scenario)
         if (-not $smoke.Process.WaitForExit(10000)) { throw 'App did not exit during uninstall' }

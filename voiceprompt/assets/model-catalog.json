@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 2,
+  "version": 3,
   "models": [
     {
       "id": "whisper-tiny-en",
@@ -265,6 +265,30 @@
       "min_app": "0.8.0",
       "ram_mb": null,
       "performance": "Fewest errors in our Indian English lecture test"
+    },
+    {
+      "id": "parakeet-110m-q8",
+      "name": "Parakeet 110M",
+      "engine": "compact",
+      "variant": "",
+      "revision": "1c3f0d5378fdd358905cc410a93ed9e64f52d170",
+      "repo": "handy-computer/parakeet-tdt_ctc-110m-gguf",
+      "languages": [
+        "en"
+      ],
+      "license": "CC-BY-4.0",
+      "source": "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf",
+      "files": [
+        {
+          "name": "parakeet-tdt_ctc-110m-Q8_0.gguf",
+          "url": "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf/resolve/1c3f0d5378fdd358905cc410a93ed9e64f52d170/parakeet-tdt_ctc-110m-Q8_0.gguf",
+          "size": 135373280,
+          "sha256": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296"
+        }
+      ],
+      "min_app": "2.0.1",
+      "ram_mb": null,
+      "performance": "The lightest and fastest we tested, with more errors than Cohere Nano"
     },
     {
       "id": "moonshine-tiny",

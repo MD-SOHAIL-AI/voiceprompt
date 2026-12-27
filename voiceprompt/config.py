@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -9,6 +10,9 @@ from typing import Any
 
 from platformdirs import user_config_dir
 
+from voiceprompt import keys
+from voiceprompt.cloud import LANGUAGES, PROVIDERS, allowed
+from voiceprompt.sounds import PACKS
 from voiceprompt.writing import APP_KINDS, load_snippets, load_styles, validate_snippets, validate_styles
 
 
@@ -26,8 +30,8 @@ UNSAFE_LEGACY_REPLACEMENTS = {
 }
 
 BALANCED_MODEL = "Systran/faster-distil-whisper-small.en"
-BACKENDS = ("whisper", "nemotron", "cohere", "parakeet", "moonshine")
-ENGLISH_BACKENDS = frozenset({"nemotron", "cohere", "parakeet", "moonshine"})
+BACKENDS = ("whisper", "nemotron", "cohere", "compact", "parakeet", "moonshine")
+ENGLISH_BACKENDS = frozenset(BACKENDS) - {"whisper"}
 IDLE_UNLOAD_MINUTES = (0, 5, 15, 30, 60)  # 0 keeps the model loaded.
 
 
@@ -44,6 +48,9 @@ class Settings:
     capture_mode: str = "auto"
     noise_suppression: bool = False
     hotkey: str = "right_ctrl"
+    # Off until the person chooses a key. Older versions ignore these two as well.
+    repaste_hotkey: str = ""
+    undo_hotkey: str = ""
     model: str = "base.en"
     language: str = "en"
     device: str = "cpu"
@@ -61,12 +68,33 @@ class Settings:
     max_history: int = 50
     recording_mode: str = "ptt"
     sound_feedback: bool = True
+    sound_pack: str = PACKS[0]
+    win_sounds: bool = True  # When the words land. Follows sound_feedback.
     pill_position_x: int = -1
     pill_position_y: int = -1
     replacements: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_REPLACEMENTS))
     # Older versions ignore these two, so settings stay readable after a step back.
     snippets: dict[str, str] = field(default_factory=dict)
     writing_styles: dict[str, str] = field(default_factory=lambda: dict.fromkeys(APP_KINDS, "as_said"))
+    # Speech recognition by a cloud service. Off until the person chooses one and
+    # agrees to send recordings there. The keys themselves are never in here.
+    speech_source: str = "local"
+    cloud_provider: str = "deepgram"
+    cloud_language: str = "en"
+    tanglish_style: str = "latin"
+    azure_resource: str = ""
+    cloud_agreed: dict[str, bool] = field(default_factory=dict)
+    cloud_models: dict[str, str] = field(default_factory=dict)
+    cloud_limits: dict[str, int] = field(default_factory=dict)
+    # Prompt mode and editing by voice send text to Gemini. Both are off at first.
+    prompt_mode: bool = False
+    prompt_hotkey: str = ""
+    edit_hotkey: str = ""
+
+    @property
+    def spoken_language(self) -> str:
+        """The language that text rules may count on."""
+        return self.language if self.speech_source == "local" else self.cloud_language
 
 
 def config_dir() -> Path:
@@ -131,9 +159,16 @@ def load_settings(path: Path | None = None, *, migration_backup=True) -> Setting
     settings.onboarding_completed = data.get("onboarding_completed", True) is True
     if not isinstance(settings.sound_feedback, bool):
         settings.sound_feedback = True
+    if settings.sound_pack not in PACKS:
+        settings.sound_pack = PACKS[0]
     settings.config_version = 8
-    if settings.hotkey not in {"right_ctrl", "left_ctrl", "right_alt", "left_alt", "f8", "f9"}:
-        settings.hotkey = "right_ctrl"
+    if keys.objection("hotkey", settings.hotkey, {}):
+        settings.hotkey = keys.DEFAULT
+    for role in list(keys.ROLES)[1:]:
+        chosen = {name: getattr(settings, name) for name in keys.ROLES}
+        if chosen[role] and keys.objection(role, chosen[role], chosen):
+            setattr(settings, role, "")
+    load_cloud(settings)
     if settings.recording_mode not in {"ptt", "toggle"}:
         settings.recording_mode = "ptt"
     try:
@@ -208,6 +243,46 @@ def save_settings(settings: Settings) -> None:
     temporary.replace(path)
 
 
+def cloud_problem(settings: Settings) -> str:
+    """What is wrong with the choices for cloud speech, or an empty string."""
+    if settings.cloud_provider not in PROVIDERS or settings.cloud_language not in LANGUAGES or settings.tanglish_style not in {"latin", "tamil"}:
+        return "Choose a supported cloud provider and language."
+    if not isinstance(settings.cloud_agreed, dict) or any(name not in {*PROVIDERS, "prompts"} or type(value) is not bool for name, value in settings.cloud_agreed.items()):
+        return "Choose a supported cloud provider."
+    if not isinstance(settings.cloud_models, dict) or any(name not in {*PROVIDERS, "prompts"} or not isinstance(value, str) or not re.fullmatch(r"[\w.:/-]{1,80}", value)
+                                                          for name, value in settings.cloud_models.items()):
+        return "A model name has letters, numbers, dots and dashes."
+    units = {f"{name}:{unit}" for name in PROVIDERS for unit in ("requests", "tokens", "seconds")}
+    if not isinstance(settings.cloud_limits, dict) or any(name not in units or type(value) is not int or not 0 < value <= 10**9 for name, value in settings.cloud_limits.items()):
+        return "A daily limit is a whole number above zero."
+    if settings.speech_source not in {"local", "cloud"}:
+        return "Choose where speech is recognized."
+    if settings.speech_source == "cloud":
+        if not settings.cloud_agreed.get(settings.cloud_provider):
+            return f"Agree to send recordings to {PROVIDERS[settings.cloud_provider].name} first."
+        if not allowed(settings.cloud_provider, settings.cloud_language):
+            return f"{PROVIDERS[settings.cloud_provider].name} can't write this language. Choose another provider."
+    if settings.prompt_mode and not settings.cloud_agreed.get("prompts"):
+        return "Agree to send text to Google first."
+    return ""
+
+
+def load_cloud(settings: Settings) -> None:
+    """Keep what is usable. Anything unclear goes back to the local model."""
+    usual = Settings()
+    for name in ("cloud_agreed", "cloud_models", "cloud_limits"):
+        kept = {}
+        for key, value in (getattr(settings, name).items() if isinstance(getattr(settings, name), dict) else ()):
+            if not cloud_problem(replace(usual, **{name: {key: value}})):
+                kept[key] = value
+        setattr(settings, name, kept)
+    for name in ("cloud_provider", "cloud_language", "tanglish_style"):
+        if cloud_problem(replace(usual, **{name: getattr(settings, name)})):
+            setattr(settings, name, getattr(usual, name))
+    if cloud_problem(settings):
+        settings.speech_source, settings.prompt_mode = "local", settings.prompt_mode and bool(settings.cloud_agreed.get("prompts"))
+
+
 def validate_settings(settings: Settings, updates: dict) -> Settings:
     if not isinstance(updates, dict) or set(updates) - set(asdict(Settings())):
         raise ValueError("Unsupported setting.")
@@ -222,14 +297,18 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
             raise ValueError(f"Invalid value for {name}.")
     choices = {
         "backend": set(BACKENDS),
-        "hotkey": {"right_ctrl", "left_ctrl", "right_alt", "left_alt", "f8", "f9"},
         "capture_mode": {"auto", "wasapi", "mme"}, "recording_mode": {"ptt", "toggle"},
-        "nemotron_device": {"cpu", "vulkan"}, "streaming_model": {"tiny", "small"},
+        "sound_pack": set(PACKS), "nemotron_device": {"cpu", "vulkan"}, "streaming_model": {"tiny", "small"},
         "device": {"cpu", "cuda", "auto"}, "compute_type": {"int8", "float16", "float32", "int8_float16", "auto"},
     }
     for name, allowed in choices.items():
         if getattr(result, name) not in allowed:
             raise ValueError(f"Choose a supported {name.replace('_', ' ')}.")
+    chosen = {role: getattr(result, role) for role in keys.ROLES}
+    for role, name in chosen.items():
+        problem = keys.objection(role, name, chosen) if name or role == "hotkey" else ""
+        if problem:
+            raise ValueError(problem)
     if type(result.idle_unload_minutes) is not int or result.idle_unload_minutes not in IDLE_UNLOAD_MINUTES:
         raise ValueError("Choose a supported time for freeing model memory.")
     for name, low, high in (("config_version", 8, 8), ("cpu_threads", 1, 12), ("beam_size", 1, 10),
@@ -241,6 +320,9 @@ def validate_settings(settings: Settings, updates: dict) -> Settings:
         raise ValueError("Use at most 500 dictionary entries.")
     if any(not isinstance(k, str) or not isinstance(v, str) or not k.strip() or not v.strip() or max(len(k), len(v)) > 240 for k, v in result.replacements.items()):
         raise ValueError("Dictionary entries need a source and replacement of at most 240 characters.")
+    problem = cloud_problem(result)
+    if problem:
+        raise ValueError(problem)
     validate_snippets(result.snippets)
     validate_styles(result.writing_styles)
     if len(json.dumps(asdict(result), ensure_ascii=False).encode("utf-8")) > 128000:
@@ -253,6 +335,8 @@ def legacy_model_id(settings):
         return 'nemotron-q8'
     if settings.backend == 'cohere':
         return 'cohere-nano-q4'
+    if settings.backend == 'compact':
+        return 'parakeet-110m-q8'
     if settings.backend == 'parakeet':
         return 'parakeet-v2-int8'
     if settings.backend == 'moonshine':

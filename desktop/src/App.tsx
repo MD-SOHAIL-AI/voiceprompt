@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
+  AudioWaveform,
   History,
   House,
   Minus,
@@ -16,20 +17,24 @@ import { useApp } from "./store";
 import { timerPages, type Page } from "./types";
 import { Button, Mark, Modal, useAction } from "./components/ui";
 import { Scene } from "./components/Scene";
+import { Celebration } from "./components/Win";
 import { DeckBody } from "./components/DeckBody";
 import { HomePage } from "./pages/Home";
 import { Onboarding } from "./pages/Onboarding";
 import { HistoryPage } from "./pages/History";
 import { TasksPage, FocusPage, AlarmsPage } from "./pages/Planner";
+import { VoiceprintPage } from "./pages/Voiceprint";
 import { ContestsPage } from "./pages/Contests";
 import { SettingsPage } from "./pages/Settings";
 import { NotificationList } from "./components/Notifications";
 import { UpdateShortcut } from "./components/Updates";
 import { useUpdateConnection } from "./lib/updates";
+import { useRest } from "./lib/rest";
 
 const views: Record<Page, () => React.ReactNode> = {
   Dictation: HomePage,
   History: HistoryPage,
+  Voiceprint: VoiceprintPage,
   Tasks: TasksPage,
   "Focus timer": FocusPage,
   Alarms: AlarmsPage,
@@ -39,6 +44,7 @@ const views: Record<Page, () => React.ReactNode> = {
 const places = [
   { name: "Home", Icon: House, pages: ["Dictation"] },
   { name: "History", Icon: History, pages: ["History"] },
+  { name: "Voiceprint", Icon: AudioWaveform, pages: ["Voiceprint"] },
   { name: "Timers", Icon: Timer, pages: timerPages },
   { name: "Settings", Icon: SettingsIcon, pages: ["Settings"] },
 ] as const satisfies {
@@ -64,6 +70,7 @@ const previewVoice = [
 export default function App() {
   useBackend();
   useUpdateConnection();
+  useRest();
   const page = useApp((s) => s.page),
     ready = useApp((s) => !!s.data);
   const error = useApp((s) => s.error),
@@ -81,7 +88,7 @@ export default function App() {
         : "rest",
   );
   useEffect(() => {
-    document.getElementById("main-content")?.scrollTo({ top: 0 });
+    document.querySelector("#main-content > .page")?.scrollTo({ top: 0 });
     if ((timerPages as readonly Page[]).includes(page)) lastTimer = page;
   }, [page]);
   // "Open history", said to VoicePrompt itself.
@@ -184,6 +191,7 @@ export default function App() {
         />
       )}
       <Navigation />
+      {ready && <Celebration />}
       {ready && <Onboarding />}
       {toast && (
         <div className="toast" role="status">

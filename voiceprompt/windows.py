@@ -118,15 +118,48 @@ def window_application(handle) -> dict:
         return unknown
 
 
+def is_terminal(handle) -> bool:
+    """Undo means something else in a terminal, such as pausing a program."""
+    if sys.platform != "win32" or not handle:
+        return False
+    from ctypes import wintypes
+    user = ctypes.WinDLL("user32")
+    user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    kind = ctypes.create_unicode_buffer(256)
+    user.GetClassNameW(handle, kind, 256)
+    return kind.value in {"ConsoleWindowClass", "PseudoConsoleWindow", "CASCADIA_HOSTING_WINDOW_CLASS",
+                          "org.wezfurlong.wezterm", "mintty"} or window_application(handle)["name"] in {
+                              "Terminal", "Command Prompt", "PowerShell", "WezTerm", "Alacritty", "Git Bash"}
+
+
 def modifiers_down():
     if sys.platform != "win32":
         return False
     return any(ctypes.windll.user32.GetAsyncKeyState(key) & 0x8000 for key in (0x10, 0x11, 0x12, 0x5B, 0x5C))
 
 
-def key_down(hotkey):
-    keys = {"right_ctrl": 0xA3, "left_ctrl": 0xA2, "right_alt": 0xA5, "left_alt": 0xA4, "f8": 0x77, "f9": 0x78}
-    return bool(ctypes.windll.user32.GetAsyncKeyState(keys[hotkey]) & 0x8000) if sys.platform == "win32" else False
+def key_down(code):
+    return bool(ctypes.windll.user32.GetAsyncKeyState(code) & 0x8000) if sys.platform == "win32" else False
+
+
+def clicked():
+    """Whether a mouse button is down, or went down since the last question."""
+    if sys.platform != "win32":
+        return False
+    return any([ctypes.windll.user32.GetAsyncKeyState(button) & 0x8001 for button in (1, 2, 4)])
+
+
+def desktop_available():
+    """False on the lock screen and behind an administrator prompt."""
+    if sys.platform != "win32":
+        return True
+    library = ctypes.windll.user32
+    library.OpenInputDesktop.restype = ctypes.c_void_p
+    library.CloseDesktop.argtypes = [ctypes.c_void_p]
+    desktop = library.OpenInputDesktop(0, False, 0x0100)  # Permission to switch to it.
+    if desktop:
+        library.CloseDesktop(desktop)
+    return bool(desktop)
 
 
 def restore_destination(handle):
@@ -143,8 +176,26 @@ def restore_destination(handle):
 
 
 def paste_shortcut():
-    """Inject Ctrl+V with the pointer-sized Win32 INPUT layout."""
+    _press((0xA2, 0x56), "Windows could not paste into this application. Your text is available to Copy in VoicePrompt.")
+
+
+def copy_shortcut():
+    _press((0xA2, 0x43), "Windows could not copy from this application.")
+
+
+def undo_shortcut():
+    _press((0xA2, 0x5A), "Windows could not send Undo to this application.")
+
+
+def quiet_menus():
+    """An unused key while Alt or Win is held, so that letting go opens no menu."""
+    _press((0xE8,), "")
+
+
+def _press(codes, problem):
+    """Press keys together and let go, with the pointer-sized Win32 INPUT layout."""
     from ctypes import wintypes
+    from voiceprompt.hotkeys import OWN_INPUT
     class KeyboardInput(ctypes.Structure):
         _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("flags", wintypes.DWORD),
                     ("time", wintypes.DWORD), ("extra", ctypes.c_size_t)]
@@ -156,10 +207,11 @@ def paste_shortcut():
     class Input(ctypes.Structure):
         _anonymous_ = ("payload",)
         _fields_ = [("type", wintypes.DWORD), ("payload", InputUnion)]
-    inputs = (Input * 4)(*[Input(1, InputUnion(keyboard=KeyboardInput(key, 0, flags, 0, 0)))
-                          for key, flags in ((0xA2, 0), (0x56, 0), (0x56, 2), (0xA2, 2))])
+    steps = [(code, 0) for code in codes] + [(code, 2) for code in reversed(codes)]
+    inputs = (Input * len(steps))(*[Input(1, InputUnion(keyboard=KeyboardInput(code, 0, flags, 0, OWN_INPUT)))
+                                   for code, flags in steps])
     library = ctypes.WinDLL("user32", use_last_error=True)
     library.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(Input), ctypes.c_int]
     library.SendInput.restype = wintypes.UINT
-    if library.SendInput(4, inputs, ctypes.sizeof(Input)) != 4:
-        raise RuntimeError("Windows could not paste into this application. Your text is available to Copy in VoicePrompt.")
+    if library.SendInput(len(steps), inputs, ctypes.sizeof(Input)) != len(steps) and problem:
+        raise RuntimeError(problem)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneModule } from "../scenes/types";
 import { SceneRunner, type Place, type Voice } from "../scenes/runner";
-import { useMotion } from "../lib/preferences";
+import { useMotion, usePreferences } from "../lib/preferences";
 import { stills } from "../lib/stills";
 import { useApp } from "../store";
 import type { ThemeId } from "../themes";
@@ -49,10 +49,11 @@ export function Scene({
       const next = new SceneRunner(canvas.current, scene, {
         pill,
         motion,
+        pillShown: () => usePreferences.getState().islandEnabled,
         readings: () => state.current.sample ?? useApp.getState().meter,
         onLost: () => {
           // Graphics drivers restart. Start again, but not for ever.
-          if (attempt < 3)
+          if (attempt % 4 < 3)
             retry = setTimeout(() => setAttempt(attempt + 1), 800);
         },
       });
@@ -71,6 +72,21 @@ export function Scene({
   useEffect(() => {
     runner.current?.show(place, voice);
   }, [place, voice]);
+  // The still picture stands in for graphics that did not come back. Coming
+  // back to the window is a good time to try again.
+  useEffect(() => {
+    if (ready) return;
+    const again = () => {
+      if (!document.hidden && runner.current && !runner.current.working)
+        setAttempt((n) => n + (4 - (n % 4)));
+    };
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [ready]);
   return (
     <div
       className={`scene ${pill ? "for-pill" : ""} ${ready ? "ready" : ""}`}

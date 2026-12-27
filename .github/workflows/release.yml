@@ -68,7 +68,8 @@ jobs:
           python scripts/check_engine_bridge.py --engine dist/VoicePrompt/engine/VoicePromptEngine.exe
           if ($LASTEXITCODE -ne 0) { throw 'Packaged engine verification failed.' }
           ./scripts/check_native.ps1 -Python python
-          ./scripts/check_installer.ps1 -Installer "release/VoicePrompt-Setup-$($env:GITHUB_REF_NAME.Substring(1))-x64.exe" -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-0.8.0-x64.exe
+          ./scripts/check_restore.ps1 -Python python
+          ./scripts/check_installer.ps1 -Installer "release/VoicePrompt-Setup-$($env:GITHUB_REF_NAME.Substring(1))-x64.exe" -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.0-x64.exe
           python scripts/release_updates.py verify --metadata release/latest.json --installer "release/VoicePrompt-Setup-$($env:GITHUB_REF_NAME.Substring(1))-x64.exe" --native-exe dist/VoicePrompt/VoicePrompt.exe
           if ($LASTEXITCODE -ne 0) { throw 'Final update verification failed.' }
       - uses: actions/upload-artifact@v4
@@ -119,9 +120,12 @@ jobs:
           $installer = "verified/release/VoicePrompt-Setup-$version-x64.exe"
           $metadata = 'verified/release/latest.json'
           $native = 'verified/dist/VoicePrompt/VoicePrompt.exe'
+          # The notes' own heading, so the page can say 2.0 for 2.0.1.
+          $title = (Get-Content "docs/release-notes-$version.md" -TotalCount 1).TrimStart('# ')
+          if ($title -notmatch '^VoicePrompt \d') { throw 'Release notes need a title.' }
           python scripts/release_updates.py verify --metadata $metadata --installer $installer --native-exe $native
           if ($LASTEXITCODE -ne 0) { throw 'Transferred artifact signature verification failed.' }
-          gh release create $env:GITHUB_REF_NAME $installer "$installer.sha256" "$installer.signing.json" "$installer.update-signing.json" $metadata --repo $env:GITHUB_REPOSITORY --draft --verify-tag --title "VoicePrompt $version" --notes-file "docs/release-notes-$version.md"
+          gh release create $env:GITHUB_REF_NAME $installer "$installer.sha256" "$installer.signing.json" "$installer.update-signing.json" $metadata --repo $env:GITHUB_REPOSITORY --draft --verify-tag --title $title --notes-file "docs/release-notes-$version.md"
           if ($LASTEXITCODE -ne 0) { throw 'Draft upload failed. Nothing was published.' }
           python scripts/verify_release_assets.py --tag $env:GITHUB_REF_NAME --installer $installer --metadata $metadata --native-exe $native
           if ($LASTEXITCODE -ne 0) { throw 'Hosted verification failed; the release remains a draft.' }

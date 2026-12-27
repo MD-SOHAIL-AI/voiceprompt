@@ -39,6 +39,8 @@ interface CatalogStatus {
   last_checked: number;
   message: string;
 }
+/** Engines that can keep their weights on the graphics card. */
+const onGraphics = new Set(["nemotron", "cohere", "compact"]);
 export const diskSize = (bytes: number) =>
   bytes < 1024 ** 3
     ? `${(bytes / 1024 ** 2).toFixed(0)} MB`
@@ -48,6 +50,7 @@ export function ModelLibrary() {
   const working = useApp((s) => s.runtime?.working ?? false);
   const preparing = useApp((s) => s.runtime?.status === "loading model");
   const selected = useApp((s) => s.settings?.selected_model_id);
+  const cloud = useApp((s) => s.settings?.speech_source === "cloud");
   const graphics = useApp((s) => s.settings?.nemotron_device === "vulkan");
   const [library, setLibrary] = useState<Library | null>(null);
   const [catalog, setCatalog] = useState<CatalogStatus | null>(null);
@@ -108,16 +111,13 @@ export function ModelLibrary() {
     );
   const usage = (model: Model) => model.measurement?.peakRamMb ?? model.ram_mb;
   return (
-    <section
-      className="settings-section model-library"
-      aria-labelledby="model-library-title"
-    >
+    <section className="local-models" aria-labelledby="model-library-title">
       <div className="section-actions">
         <div>
-          <h2 id="model-library-title">Speech models</h2>
+          <h3 id="model-library-title">Speech models</h3>
           <p className="muted">
-            Everything runs on this computer. Delete the ones you don't use to
-            get disk space back.
+            They run on this computer and nothing leaves it. Delete the ones you
+            don't use to get disk space back.
           </p>
         </div>
         <Button
@@ -143,7 +143,7 @@ export function ModelLibrary() {
           Installed
         </button>
       </div>
-      {selected === "none" && (
+      {selected === "none" && !cloud && (
         <p className="notice warning" role="status">
           No model selected. Download one, then choose Use model.
         </p>
@@ -195,10 +195,15 @@ export function ModelLibrary() {
           const ram = usage(model),
             current = operation?.id === model.id;
           return (
-            <li key={model.id} className={model.selected ? "in-use" : ""}>
+            <li
+              key={model.id}
+              className={model.selected && !cloud ? "in-use" : ""}
+            >
               <div className="model-description">
                 <strong>{model.name}</strong>
-                {model.selected && <span className="tag">In use</span>}
+                {model.selected && !cloud && (
+                  <span className="tag">In use</span>
+                )}
                 <p>
                   {model.languages.join(", ") === "en"
                     ? "English"
@@ -256,13 +261,13 @@ export function ModelLibrary() {
                   <dt>{model.measurement?.peakRamMb ? "RAM here" : "RAM"}</dt>
                   <dd
                     title={
-                      graphics && ["nemotron", "cohere"].includes(model.engine)
+                      graphics && onGraphics.has(model.engine)
                         ? "Graphics memory comes on top"
                         : undefined
                     }
                   >
                     {ram
-                      ? `${ram} MB${graphics && ["nemotron", "cohere"].includes(model.engine) ? " +" : ""}`
+                      ? `${ram} MB${graphics && onGraphics.has(model.engine) ? " +" : ""}`
                       : "Unknown"}
                   </dd>
                 </div>
@@ -279,11 +284,11 @@ export function ModelLibrary() {
                   </Button>
                 ) : model.installed ? (
                   <Button
-                    tone={model.selected ? "default" : "primary"}
+                    tone={model.selected && !cloud ? "default" : "primary"}
                     disabled={working || pending}
                     onClick={() => void run("models.select", { id: model.id })}
                   >
-                    {model.selected ? "Reload" : "Use model"}
+                    {model.selected && !cloud ? "Reload" : "Use model"}
                   </Button>
                 ) : (
                   <Button

@@ -17,7 +17,7 @@ configuration is backed up at `%LOCALAPPDATA%\VoicePrompt\config.before-nemotron
 | --- | --- |
 | Speech engine | `nemotron` |
 | Model | NVIDIA Nemotron Speech Streaming English 0.6B, Q8_0 |
-| Runtime | NeMo-Speech.cpp 0.2.0, Windows x86_64 Vulkan |
+| Runtime | NeMo-Speech.cpp 0.4.0, Windows x86_64 Vulkan (0.2.0 before VoicePrompt 2.0.1) |
 | Processing | Vulkan GPU 0, the laptop's integrated AMD Radeon |
 | Streaming context | Right context 6, 560 ms model chunks |
 | Audio delivery | 100 ms float32 blocks, mono 16 kHz |

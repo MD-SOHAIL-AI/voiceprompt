@@ -20,7 +20,6 @@ import {
   clockTime,
   dayName,
   engineName,
-  hotkeyName,
   plural,
   wordCount,
 } from "../lib/format";
@@ -29,9 +28,11 @@ import { useTheme } from "../lib/preferences";
 import { themes } from "../themes";
 import { notify, useApp } from "../store";
 import { statusLabels, type HistoryItem } from "../types";
-import { Button, Clock, KeyCap, useAction } from "../components/ui";
+import { Button, Clock, KeyCap, Keys, useAction } from "../components/ui";
 import { AppIcon } from "../components/AppIcon";
 import { FixText } from "../components/FixText";
+import { Count, SavedLine } from "../components/Win";
+import { CloudBadge } from "../components/Cloud";
 
 /** How long a finished text stays up before the room goes back to rest. */
 const keepResult = 120_000;
@@ -163,7 +164,7 @@ function Listening() {
   const text = useRuntime("liveText"),
     here = useRuntime("target") === null,
     behind = useApp((s) => (s.runtime?.backlogSeconds ?? 0) >= 2);
-  const key = <KeyCap down>{hotkeyName(settings.hotkey)}</KeyCap>;
+  const key = <Keys keys={settings.hotkey} down />;
   return (
     <>
       <p className="sr-only" role="status">
@@ -259,7 +260,8 @@ function Invitation() {
   const settings = useApp((s) => s.settings)!;
   const ready = useRuntime("ready"),
     status = useRuntime("status");
-  const none = settings.selected_model_id === "none";
+  const none =
+    settings.selected_model_id === "none" && settings.speech_source !== "cloud";
   if (none || !ready)
     return (
       <>
@@ -268,7 +270,7 @@ function Invitation() {
         </div>
         <p className="hint">
           {none
-            ? "It downloads once, and then works without the internet."
+            ? "One on this computer works without the internet. A cloud one needs no download."
             : status === "error"
               ? "Something stopped working. The details are here."
               : "Load the voice model once, then talk in any app."}
@@ -299,7 +301,7 @@ function Invitation() {
     <>
       <div className="words headline">
         {settings.recording_mode === "ptt" ? "Hold" : "Press"}{" "}
-        <KeyCap>{hotkeyName(settings.hotkey)}</KeyCap> and talk
+        <Keys keys={settings.hotkey} /> and talk
       </div>
       <p className="hint">
         In any app. Here, you can also say “add a task” or “start a 25 minute
@@ -334,14 +336,15 @@ function Result() {
     detail = useRuntime("detail"),
     command = useRuntime("command"),
     changedBy = useRuntime("changedBy"),
-    spoken = useRuntime("spokenText");
+    spoken = useRuntime("spokenText"),
+    writtenBy = useRuntime("writtenBy");
   const paste = (extra = {}) =>
     void action.run("dictation.paste", { sessionId: delivery, ...extra });
   const copy = async (words: string) => {
     if (await action.run("clipboard.copy", { text: words }))
       notify("Text copied.");
   };
-  if (command)
+  if (command && command.kind !== "key")
     return (
       <>
         <div className="words headline done" role="status">
@@ -385,25 +388,37 @@ function Result() {
         ) : (
           <>
             <Check size={17} strokeWidth={3} />
-            {insertion === "copied" ? "Copied" : "Pasted"}
+            {insertion === "copied"
+              ? "Copied"
+              : insertion === "removed"
+                ? "Taken back"
+                : "Pasted"}
           </>
         )}
         <span className="numeric">{plural(wordCount(text), "word")}</span>
       </p>
       <Words text={text} />
-      {pending && <p className="hint">{detail}</p>}
-      {changedBy && spoken && (
-        <p className="hint changed">
-          {changedBy}.{" "}
-          <button
-            className="link"
-            disabled={action.pending}
-            onClick={() => void copy(spoken)}
-          >
-            Copy my exact words
-          </button>
-        </p>
-      )}
+      <div className="after">
+        {!pending && insertion !== "removed" && <SavedLine />}
+        {writtenBy && <p className="hint">{writtenBy}</p>}
+        {command ? (
+          <p className="hint">{command.message}</p>
+        ) : (
+          pending && <p className="hint">{detail}</p>
+        )}
+        {changedBy && spoken && (
+          <p className="hint changed">
+            <span className="reason">{changedBy}. </span>
+            <button
+              className="link"
+              disabled={action.pending}
+              onClick={() => void copy(spoken)}
+            >
+              Copy my exact words
+            </button>
+          </p>
+        )}
+      </div>
       <div className="button-row home-actions">
         {pending && canPaste && (
           <Button
@@ -562,6 +577,7 @@ function Status({ live, busy }: { live: boolean; busy: boolean }) {
             />
             {target === null ? "VoicePrompt" : target?.name || "your app"}
           </strong>
+          <CloudBadge />
         </div>
       </div>
     );
@@ -592,18 +608,27 @@ function Next() {
         </span>
       </button>
     );
+  const streak = today?.streak ?? 0;
   return (
-    <div className="home-status">
+    <button
+      className="home-status"
+      onClick={() => navigate("Voiceprint")}
+      title="See your voiceprint"
+    >
       <span className="big-clock numeric">
-        {(today?.words ?? 0).toLocaleString()}
+        <Count value={today?.words ?? 0} />
       </span>
       <span className="going-to">
         <span>{today?.words === 1 ? "word" : "words"} today</span>
-        {!!today && savedMinutes(today) > 0 && (
-          <strong>{savedMinutes(today)} min saved</strong>
+        {!!today && (savedMinutes(today) > 0 || streak > 1) && (
+          <strong>
+            {streak > 1
+              ? `${streak} days in a row`
+              : `${savedMinutes(today)} min saved`}
+          </strong>
         )}
       </span>
-    </div>
+    </button>
   );
 }
 

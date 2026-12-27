@@ -13,6 +13,7 @@ const sources: Record<string, string> = {
   parakeet: "Parakeet",
   nemotron: "Nemotron",
   cohere: "Cohere Nano",
+  compact: "Parakeet 110M",
 };
 export function HistoryPage() {
   const [query, setQuery] = useState(""),
@@ -174,7 +175,7 @@ export function HistoryPage() {
         <Empty title={query ? "No matching transcripts" : "Nothing said yet"}>
           {query
             ? "Try a shorter word, or clear the search."
-            : "Everything you dictate is kept here, on this computer only."}
+            : "Your texts are kept here, on this computer only."}
         </Empty>
       )}
       {(offset > 0 || offset + items.length < total) && (

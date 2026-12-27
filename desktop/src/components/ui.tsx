@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { act } from "../lib/backend";
-import { countdown } from "../lib/format";
+import { countdown, hotkeyParts } from "../lib/format";
 import { useTheme } from "../lib/preferences";
 
 export function Button({
@@ -266,6 +266,20 @@ export function KeyCap({
   down?: boolean;
 }) {
   return <kbd className={down ? "down" : undefined}>{children}</kbd>;
+}
+/** Every key of a shortcut on its own cap, so a long one can wrap. */
+export function Keys({ keys, down }: { keys: string; down?: boolean }) {
+  const parts = hotkeyParts(keys);
+  return (
+    <span className="keys">
+      {parts.map((part, index) => (
+        <span key={part}>
+          {index > 0 && <span className="sr-only"> and </span>}
+          <KeyCap down={down}>{part}</KeyCap>
+        </span>
+      ))}
+    </span>
+  );
 }
 /** Digits in fixed cells, so a running clock never shifts sideways. */
 export function Clock({ seconds }: { seconds: number }) {

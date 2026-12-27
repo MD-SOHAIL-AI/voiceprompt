@@ -18,13 +18,21 @@ from platformdirs import user_cache_dir
 from voiceprompt.config import config_dir
 
 BUNDLED_CATALOG = Path(__file__).parent / 'assets/model-catalog.json'
-ENGINES = {'whisper', 'moonshine', 'parakeet', 'nemotron', 'cohere'}
+ENGINES = {'whisper', 'moonshine', 'parakeet', 'nemotron', 'cohere', 'compact'}
 
 
 def moonshine_cache():
     # Pinned SDK cache convention, without importing its native DLL into the
     # controller. Recognition libraries belong only in the isolated worker.
     return Path(os.environ.get('MOONSHINE_VOICE_CACHE', user_cache_dir('moonshine_voice')))
+
+
+def hub_snapshot(repo, revision):
+    """Where Hugging Face tools keep this revision, found without loading them."""
+    home = os.environ.get('HF_HOME') or os.path.join(os.environ.get('XDG_CACHE_HOME') or '~/.cache', 'huggingface')
+    cache = os.environ.get('HF_HUB_CACHE') or os.environ.get('HUGGINGFACE_HUB_CACHE') or os.path.join(home, 'hub')
+    cache = Path(os.path.expandvars(os.path.expanduser(cache)))
+    return cache / ('models--' + repo.replace('/', '--')) / 'snapshots' / revision
 
 
 def file_hash(path, before_chunk=None):
@@ -99,6 +107,7 @@ def validate_catalog(catalog):
             safe_url(file['url'])
         required = {'whisper': {'model.bin', 'config.json', 'tokenizer.json'},
                     'parakeet': {'encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt'},
+                    'compact': {'parakeet-tdt_ctc-110m-q8_0.gguf'},
                     'cohere': {'cohere-transcribe-2.0-nano-q4_k_m.gguf'},
                     'nemotron': {'nemotron-speech-streaming-en-0.6b.q8_0.gguf'}, 'moonshine': {'streaming_config.json'}}
         if not required[model['engine']].issubset(names):
@@ -182,7 +191,6 @@ class ModelLibrary:
 
     def _discover(self):
         # No scans of unrelated repositories, downloads, copying, or deletion.
-        from huggingface_hub import try_to_load_from_cache
         for model in self.catalog['models']:
             record = self.records.get(model['id'])
             if record and self._complete(model, record):
@@ -194,12 +202,9 @@ class ModelLibrary:
             if os.environ.get('VOICEPROMPT_ACCEPTANCE_DIR'):
                 continue
             if model.get('repo'):
-                first = try_to_load_from_cache(model['repo'], model['files'][0]['name'], revision=model['revision'])
-                if not isinstance(first, str):
+                snapshot = hub_snapshot(model['repo'], model['revision'])
+                if not (snapshot / model['files'][0]['name']).is_file():
                     continue
-                snapshot = Path(first)
-                for _ in PurePosixPath(model['files'][0]['name']).parts:
-                    snapshot = snapshot.parent
                 record = {'path': str(snapshot), 'ownership': 'shared', 'kind': 'huggingface',
                           'repo': model['repo'], 'revision': model['revision']}
             elif model.get('legacy_url'):

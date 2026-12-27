@@ -14,11 +14,14 @@
 #if defined(UpdateSignedRelease) && (defined(SignedRelease) || defined(UnsignedPreview))
   #error Select exactly one release signing mode.
 #endif
+; People see "VoicePrompt 2.0". Windows and the updater compare the full number.
+#define AppShortVersion Copy(AppVersion, 1, Pos(".", AppVersion) + Pos(".", Copy(AppVersion, Pos(".", AppVersion) + 1)) - 1)
 
 [Setup]
 AppId={{C6514AAC-8670-440C-A62D-F0E6EBBE04D1}
 AppName=VoicePrompt
 AppVersion={#AppVersion}
+AppVerName=VoicePrompt {#AppShortVersion}
 VersionInfoVersion={#AppFileVersion}
 VersionInfoProductVersion={#AppFileVersion}
 VersionInfoProductTextVersion={#AppVersion}

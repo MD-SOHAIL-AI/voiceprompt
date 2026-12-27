@@ -42,6 +42,7 @@ jobs:
             build/ui-checks.json
             build/python-audit.json
             build/clipboard-handoff.json
+            build/key-checks.json
             build/model-library-review/
             build/source-bridge.json
   model-recognition:
@@ -57,7 +58,7 @@ jobs:
         run: python -m pip install -r requirements-lock.txt
       - name: Download pinned models and recognize public speech
         run: |
-          python scripts/check_models.py --output build/model-checks.json
+          python scripts/check_models.py --models cohere-nano-q4 parakeet-110m-q8 --output build/model-checks.json
           if ($LASTEXITCODE -ne 0) { throw 'Model recognition failed.' }
           python scripts/check_models.py --models nemotron-q8 parakeet-v2-int8 whisper-base-en --devices cpu --output build/model-comparison.json
       - uses: actions/upload-artifact@v4
@@ -108,15 +109,18 @@ jobs:
         run: ./scripts/audit_rust.ps1
       - name: Verify frozen engine persistence and protocol
         run: python scripts/check_engine_bridge.py --engine dist/VoicePrompt/engine/VoicePromptEngine.exe
-      - name: Recognize speech with the packaged Cohere engine
-        run: python scripts/check_models.py --engine dist/VoicePrompt/engine/VoicePromptEngine.exe --output build/packaged-model-checks.json
+      - name: Recognize speech with the packaged compact engines
+        run: python scripts/check_models.py --engine dist/VoicePrompt/engine/VoicePromptEngine.exe --models cohere-nano-q4 parakeet-110m-q8 --output build/packaged-model-checks.json
       - name: Verify actual native bridge and floating controls
         shell: pwsh
         run: ./scripts/check_native.ps1 -Python python
+      - name: Verify that the window draws again after it was put away
+        shell: pwsh
+        run: ./scripts/check_restore.ps1 -Python python
       - uses: ./.github/actions/previous-stable
       - name: Verify installation, upgrade, binary rollback and live uninstall
         shell: pwsh
-        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-0.8.0-x64.exe
+        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.0-x64.exe
       - name: Stage verified beta installer
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-beta]')
         uses: actions/upload-artifact@v4
@@ -140,6 +144,7 @@ jobs:
             build/packaged-model-checks.json
             build/installer-check.json
             build/native-checks.json
+            build/restore-checks.json
             build/rust-audit.json
             build/native-*.log
             build/uninstall-*.log

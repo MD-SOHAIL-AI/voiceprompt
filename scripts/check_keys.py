@@ -108,6 +108,7 @@ def main():
         press(CTRL)  # Held before anything listens, as an impatient person would.
         capture.start()
         capture._listener.wait()
+        time.sleep(.3)
         press(SHIFT, SPACE)
         release(CTRL, SHIFT, SPACE)
         until(lambda: capture.state == "done", "choosing a combination", seen=lambda: f"{capture.public()} {capture._down} {events} {text()!r}")
@@ -115,9 +116,10 @@ def main():
         assert events == ["press", "release", "undo"], "Choosing a key started dictation"
         capture.start()
         capture._listener.wait()
+        time.sleep(.3)
         press(ESCAPE)
         release(ESCAPE)
-        until(lambda: capture.state == "cancelled", "Esc leaves the choice")
+        until(lambda: capture.state == "cancelled", "Esc leaves the choice", seen=lambda: f"{capture.public()} {capture._down} {capture._held()}")
         assert text() == ""
         checks.append("choosing a key keeps it from the app and from the hotkey in use, and Esc cancels")
 

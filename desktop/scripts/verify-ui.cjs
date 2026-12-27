@@ -645,7 +645,7 @@ async function expand(tab) {
       assert.equal((await rpc("runtime")).hotkeyCapture?.state, "listening");
       await rpc("hotkey.capture.stop");
       const { settings } = await rpc("bootstrap");
-      assert.equal(settings.hotkey, "right ctrl");
+      assert.equal(settings.hotkey, "right_ctrl");
       const cloud = await rpc("cloud.status");
       assert(cloud.providers.length >= 10);
       assert(!cloud.providers.some((provider) => provider.hasKey));

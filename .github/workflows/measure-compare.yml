@@ -1,0 +1,21 @@
+# Temporary. Never merged.
+name: Measure compare
+on:
+  push:
+    branches: ['measure/compare']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: python -m pip install -q -r requirements-lock.txt
+      - shell: bash
+        run: python .bench/compare.py 2>&1 | grep -aE "COMPARE|Error|error" | tail -20

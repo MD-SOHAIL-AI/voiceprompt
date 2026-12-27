@@ -3068,7 +3068,7 @@ details.settings-section > * + * {
 .island-win::before {
   background: radial-gradient(
     150px 130px at 45px 50%,
-    color-mix(in srgb, var(--island-ink) 26%, transparent),
+    color-mix(in srgb, var(--primary) 34%, transparent),
     transparent
   );
   animation: win-glow 0.9s var(--ease);
@@ -3280,8 +3280,12 @@ details.settings-section > * + * {
   display: none;
 }
 [data-theme="deck"] .kind-processing .scene,
-[data-theme="deck"] .kind-success .scene {
+[data-theme="deck"] .kind-success .scene,
+[data-theme="mixtape"] .kind-success .scene {
   opacity: 0;
+}
+[data-theme="orbit"] .kind-success .island-capsule {
+  font-size: 13px;
 }
 [data-theme="deck"] .pill,
 [data-theme="deck"] .pill-hint,

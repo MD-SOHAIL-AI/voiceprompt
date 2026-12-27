@@ -2,6 +2,7 @@ import { ensure, mix, readable } from "./lib/colour";
 
 export const themeGroups = [
   "Signature",
+  "Earned",
   "Space",
   "Science",
   "Sci-fi",
@@ -9,7 +10,6 @@ export const themeGroups = [
   "Retro",
   "Nature",
   "Craft",
-  "Earned",
 ] as const;
 export type ThemeGroup = (typeof themeGroups)[number];
 /** Where the words, the clock and the recent list sit on the home screen. */

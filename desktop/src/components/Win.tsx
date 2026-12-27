@@ -235,7 +235,7 @@ export function SavedLine() {
           {saved} saved
         </strong>
       )}
-      <span>
+      <span className="so-far">
         <Count
           value={today.words}
           from={Math.max(0, today.words - last.words)}

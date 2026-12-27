@@ -3643,6 +3643,15 @@ details.settings-section > * + * {
   .home-recent span {
     -webkit-line-clamp: 1;
   }
+  .is-result .home-words {
+    gap: 10px;
+  }
+  .is-result .words:not(.long, .longest) {
+    font-size: clamp(17px, calc(var(--word-size) * 0.8 * var(--u)), 80px);
+  }
+  :is([data-layout="top"], [data-layout="side"]) .is-result .home-words {
+    max-height: 47%;
+  }
   :is(
       [data-theme="deck"],
       [data-theme="eclipse"],
@@ -3981,6 +3990,7 @@ details.settings-section > * + * {
   line-height: 1.6;
 }
 .prompt-sample pre {
+  margin: 0;
   padding: 20px 22px;
   background: var(--selected);
   font-family: var(--text-font);
@@ -4023,7 +4033,26 @@ details.settings-section > * + * {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 20px;
-  color: var(--scene-muted, var(--muted));
+  color: color-mix(in srgb, var(--word-ink) 82%, transparent);
+}
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 22px;
+}
+.after:empty {
+  display: none;
+}
+[data-layout="centre"] .after,
+[data-layout="centre"] .saved-line {
+  justify-content: center;
+}
+/* The same number already stands beside the words. */
+:is([data-layout="side"], [data-layout="top"], [data-layout="tape"])
+  .saved-line
+  .so-far {
+  display: none;
 }
 .saved-line strong {
   position: relative;

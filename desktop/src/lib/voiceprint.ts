@@ -1,3 +1,4 @@
+import { ensure, fromPerceived, mix, perceive } from "./colour";
 import { clockTime } from "./format";
 
 /** A year of dictation drawn as one sound wave. Every day is a peak. This file

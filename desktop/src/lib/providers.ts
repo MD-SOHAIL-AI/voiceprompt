@@ -14,8 +14,6 @@ const providers: Record<string, { name: string; unit: keyof Use }> = {
   speechmatics: { name: "Speechmatics", unit: "seconds" },
   gladia: { name: "Gladia", unit: "seconds" },
 };
-/** These get the sound while it is spoken. The others get it at the end. */
-export const speaking = new Set(["deepgram", "sarvam", "elevenlabs"]);
 export const providerName = (id: string) => providers[id]?.name ?? id;
 
 export type Language = "en" | "ta" | "mix";

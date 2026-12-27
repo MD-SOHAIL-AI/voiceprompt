@@ -287,12 +287,7 @@ function Navigation() {
     const place = () => {
       const button = nav.querySelector<HTMLElement>('[aria-current="page"]');
       if (!button) return;
-      // From the first button, because the bar's own edge moves between pages.
-      const first = nav.firstElementChild as HTMLElement;
-      nav.style.setProperty(
-        "--at",
-        `${button.offsetLeft - first.offsetLeft}px`,
-      );
+      nav.style.setProperty("--at", `${button.offsetLeft}px`);
       nav.style.setProperty("--wide", `${button.offsetWidth}px`);
     };
     place();

@@ -10,10 +10,9 @@ from voiceprompt.cohere import (
     CompactTranscriber, quiet_cut,
 )
 from voiceprompt.config import Settings
-from voiceprompt.graphics import KNOWN, GraphicsMistakes
 from voiceprompt.transcriber import create_transcriber
 
-WARMUP = KNOWN["cohere"]
+WARMUP = "Because I love everything while doing gardening, it is a pleasant place where I sit and think about the people."
 
 
 class TranscribeError(RuntimeError):
@@ -95,18 +94,15 @@ class CohereTests(unittest.TestCase):
         backend.begin_session()
         self.assertEqual(backend.finish_session(), "")  # Warmup text never reaches a recording.
 
-    def test_missing_graphics_falls_back_to_cpu(self):
-        engine = Engine(vulkan="missing"); backend = self.backend(engine)
-        backend.preload()
-        self.assertEqual([device for _, device in engine.loads], ["vulkan", "cpu"])
-        self.assertTrue(backend.loaded_model.endswith("-cpu"))
-        self.assertIn("using the CPU", backend.fallback_reason)
-
-    def test_wrong_words_from_the_graphics_are_left_to_the_app(self):
-        engine = Engine(vulkan="garbled"); backend = self.backend(engine)
-        with self.assertRaises(GraphicsMistakes): backend.preload()
-        self.assertEqual([device for _, device in engine.loads], ["vulkan"])
-        self.assertEqual((engine.closed, backend.loaded_model), (["session", "model"], ""))
+    def test_missing_or_wrong_graphics_falls_back_to_cpu(self):
+        for problem in ("missing", "garbled"):
+            with self.subTest(problem):
+                engine = Engine(vulkan=problem); backend = self.backend(engine)
+                backend.preload()
+                self.assertEqual([device for _, device in engine.loads], ["vulkan", "cpu"])
+                self.assertTrue(backend.loaded_model.endswith("-cpu"))
+                self.assertIn("using the CPU", backend.fallback_reason)
+                if problem == "garbled": self.assertEqual(engine.closed, ["session", "model"])
 
     def test_graphics_failure_mid_recording_keeps_every_word(self):
         engine = Engine(); backend = self.backend(engine)

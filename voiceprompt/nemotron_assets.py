@@ -22,13 +22,9 @@ MODEL_REVISION = "ebe59e5a817142986528bbbee5dba8db7b38ed50"
 MODEL_FILENAME = "nemotron-speech-streaming-en-0.6b.q8_0.gguf"
 MODEL_BYTES = 699872960
 MODEL_SHA256 = "d9a01898d2a611c8764e23a1c2f45e70bbd5a425dc4de93692ac951dd603812d"
-# Not 0.4.0. Its graphics code came with VoicePrompt 2.0.1 and mistakes some older
-# Radeon chips for unknown ones. This version has the graphics code that made as few
-# word errors on a Ryzen 5 5500U's Radeon as on its processor (14 and 15 of 183), and
-# the same corrections for the first words of a recording that 0.4.0 has.
-RUNTIME_NAME = "nemo-speech-0.3.1-windows-x86_64-vulkan"
-RUNTIME_SHA256 = "3427c6c73003fbb68faa6ff1c0a71adabf22a1814688da6bde05ed8a144a91ea"
-RUNTIME_URL = f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/{RUNTIME_NAME}.zip"
+RUNTIME_NAME = "nemo-speech-0.4.0-windows-x86_64-vulkan"
+RUNTIME_SHA256 = "b235e28dfb9b004e5211c7cdcc666497b7cdfe33f80d301e2a008917e0351ec0"
+RUNTIME_URL = f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.4.0/{RUNTIME_NAME}.zip"
 
 
 def sha256_file(path: Path) -> str:

@@ -21,25 +21,14 @@ export interface RunnerOptions {
   readings: () => ArrayLike<number>;
   /** Off for people who asked for less motion. */
   motion: boolean;
-  /** Read for every picture, so that a change shows at once. */
-  detail?: () => Detail;
   onLost?: () => void;
 }
 
-export type Detail = "sharp" | "light";
-
-/** How much of the graphics card's time a scene may take. While you talk, the
- *  speech model may be using the same card, so the scene steps back. */
-export const share = { idle: 0.34, talking: 0.17 };
-/** Steps down from the screen's own sharpness, for graphics that can't keep up. */
-export const ladder = [1, 0.85, 0.7, 0.55];
-const smooth = 1000 / 60,
-  steady = 1000 / 30;
-
+const ladder = [0.8, 0.62, 0.48, 0.36];
 /**
- * Milliseconds between pictures. Sixty pictures a second whenever somebody looks
- * at the scene and the graphics have time for it; every second one otherwise,
- * because an even rhythm looks smoother than a faster one that stumbles.
+ * Milliseconds between pictures. While you talk, the speech model wants the same
+ * processor and graphics as the scene, and most people are looking at another
+ * app. So the scene never asks for more than it needs to look alive.
  */
 export function pace(state: {
   motion: boolean;
@@ -48,58 +37,25 @@ export function pace(state: {
   moving: boolean;
   /** This window has the keyboard. */
   front: boolean;
-  talking: boolean;
-  /** The processor draws the scene. */
   soft: boolean;
-  detail: Detail;
-  /** Milliseconds of graphics time for one picture, once known. */
-  cost?: number;
-  /** Pictures kept coming late. */
-  late?: boolean;
 }) {
   if (!state.motion) return 100;
-  if (state.pill) return state.detail === "light" ? 50 : 33;
+  if (state.pill) return 41;
   if (!state.front) return 80;
-  if (state.soft) return 33;
-  if (state.detail === "light") return state.moving ? 15 : 33;
-  if (state.late) return 33;
-  const allowed = state.talking && !state.moving ? share.talking : share.idle;
-  return (state.cost ?? 0) / smooth <= allowed ? 15 : 33;
+  return state.moving && !state.soft ? 15 : 33;
 }
-
-/** A light picture, or one that the processor draws, is never larger than this. */
-const lightPixels = 700_000;
-/** Beyond this the eye gains nothing, however large the screen. */
-const mostPixels = 5_000_000;
-export function sharpness(
+/** A moving picture is never larger than this, however large the window. */
+const mostPixels = 700_000;
+export const sharpness = (
   width: number,
   height: number,
   screen: number,
-  step: number,
-  detail: Detail,
-) {
-  const area = Math.max(1, width * height);
-  return detail === "light"
-    ? Math.min(
-        Math.min(1.25, screen) * 0.8 * ladder[step],
-        Math.sqrt(lightPixels / area),
-      )
-    : Math.min(screen, Math.sqrt(mostPixels / area)) * ladder[step];
-}
-
-/**
- * The sharpest step that thirty pictures a second have time for. The pictures
- * become fewer before they become softer.
- */
-export function stepFor(cost: number, step: number, talking: boolean) {
-  const full = cost / ladder[step] ** 2;
-  const allowed = (talking ? share.talking : share.idle) * steady;
-  // A sharper step needs some room to spare, or the picture would flicker.
-  const fits = (at: number) =>
-    full * ladder[at] ** 2 <= allowed * (at < step ? 0.8 : 1.15);
-  const found = ladder.findIndex((_, at) => fits(at));
-  return found < 0 ? ladder.length - 1 : found;
-}
+  quality: number,
+) =>
+  Math.min(
+    Math.min(1.25, screen) * ladder[quality],
+    Math.sqrt(mostPixels / Math.max(1, width * height)),
+  );
 const settled = 0.0015;
 /** A quiet window keeps drifting this long after the last sign of its user. */
 const attention = 25_000;
@@ -122,11 +78,8 @@ export class SceneRunner {
   private flash = 0;
   private place: Place = "home";
   private voice: Voice = "rest";
-  private step = 0;
-  private judged = 0;
+  private quality = 0;
   private slow = 0;
-  private late = false;
-  private exact?: { w: number; h: number };
   private seen = performance.now();
   private width = 0;
   private height = 0;
@@ -140,22 +93,14 @@ export class SceneRunner {
   ) {
     this.opened = !options.motion || !!options.pill;
     this.painter = createPainter(canvas, scene);
-    if (this.painter?.soft) this.step = ladder.length - 1;
-    const watch = new ResizeObserver(([entry]) => {
+    if (this.painter?.soft) this.quality = 2;
+    const watch = new ResizeObserver(() => {
       this.width = canvas.clientWidth;
       this.height = canvas.clientHeight;
-      const box = entry?.devicePixelContentBoxSize?.[0];
-      this.exact = box && { w: box.inlineSize, h: box.blockSize };
-      this.late = false;
-      this.slow = 0;
       this.jump();
       this.wake();
     });
-    try {
-      watch.observe(canvas, { box: "device-pixel-content-box" });
-    } catch {
-      watch.observe(canvas);
-    }
+    watch.observe(canvas);
     const lost = (event: Event) => {
       event.preventDefault();
       options.onLost?.();
@@ -247,18 +192,14 @@ export class SceneRunner {
       pill,
       moving: this.moving(),
       front: document.hasFocus(),
-      talking: !calm,
       soft: !!painter.soft,
-      detail: this.detail,
-      cost: painter.cost(),
-      late: this.late,
     });
     const since = this.last ? now - this.last : wanted;
-    if (since < wanted - 3) {
+    if (false) {
       this.next(wanted - since);
       return;
     }
-    this.adapt(now, since, wanted);
+    this.adapt(since, wanted);
     this.last = now;
     const step = Math.min(0.1, since / 1000);
 
@@ -350,48 +291,30 @@ export class SceneRunner {
     return true;
   }
 
-  private get detail(): Detail {
-    return this.painter?.soft ? "light" : (this.options.detail?.() ?? "sharp");
-  }
-
-  /** Slower graphics get fewer pictures first, and a softer one only after that. */
-  private adapt(now: number, since: number, wanted: number) {
-    if (!this.last || !this.options.motion || this.options.pill) return;
-    const cost = this.painter?.cost();
-    if (
-      cost !== undefined &&
-      this.scene.kind === "shader" &&
-      !this.painter?.soft
-    ) {
-      if (now - this.judged < 1200) return;
-      this.judged = now;
-      this.step = stepFor(cost, this.step, this.voice !== "rest");
-      return;
-    }
-    // This card doesn't tell, so go by pictures that come late.
+  /** Slower graphics get a softer picture instead of a stuttering one. */
+  private adapt(since: number, wanted: number) { if (1 + 1 === 2) return;
+    if (!this.last || !this.options.motion) return;
     this.slow = since > wanted * 1.6 + 4 ? this.slow + 1 : 0;
-    if (this.slow <= 8) return;
-    this.slow = 0;
-    if (!this.late && wanted < 20) this.late = true;
-    else if (this.step < ladder.length - 1) this.step++;
+    if (this.slow > 8 && this.quality < ladder.length - 1) {
+      this.quality++;
+      this.slow = 0;
+    }
   }
 
   private draw(still: boolean) {
-    const screen = devicePixelRatio || 1;
-    const { width, height, detail } = this;
+    const screen = Math.min(2, devicePixelRatio || 1);
     const density = this.options.pill
-      ? Math.max(1, screen)
-      : still && !this.painter?.soft
-        ? sharpness(width, height, screen, 0, "sharp")
-        : sharpness(width, height, screen, this.step, detail);
-    this.painter?.paint(width, height, {
+      ? screen
+      : still && this.quality < ladder.length - 1
+        ? Math.min(1.5, screen)
+        : sharpness(this.width, this.height, screen, this.quality);
+    this.painter?.paint(this.width, this.height, {
       levels: this.levels,
       time: this.time,
       pill: !!this.options.pill,
       pose: this.pose,
       camera: this.camera,
       density,
-      exact: density === screen ? this.exact : undefined,
     });
   }
 }

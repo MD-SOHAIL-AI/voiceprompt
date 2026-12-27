@@ -567,8 +567,6 @@ fn interface_command(method: &str) -> bool {
             | "models.cancel"
             | "models.select"
             | "models.delete"
-            | "models.compare"
-            | "models.compare.dismiss"
             | "models.refresh"
             | "models.preferences"
             | "models.catalog.status"

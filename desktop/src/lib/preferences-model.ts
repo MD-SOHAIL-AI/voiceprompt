@@ -9,8 +9,6 @@ export interface Preferences {
   /** The floating window can wear a theme of its own. */
   islandTheme: ThemeId | "same";
   motion: "full" | "calm";
-  /** Full sharpness, or a softer picture that asks less of the laptop. */
-  detail: "sharp" | "light";
   /** How much is made of a good moment. */
   wins: "full" | "soft" | "off";
   islandEnabled: boolean;
@@ -24,7 +22,6 @@ export const defaultPreferences: Preferences = {
   dayTheme: "metro",
   islandTheme: "same",
   motion: "full",
-  detail: "sharp",
   wins: "full",
   islandEnabled: true,
   islandPinned: false,
@@ -75,7 +72,6 @@ export function parsePreferences(value: unknown): Preferences {
     followWindows: flag("followWindows", false),
     islandTheme: isTheme(p.islandTheme) ? p.islandTheme : "same",
     motion: p.motion === "calm" ? "calm" : "full",
-    detail: p.detail === "light" ? "light" : "sharp",
     wins: p.wins === "soft" || p.wins === "off" ? p.wins : "full",
   };
 }

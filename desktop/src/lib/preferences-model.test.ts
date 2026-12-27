@@ -18,7 +18,6 @@ test("a saved theme and floating window survive a restart", () => {
     theme: "orbit" as const,
     islandTheme: "deck" as const,
     motion: "calm" as const,
-    detail: "light" as const,
     islandPinned: true,
     islandTransparency: 15,
   };

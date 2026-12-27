@@ -49,6 +49,7 @@ export function Scene({
       const next = new SceneRunner(canvas.current, scene, {
         pill,
         motion,
+        detail: () => usePreferences.getState().detail,
         pillShown: () => usePreferences.getState().islandEnabled,
         readings: () => state.current.sample ?? useApp.getState().meter,
         onLost: () => {

@@ -48,6 +48,13 @@ voice while it is spoken.
 
 A provider's own thinking time comes on top and is outside VoicePrompt's control.
 
+## Drawing while you talk
+
+On a hosted Windows computer without a graphics card, 2.1.2 was not heavier than 2.1.1 while
+talking, neither in front nor into another app, and used the same memory. Such a computer always
+gets the light picture. What full sharpness costs on a real graphics chip is not measured. There
+the scene times itself, and lowers its pace and then its sharpness when it takes too long.
+
 ## Dependency audit
 
 [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), published on

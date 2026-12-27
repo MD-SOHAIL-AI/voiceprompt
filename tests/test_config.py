@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from voiceprompt.config import load_settings
+from voiceprompt.config import Settings, load_settings, validate_settings
 
 
 class ConfigMigrationTests(unittest.TestCase):
@@ -138,6 +138,26 @@ class ConfigMigrationTests(unittest.TestCase):
             path.write_text(json.dumps({"backend": "nemotron", "nemotron_device": "cuda"}))
             with patch("voiceprompt.config.config_path", return_value=path):
                 self.assertEqual(load_settings().nemotron_device, "vulkan")
+
+    def test_shortcuts_survive_a_restart_and_damaged_ones_fall_back(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            for saved, expected in (
+                ({"hotkey": "ctrl+shift+space", "undo_hotkey": "ctrl+alt+z", "repaste_hotkey": "f9"}, ("ctrl+shift+space", "ctrl+alt+z", "f9")),
+                ({"hotkey": "a", "undo_hotkey": "right_alt", "repaste_hotkey": 5}, ("right_ctrl", "", "")),
+                ({"hotkey": "f8", "undo_hotkey": "f8"}, ("f8", "", "")),
+            ):
+                path.write_text(json.dumps({"config_version": 8, **saved}))
+                settings = load_settings(path)
+                self.assertEqual((settings.hotkey, settings.undo_hotkey, settings.repaste_hotkey), expected)
+
+    def test_shortcuts_that_get_in_each_others_way_are_refused(self):
+        for updates in ({"hotkey": ""}, {"hotkey": "space"}, {"undo_hotkey": "ctrl+win"}, {"undo_hotkey": "right_ctrl"},
+                        {"undo_hotkey": "f9", "repaste_hotkey": "f9"}, {"hotkey": "ctrl+win", "undo_hotkey": "ctrl+win+z"},
+                        {"hotkey": "left_ctrl", "undo_hotkey": "ctrl+alt+z"}):
+            with self.assertRaises(ValueError, msg=updates):
+                validate_settings(Settings(), updates)
+        validate_settings(Settings(), {"undo_hotkey": "ctrl+alt+z", "repaste_hotkey": "ctrl+alt+v"})
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 /** Explicit, in-memory design preview. Never used by the native application. */
 import type { Bootstrap, HubSnapshot, Notice, Settings, Timer } from "../types";
+import { hotkeyName } from "./format";
+import { themeList } from "../themes";
+import { dayIndex, type Summary, type VoiceDay } from "./voiceprint";
+import type { KeyCheck, Meter, Provider } from "./providers";
+import sampleProviders from "./sample-providers.json";
 import bundledModels from "../../../voiceprompt/assets/model-catalog.json";
 const now = () => Date.now() / 1000;
 const id = () => crypto.randomUUID();
@@ -15,6 +20,8 @@ const settings: Settings = {
   capture_mode: "auto",
   noise_suppression: false,
   hotkey: "right_ctrl",
+  repaste_hotkey: "",
+  undo_hotkey: "",
   model: "base.en",
   language: "en",
   device: "cpu",
@@ -32,6 +39,19 @@ const settings: Settings = {
   max_history: 50,
   recording_mode: "ptt",
   sound_feedback: true,
+  sound_pack: "classic",
+  win_sounds: true,
+  speech_source: "local",
+  cloud_provider: "deepgram",
+  cloud_language: "en",
+  tanglish_style: "latin",
+  azure_resource: "",
+  cloud_agreed: {},
+  cloud_models: {},
+  cloud_limits: {},
+  prompt_mode: false,
+  prompt_hotkey: "",
+  edit_hotkey: "",
   pill_position_x: -1,
   pill_position_y: -1,
   replacements: { "chat g p t": "ChatGPT" },
@@ -225,7 +245,13 @@ function fillSamples() {
     contest("leetcode", "LeetCode Weekly Contest", day + 9 * hour, 1.5),
     contest("codeforces", "Educational Codeforces Round", 3 * day, 2),
   );
-  value.runtime.today = { words: 1284, recordings: 23, seconds: 512 };
+  value.runtime.today = {
+    words: 1284,
+    recordings: 23,
+    seconds: 512,
+    streak: 12,
+    streakToday: true,
+  };
 }
 if (state === "transcribing") {
   value.runtime.status = "transcribing";
@@ -303,6 +329,111 @@ if (state === "result") {
     value.runtime.canPastePrevious = true;
   }, 700);
 }
+if (state === "result") {
+  value.runtime.today ??= { words: 640, recordings: 12, seconds: 260 };
+  setTimeout(() => {
+    value.runtime.lastSaved = {
+      id: "sample",
+      words: 20,
+      seconds: 7,
+      saved: 23,
+    };
+    value.runtime.today!.words += 20;
+  }, 700);
+}
+const win = new URLSearchParams(location.search).get("win");
+if (win)
+  setTimeout(() => {
+    value.runtime.moment = {
+      id: "sample-win",
+      ...(
+        {
+          words: {
+            kind: "words",
+            title: "10,000 words spoken",
+            detail: "All with your voice.",
+          },
+          streak: {
+            kind: "streak",
+            title: "7 days in a row",
+            detail: "Rest days included.",
+          },
+          theme: {
+            kind: "theme",
+            title: "New theme: Lantern",
+            detail: "You earned it by talking.",
+            theme: "lantern",
+          },
+        } as const
+      )[win as "words"],
+    };
+  }, 900);
+/** Sample keys and use, so the cloud pages can be looked at without either. */
+const keys = new Set<string>(),
+  used: Record<string, Record<string, number>> = {};
+let keyCheck: KeyCheck | null = null;
+const cloud = new URLSearchParams(location.search).get("cloud");
+if (cloud) {
+  const [name, language = "en"] = cloud.split(":");
+  keys.add(name).add("gemini");
+  Object.assign(settings, {
+    speech_source: "cloud",
+    cloud_provider: name,
+    cloud_language: language,
+    prompt_mode: true,
+    prompt_hotkey: "ctrl+alt+p",
+    edit_hotkey: "ctrl+alt+e",
+    cloud_agreed: { [name]: true, prompts: true },
+  });
+  used[name] = { requests: 82, tokens: 41200, seconds: 1930 };
+  used.gemini ??= { requests: 9, tokens: 6120, seconds: 0 };
+}
+function sampleMeter(item: (typeof sampleProviders)[number]): Meter {
+  const published = item.published as Record<string, number>,
+    use = used[item.id] ?? {};
+  const rows = (["requests", "tokens", "seconds"] as const)
+    .map((unit) => ({
+      unit,
+      used: use[unit] ?? 0,
+      limit:
+        settings.cloud_limits[`${item.id}:${unit}`] ?? published[unit] ?? 0,
+      own: !!settings.cloud_limits[`${item.id}:${unit}`],
+    }))
+    .filter(
+      (row) => row.limit || row.unit === "requests" || row.unit === item.unit,
+    );
+  const share = Math.max(
+    0,
+    ...rows.map((row) => (row.limit ? row.used / row.limit : 0)),
+  );
+  return {
+    provider: item.id,
+    rows,
+    resets: Math.ceil(now() / 86400) * 86400,
+    share,
+    near: share >= 0.8,
+    full: false,
+    checked: "2026-12-27",
+  };
+}
+const cloudStatus = () => ({
+  checked: "2026-12-27",
+  check: keyCheck,
+  providers: sampleProviders.map((item) => ({
+    ...item,
+    hasKey: keys.has(item.id),
+    meter: sampleMeter(item),
+  })) as Provider[],
+});
+function cloudNow() {
+  const item = sampleProviders.find(({ id }) => id === settings.cloud_provider);
+  value.runtime.keyCheck = keyCheck;
+  value.runtime.cloud =
+    settings.speech_source === "cloud" && item
+      ? { id: item.id, name: item.name, meter: sampleMeter(item) }
+      : null;
+}
+cloudNow();
 if (state === "command") {
   setTimeout(() => {
     value.runtime.latestText = "Start a 25 minute timer.";
@@ -401,6 +532,182 @@ function snapshot() {
   value.planner = planner;
   return structuredClone(planner);
 }
+let clearedStats = false;
+/** Invented days: a year with ?full, one day with ?days=1, and so on. */
+function sampleSummary(): Summary {
+  const query = new URLSearchParams(location.search);
+  const today = Math.floor((Date.now() / 1000 + 19800) / 86400);
+  const count = clearedStats
+    ? 0
+    : Number(query.get("days") ?? (query.has("full") ? 365 : 9));
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const iso = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10);
+  const apps = ["VS Code", "WhatsApp", "Chrome", "Slack", "Word"];
+  const days: VoiceDay[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const day = today - i,
+      weekend = [0, 6].includes(new Date(day * 864e5).getUTCDay());
+    const season = 0.55 + 0.45 * Math.sin(i / 23) + 0.25 * Math.sin(i / 7.3);
+    const roll = random();
+    if (i && (roll < (weekend ? 0.42 : 0.1) || (i > 118 && i < 131))) continue;
+    const words = i
+      ? Math.round(
+          (90 + 900 * Math.max(0.05, season) * random()) *
+            (weekend ? 0.5 : 1) *
+            (random() > 0.95 ? 2.1 : 1),
+        )
+      : (value.runtime.today?.words ?? 420);
+    const usual = 14.5 + 5.2 * Math.sin(i / 31) + (random() - 0.5) * 4;
+    const shape = Array.from({ length: 24 }, (_, hour) =>
+      hour < 8 || hour > 23
+        ? 0
+        : Math.max(0, random() * Math.exp(-((hour - usual) ** 2) / 22) - 0.12),
+    );
+    const sum = shape.reduce((a, b) => a + b, 0) || 1;
+    days.push({
+      date: iso(day),
+      words,
+      seconds: words / 2.4,
+      recordings: Math.max(1, Math.round(words / 45)),
+      hours: shape.map((part) => Math.round((part / sum) * words)),
+      app: apps[Math.floor(random() * apps.length)],
+      use: {},
+    });
+  }
+  const runs: [string, string, number][] = [];
+  let from = -1,
+    last = -9,
+    length = 0;
+  const close = () => {
+    if (length > 1) runs.push([iso(from), iso(last), length]);
+  };
+  for (const { date } of days) {
+    const day = dayIndex(date);
+    if (day - last > 2) {
+      close();
+      from = day;
+      length = 0;
+    }
+    last = day;
+    length++;
+  }
+  close();
+  const best = days.reduce<VoiceDay | null>(
+    (top, day) => (!top || day.words > top.words ? day : top),
+    null,
+  );
+  const week = [820, 1310, 640, 0, 1760, 210, 0];
+  const have = {
+    streak: Math.max(length, ...runs.map((run) => run[2])),
+    words: days.reduce((sum, day) => sum + day.words, 0),
+  };
+  return {
+    rewards: themeList.flatMap(({ id, earned }) =>
+      earned
+        ? [
+            {
+              theme: id,
+              ...earned,
+              have: Math.min(earned.goal, have[earned.kind]),
+              won: have[earned.kind] >= earned.goal,
+            },
+          ]
+        : [],
+    ),
+    today: iso(today),
+    days,
+    streak: {
+      current: length,
+      best: Math.max(length, ...runs.map((run) => run[2])),
+      runs,
+      since: runs.at(-1)?.[0] ?? "",
+      restsLeft: 1,
+      today: days.length > 0,
+    },
+    typingSpeed: 40,
+    best: best && { date: best.date, words: best.words },
+    longest: days.length ? 212 : 0,
+    recap:
+      count > 20
+        ? {
+            monday: iso(
+              today - ((new Date(today * 864e5).getUTCDay() + 6) % 7) - 7,
+            ),
+            words: week,
+            total: 4740,
+            before: 4110,
+            saved: 4900,
+            seconds: 1900,
+            days: 5,
+            app: "VS Code",
+          }
+        : null,
+    use: Object.fromEntries(
+      Object.entries(used).map(([name, today]) => {
+        const times = (n: number) =>
+          Object.fromEntries(
+            Object.entries(today).map(([unit, amount]) => [unit, amount * n]),
+          );
+        return [name, { today, week: times(4), all: times(19) }];
+      }),
+    ),
+  };
+}
+/** The engine reads real keys. This follows the page's own keys instead. */
+let stopListening = () => {};
+function listenForKeys() {
+  stopListening();
+  const capture = (value.runtime.hotkeyCapture = {
+    state: "listening" as "listening" | "done" | "cancelled",
+    keys: "",
+    value: "",
+    problem: "",
+    warning: "",
+  });
+  const names: Record<string, string> = {
+    Control: "ctrl",
+    Alt: "alt",
+    Shift: "shift",
+    Meta: "win",
+    " ": "space",
+  };
+  const heard = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const held = [
+      event.ctrlKey && "ctrl",
+      event.altKey && "alt",
+      event.shiftKey && "shift",
+      event.metaKey && "win",
+    ].filter(Boolean) as string[];
+    const key = names[event.key] ?? event.key.toLowerCase();
+    capture.keys = held.join("+");
+    if (event.type === "keyup") return;
+    capture.problem = "";
+    if (held.includes(key)) return;
+    if (key === "escape") {
+      capture.state = "cancelled";
+      return;
+    }
+    if (!held.length && !/^f\d+$/.test(key)) {
+      capture.problem = `You need ${hotkeyName(key)} for typing. Add Ctrl, Alt or Win to it.`;
+      return;
+    }
+    capture.value = [...held, key].join("+");
+    if (capture.value === "ctrl+c")
+      capture.warning =
+        "Many apps use Ctrl + C. They won't get it while VoicePrompt runs.";
+    capture.state = "done";
+  };
+  window.addEventListener("keydown", heard, true);
+  window.addEventListener("keyup", heard, true);
+  stopListening = () => {
+    window.removeEventListener("keydown", heard, true);
+    window.removeEventListener("keyup", heard, true);
+    value.runtime.hotkeyCapture = null;
+  };
+}
 export async function previewRequest(
   method: string,
   p: Record<string, unknown>,
@@ -448,6 +755,7 @@ export async function previewRequest(
     const model = sampleModels.find((m) => m.id === p.id && m.installed);
     if (!model) throw new Error("Download the sample model first.");
     settings.selected_model_id = model.id;
+    settings.speech_source = "local";
     settings.backend = model.engine as Settings["backend"];
     value.runtime.ready = true;
     value.runtime.status = "ready";
@@ -484,11 +792,44 @@ export async function previewRequest(
     value.runtime.latestText = String(p.text);
     return { ok: true };
   }
+  if (method === "cloud.status") return cloudStatus();
+  if (method === "cloud.key.save") {
+    if (String(p.key).trim().length < 8)
+      throw new Error(
+        "That doesn't look like a key. Copy it again from the provider's page.",
+      );
+    keys.add(String(p.provider));
+    keyCheck = {
+      provider: String(p.provider),
+      state: "good",
+      message: "Preview only: nothing was saved or checked.",
+    };
+    return cloudStatus();
+  }
+  if (method === "cloud.key.remove") {
+    keys.delete(String(p.provider));
+    keyCheck = null;
+    return cloudStatus();
+  }
+  if (method === "stats.summary") return sampleSummary();
+  if (method === "stats.clear") {
+    clearedStats = true;
+    return { ok: true };
+  }
+  if (method === "hotkey.capture") {
+    listenForKeys();
+    return { ok: true };
+  }
+  if (method === "hotkey.capture.stop") {
+    stopListening();
+    return { ok: true };
+  }
   if (method === "command.undo") {
     value.runtime.command = null;
     return { ok: true };
   }
   if (method === "bootstrap") {
+    cloudNow();
     snapshot();
     return structuredClone(value);
   }

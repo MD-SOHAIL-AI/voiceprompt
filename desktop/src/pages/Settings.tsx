@@ -4,6 +4,7 @@ import {
   AudioLines,
   Bell,
   BookA,
+  MessageSquareCode,
   Mic,
   Palette,
   Play,
@@ -13,7 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { notify, settingsTabs, useApp, type SettingsTab } from "../store";
-import type { AppKind, Settings, WritingStyle } from "../types";
+import type { AppKind, Settings, SoundPack, WritingStyle } from "../types";
 import {
   Button,
   Field,
@@ -22,11 +23,14 @@ import {
   Toggle,
   useAction,
 } from "../components/ui";
+import { Backup } from "../components/Backup";
+import { HotkeyField } from "../components/HotkeyField";
 import { AppearanceSettings } from "../components/AppearanceSettings";
 import { version as appVersion } from "../../package.json";
 import { Updates } from "../components/Updates";
 import { ModelLibrary } from "../components/ModelLibrary";
 import { useUnsavedChanges } from "../lib/updates";
+import { PromptMode, VoiceChoice } from "../components/Cloud";
 import { useMicrophones } from "./Home";
 
 type Pair = { id: number; from: string; to: string };
@@ -48,6 +52,22 @@ const speechKeys = [
   "backend",
   "model",
   "streaming_model",
+  // Keys are kept as soon as they are pressed.
+  "hotkey",
+  "repaste_hotkey",
+  "undo_hotkey",
+  "prompt_hotkey",
+  "edit_hotkey",
+  "sound_pack",
+  "speech_source",
+  "cloud_provider",
+  "cloud_language",
+  "tanglish_style",
+  "azure_resource",
+  "cloud_agreed",
+  "cloud_models",
+  "cloud_limits",
+  "prompt_mode",
 ] as const;
 
 const appKinds: Record<AppKind, { name: string; hint: string }> = {
@@ -69,10 +89,19 @@ const sayings = [
   "Pause the timer",
   "Open history",
 ];
+const soundPacks: { id: SoundPack; name: string; hint: string }[] = [
+  { id: "classic", name: "Classic", hint: "A soft click" },
+  { id: "glass", name: "Glass", hint: "Thin and clear" },
+  { id: "marimba", name: "Marimba", hint: "Warm wood" },
+  { id: "tape", name: "Tape", hint: "Old buttons" },
+  { id: "arcade", name: "Arcade", hint: "Tiny square waves" },
+  { id: "space", name: "Space", hint: "Slow and wide" },
+];
 const tabIcons: Record<SettingsTab, typeof Mic> = {
   Voice: Mic,
   Models: AudioLines,
   Text: BookA,
+  "Prompt mode": MessageSquareCode,
   Shortcuts: Zap,
   Look: Palette,
   Reminders: Bell,
@@ -91,6 +120,7 @@ export function SettingsPage() {
     tab = useApp((s) => s.settingsTab);
   const setTab = (settingsTab: SettingsTab) => useApp.setState({ settingsTab });
   const action = useAction();
+  const next = useRef<ReturnType<typeof setTimeout>>(undefined);
   const baseline = useRef(saved);
   const [form, setForm] = useState<Settings>(() => structuredClone(saved)),
     [pairs, setPairs] = useState<Pair[]>(() => toPairs(saved.replacements)),
@@ -106,20 +136,16 @@ export function SettingsPage() {
   useUnsavedChanges(dirty, "settings changes");
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setForm((previous) => ({ ...previous, [key]: value }));
+  // These are kept the moment they change, by the model list and the keys.
+  // Unsaved changes to everything else stay as they are.
+  const immediate = JSON.stringify(speechKeys.map((key) => saved[key]));
   useEffect(() => {
-    // Model selection is applied immediately by the library; keep unrelated
-    // unsaved settings while adopting the authoritative speech choice.
     const speech = Object.fromEntries(
       speechKeys.map((key) => [key, saved[key]]),
     );
     baseline.current = { ...baseline.current, ...speech };
     setForm((draft) => ({ ...draft, ...speech }));
-  }, [
-    saved.selected_model_id,
-    saved.backend,
-    saved.model,
-    saved.streaming_model,
-  ]);
+  }, [immediate]);
   const select = <K extends keyof Settings>(
     key: K,
     label: string,
@@ -222,24 +248,118 @@ export function SettingsPage() {
       );
     }
   }
+  /** The start and the end, then what landing sounds like. */
+  const hear = (pack: SoundPack) => {
+    void action.run("sound.preview", { cue: "start", pack });
+    clearTimeout(next.current);
+    next.current = setTimeout(
+      () => void action.run("sound.preview", { cue: "win", pack }),
+      450,
+    );
+  };
+  const localModels = () => (
+    <>
+      <Group title="Memory">
+        {toggle(
+          "preload_model",
+          "Load the model when VoicePrompt opens",
+          "Your first recording is faster, and the model uses memory from the start.",
+        )}
+        {select(
+          "idle_unload_minutes",
+          "Free the model's memory when idle",
+          [
+            ["5", "After 5 minutes"],
+            ["15", "After 15 minutes"],
+            ["30", "After 30 minutes"],
+            ["60", "After 1 hour"],
+            ["0", "Never"],
+          ],
+          "Your next recording still starts at once. It finishes after the model reloads.",
+        )}
+      </Group>
+      <details className="settings-section">
+        <summary>Advanced speech settings</summary>
+        <div className="form-grid">
+          {select("nemotron_device", "Nemotron, Cohere and 110M run on", [
+            ["vulkan", "Graphics (Vulkan)"],
+            ["cpu", "Processor (CPU)"],
+          ])}
+          {select("device", "Whisper runs on", [
+            ["cpu", "Processor (CPU)"],
+            ["cuda", "NVIDIA graphics (CUDA)"],
+            ["auto", "Automatic"],
+          ])}
+          <Field label="Whisper language" hint="For example en, hi or ta.">
+            <input
+              value={form.language}
+              disabled={form.backend !== "whisper"}
+              onChange={(e) => set("language", e.target.value)}
+            />
+          </Field>
+          <Field label="Whisper model">
+            <input
+              value={form.model}
+              readOnly={form.selected_model_id !== "legacy"}
+              onChange={(e) => set("model", e.target.value)}
+            />
+          </Field>
+          {select("compute_type", "Whisper precision", [
+            ["int8", "INT8"],
+            ["float16", "Float16"],
+            ["float32", "Float32"],
+            ["int8_float16", "INT8 / Float16"],
+            ["auto", "Automatic"],
+          ])}
+          <Field label="Whisper beam size">{number("beam_size", 10)}</Field>
+          <Field label="CPU threads (not Nemotron or Moonshine)">
+            {number("cpu_threads", 12)}
+          </Field>
+          {select("capture_mode", "Windows audio system", [
+            ["auto", "Automatic"],
+            ["wasapi", "WASAPI"],
+            ["mme", "MME"],
+          ])}
+        </div>
+        {toggle("vad_filter", "Skip silence (Whisper)")}
+        {form.backend === "whisper" &&
+          toggle(
+            "whisper_phrase_decoding",
+            "Process phrases while speaking (preview)",
+            "Keep this off unless it is faster and as accurate on this computer.",
+          )}
+        <p className="muted">
+          Every engine except Whisper recognizes English only.
+        </p>
+      </details>
+    </>
+  );
   const panels: Record<SettingsTab, () => ReactNode> = {
     Voice: () => (
       <>
-        <Group title="Recording key">
-          <div className="form-grid">
-            {select("hotkey", "Key", [
-              ["right_ctrl", "Right Ctrl"],
-              ["left_ctrl", "Left Ctrl"],
-              ["right_alt", "Right Alt"],
-              ["left_alt", "Left Alt"],
-              ["f8", "F8"],
-              ["f9", "F9"],
-            ])}
-            {select("recording_mode", "How it works", [
-              ["ptt", "Hold to talk"],
-              ["toggle", "Press to start, press to stop"],
-            ])}
+        <Group
+          title="Your keys"
+          hint="Click a box and press the keys you want. They work in every app."
+        >
+          <div className="hotkeys">
+            <HotkeyField role="hotkey" label="Talk" value={saved.hotkey} />
+            <HotkeyField
+              role="repaste_hotkey"
+              label="Paste my last text again"
+              hint="Where your cursor is now"
+              value={saved.repaste_hotkey}
+            />
+            <HotkeyField
+              role="undo_hotkey"
+              label="Take back the last dictation"
+              hint="Only if you haven't typed since"
+              value={saved.undo_hotkey}
+            />
           </div>
+          {select("recording_mode", "How the talk key works", [
+            ["ptt", "Hold to talk"],
+            ["toggle", "Press to start, press to stop"],
+          ])}
           <p className="muted">
             <KeyCap>Esc</KeyCap> cancels a recording, and nothing is pasted.
           </p>
@@ -264,107 +384,73 @@ export function SettingsPage() {
           )}
         </Group>
         <Group title="Sounds">
-          {toggle(
-            "sound_feedback",
-            "Play a click when recording starts and ends",
-          )}
-          <div className="button-row">
-            {(
-              [
-                ["start", "Start sound"],
-                ["stop", "Finish sound"],
-              ] as const
-            ).map(([cue, name]) => (
-              <Button
-                key={cue}
-                disabled={action.pending || working}
-                onClick={() => void action.run("sound.preview", { cue })}
-              >
-                <Play size={14} fill="currentColor" />
-                {name}
-              </Button>
+          {toggle("sound_feedback", "Play sounds while I dictate")}
+          <fieldset className="sound-packs" disabled={!form.sound_feedback}>
+            <legend className="sr-only">Set of sounds</legend>
+            {soundPacks.map(({ id, name, hint }) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="sound-pack"
+                  checked={saved.sound_pack === id}
+                  onChange={async () => {
+                    if (
+                      await action.run("settings.save", {
+                        settings: { sound_pack: id },
+                      })
+                    )
+                      hear(id);
+                  }}
+                  onClick={() => saved.sound_pack === id && hear(id)}
+                />
+                <span>
+                  <strong>
+                    <Play size={13} fill="currentColor" />
+                    {name}
+                  </strong>
+                  <small>{hint}</small>
+                </span>
+              </label>
             ))}
-          </div>
+          </fieldset>
+          {form.sound_feedback &&
+            toggle(
+              "win_sounds",
+              "A small sound when my words land",
+              "And a bigger one for a record.",
+            )}
         </Group>
       </>
     ),
     Models: () => (
       <>
-        <ModelLibrary />
-        <Group title="Memory">
-          {toggle(
-            "preload_model",
-            "Load the model when VoicePrompt opens",
-            "Your first recording is faster, and the model uses memory from the start.",
-          )}
-          {select(
-            "idle_unload_minutes",
-            "Free the model's memory when idle",
-            [
-              ["5", "After 5 minutes"],
-              ["15", "After 15 minutes"],
-              ["30", "After 30 minutes"],
-              ["60", "After 1 hour"],
-              ["0", "Never"],
-            ],
-            "Your next recording still starts at once. It finishes after the model reloads.",
-          )}
-        </Group>
-        <details className="settings-section">
-          <summary>Advanced speech settings</summary>
-          <div className="form-grid">
-            {select("nemotron_device", "Nemotron, Cohere and 110M run on", [
-              ["vulkan", "Graphics (Vulkan)"],
-              ["cpu", "Processor (CPU)"],
-            ])}
-            {select("device", "Whisper runs on", [
-              ["cpu", "Processor (CPU)"],
-              ["cuda", "NVIDIA graphics (CUDA)"],
-              ["auto", "Automatic"],
-            ])}
-            <Field label="Whisper language" hint="For example en, hi or ta.">
-              <input
-                value={form.language}
-                disabled={form.backend !== "whisper"}
-                onChange={(e) => set("language", e.target.value)}
-              />
-            </Field>
-            <Field label="Whisper model">
-              <input
-                value={form.model}
-                readOnly={form.selected_model_id !== "legacy"}
-                onChange={(e) => set("model", e.target.value)}
-              />
-            </Field>
-            {select("compute_type", "Whisper precision", [
-              ["int8", "INT8"],
-              ["float16", "Float16"],
-              ["float32", "Float32"],
-              ["int8_float16", "INT8 / Float16"],
-              ["auto", "Automatic"],
-            ])}
-            <Field label="Whisper beam size">{number("beam_size", 10)}</Field>
-            <Field label="CPU threads (not Nemotron or Moonshine)">
-              {number("cpu_threads", 12)}
-            </Field>
-            {select("capture_mode", "Windows audio system", [
-              ["auto", "Automatic"],
-              ["wasapi", "WASAPI"],
-              ["mme", "MME"],
-            ])}
-          </div>
-          {toggle("vad_filter", "Skip silence (Whisper)")}
-          {form.backend === "whisper" &&
-            toggle(
-              "whisper_phrase_decoding",
-              "Process phrases while speaking (preview)",
-              "Keep this off unless it is faster and as accurate on this computer.",
-            )}
-          <p className="muted">
-            Every engine except Whisper recognizes English only.
-          </p>
-        </details>
+        <VoiceChoice>
+          <ModelLibrary />
+        </VoiceChoice>
+        {saved.speech_source === "local" && localModels()}
       </>
+    ),
+    "Prompt mode": () => (
+      <PromptMode
+        keys={(disabled) => (
+          <div className="hotkeys">
+            <HotkeyField
+              role="prompt_hotkey"
+              label="Talk in Prompt mode"
+              hint="Pastes a clear prompt"
+              value={saved.prompt_hotkey}
+              disabled={disabled}
+            />
+            <HotkeyField
+              role="edit_hotkey"
+              label="Change the selected text"
+              hint="Say “make this shorter” or “fix the grammar”"
+              value={saved.edit_hotkey}
+              disabled={disabled}
+            />
+          </div>
+        )}
+      />
     ),
     Text: () => (
       <>
@@ -544,6 +630,21 @@ export function SettingsPage() {
           </div>
         </Group>
         <Group
+          title="Move to another computer"
+          hint="A backup holds your voice shortcuts and dictionary in one file. It stays where you save it."
+        >
+          <Backup
+            words={{
+              shortcuts: Object.fromEntries(filled(snippets)),
+              dictionary: Object.fromEntries(filled(pairs)),
+            }}
+            onChange={(words) => {
+              setSnippets(toPairs(words.shortcuts));
+              setPairs(toPairs(words.dictionary));
+            }}
+          />
+        </Group>
+        <Group
           title="Tell VoicePrompt what to do"
           hint="This works only while this window is in front, so it never gets mixed up with dictation."
         >
@@ -584,7 +685,10 @@ export function SettingsPage() {
           <div>
             <h2>VoicePrompt {appVersion.split(".", 2).join(".")}</h2>
             <p className="muted">
-              Version {appVersion}. Speech and text stay on this computer.
+              Version {appVersion}.{" "}
+              {saved.speech_source === "cloud" || saved.prompt_mode
+                ? "Your history and settings stay on this computer."
+                : "Speech and text stay on this computer."}
             </p>
           </div>
           <Button

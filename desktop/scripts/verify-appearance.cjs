@@ -46,7 +46,10 @@ module.exports = async function verifyAppearance({
   report.themes = [];
   const choice = main.getByRole("group", { name: "App theme", exact: true });
   const names = await choice.locator(".theme-name").allInnerTexts();
-  assert.equal(names.length, 32);
+  assert.equal(names.length, 36);
+  // Four themes come with use. A new profile still has to earn them, and the
+  // preview's year of dictations has.
+  await expect(choice.locator("[data-locked]")).toHaveCount(native ? 4 : 0);
   // Colours of every theme are checked in themes.test.ts. The packaged app
   // proves the switch itself with one theme of each layout.
   const chosen = native

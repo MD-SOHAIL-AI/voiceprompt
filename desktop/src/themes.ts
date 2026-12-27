@@ -2,6 +2,7 @@ import { ensure, mix, readable } from "./lib/colour";
 
 export const themeGroups = [
   "Signature",
+  "Earned",
   "Space",
   "Science",
   "Sci-fi",
@@ -38,6 +39,8 @@ interface ThemeSource {
   mark: [string, string, string];
   /** Laid over the scene so that text on it stays readable. */
   shade?: string;
+  /** Comes with use. The engine keeps the same goals in stats.py. */
+  earned?: { kind: "streak" | "words"; goal: number };
   /** Sharp corners, for themes drawn on a grid. */
   square?: boolean;
 }
@@ -567,6 +570,72 @@ const sources = {
     strongInk: "#3a1d12",
     rim: "#9c5a2c",
     mark: ["#f6c945", "#d9481f", "#3a1d12"],
+  },
+  lantern: {
+    name: "Lantern",
+    group: "Earned",
+    earned: { kind: "streak", goal: 3 },
+    layout: "low",
+    font: ["Lexend"],
+    words: { size: 33, weight: 450, leading: 1.3, tracking: -0.02 },
+    digit: 0.67,
+    sheet: "#191538",
+    ink: "#fff3e2",
+    muted: "#cdb9d6",
+    strong: "#ffc271",
+    strongInk: "#3b1606",
+    rim: "#6a4a78",
+    mark: ["#ffd48a", "#ff8a4a", "#1d1a4a"],
+    shade: fade(0, "14 11 34", 20, 64, 0.9),
+  },
+  prism: {
+    name: "Prism",
+    group: "Earned",
+    earned: { kind: "words", goal: 2_500 },
+    light: true,
+    layout: "top",
+    font: ["Figtree"],
+    words: { size: 36, weight: 620, leading: 1.22, tracking: -0.015 },
+    sheet: "#f4eff2",
+    ink: "#241d33",
+    muted: "#5d5470",
+    strong: "#5a2fd6",
+    strongInk: "#ffffff",
+    rim: "#b7a8cf",
+    mark: ["#ffb11f", "#ff5a7a", "#3b2a86"],
+    shade: `${fade(180, "250 246 242", 22, 52, 0.9)}, ${fade(0, "240 235 244", 14, 34, 0.94)}`,
+  },
+  comet: {
+    name: "Comet",
+    group: "Earned",
+    earned: { kind: "streak", goal: 7 },
+    layout: "low",
+    font: ["Exo 2"],
+    words: { size: 34, weight: 600, leading: 1.22 },
+    sheet: "#0a1730",
+    ink: "#eef7ff",
+    muted: "#a8c1dc",
+    strong: "#8bdcff",
+    strongInk: "#04203a",
+    rim: "#355f8f",
+    mark: ["#ffffff", "#7fd4ff", "#0b1f40"],
+    shade: fade(0, "5 11 26", 20, 60, 0.9),
+  },
+  umbra: {
+    name: "Umbra",
+    group: "Earned",
+    earned: { kind: "words", goal: 10_000 },
+    layout: "top",
+    font: ["Oxanium"],
+    words: { size: 38, weight: 600, leading: 1.2 },
+    sheet: "#0e0a20",
+    ink: "#efeaff",
+    muted: "#b0a5dc",
+    strong: "#a18bff",
+    strongInk: "#120a33",
+    rim: "#4a37a0",
+    mark: ["#cfc2ff", "#6f8dff", "#150e33"],
+    shade: `${fade(180, "8 6 16", 8, 46, 0.72)}, ${fade(0, "7 5 16", 15, 32, 0.92)}`,
   },
 } satisfies Record<string, ThemeSource>;
 

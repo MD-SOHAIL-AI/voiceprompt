@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from voiceprompt.config import Settings
-from voiceprompt.hotkeys import PushToTalkHotkey, KEYS
+from voiceprompt.hotkeys import PushToTalkHotkey
 from voiceprompt.recorder import Recording, PushToTalkRecorder, RecorderConfig
 from voiceprompt.session import AudioQueue, DictationSession, IncompleteRecording, ReplayRecorder
 from voiceprompt.state import StopReason
@@ -141,18 +141,19 @@ class ReliabilityTests(unittest.TestCase):
         self.assertTrue(key._takes_escape(down, escape))
         self.assertTrue(key._takes_escape(up, escape))
         self.assertFalse(key._takes_escape(down, escape))
-        self.assertEqual(key._events.get_nowait(), "cancel")
+        self.assertEqual(key._events.get_nowait()[0], "cancel")
         self.assertTrue(key._events.empty())
 
     def test_injected_keys_and_repeats_do_not_create_extra_actions(self):
-        key = PushToTalkHotkey("right_ctrl", Mock(), Mock())
-        key._handle_press(KEYS["right_ctrl"], injected=True)
+        key = PushToTalkHotkey("right_ctrl", Mock(), Mock(), is_down=lambda code: False)
+        real, injected = SimpleNamespace(vkCode=0xA3, flags=0), SimpleNamespace(vkCode=0xA3, flags=0x10)
+        key._takes(True, injected)
         self.assertFalse(key.pressed)
-        key._handle_press(KEYS["right_ctrl"])
-        key._handle_press(KEYS["right_ctrl"])
-        key._handle_release(KEYS["right_ctrl"], injected=True)
+        key._takes(True, real)
+        key._takes(True, real)
+        key._takes(False, injected)
         self.assertTrue(key.pressed)
-        key._handle_release(KEYS["right_ctrl"])
-        self.assertEqual([key._events.get_nowait(), key._events.get_nowait()], ["press", "release"])
+        key._takes(False, real)
+        self.assertEqual([key._events.get_nowait()[0] for _ in range(2)], ["press", "release"])
         key.on_press.assert_not_called()
         key.on_release.assert_not_called()

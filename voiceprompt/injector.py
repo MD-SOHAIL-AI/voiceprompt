@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import sys
 import threading
 import time
 
 import pyperclip
 from pyperclip import PyperclipException
 
-from voiceprompt.windows import paste_shortcut, foreground_window, modifiers_down
+from voiceprompt.windows import copy_shortcut, paste_shortcut, foreground_window, modifiers_down
 from voiceprompt.clipboard import snapshot_clipboard, sequence_number, ClipboardSnapshot, publish_delayed_text
 
 
@@ -19,8 +20,9 @@ class PasteError(RuntimeError):
 class TextInjector:
     """Serialize clipboard handoffs; a shortcut is not an insertion receipt."""
 
-    def __init__(self, preserve_clipboard: bool = True, restore_delay: float = 0.25) -> None:
+    def __init__(self, preserve_clipboard: bool = True, restore_delay: float = 0.25, *, receipts: bool = False) -> None:
         self.preserve_clipboard = preserve_clipboard
+        self.receipts = receipts  # Learn whether the destination read the text.
         self.restore_delay = restore_delay  # Compatibility; not a paste deadline.
         self._lock = threading.RLock()
         self._generation = 0
@@ -38,6 +40,11 @@ class TextInjector:
     def can_restore(self):
         with self._lock:
             return self._previous is not None and self._owns()
+
+    @property
+    def receipt(self):
+        """An event that is set once the destination has read the last paste, or None."""
+        return self._lease.consumed if self._lease is not None else None
 
     def inject(self, text: str, target_window: int = 0, cancelled=None, *, replace_clipboard=False) -> float:
         if not text.strip():
@@ -64,8 +71,11 @@ class TextInjector:
             self._lease = None
             self._previous = previous
             try:
-                if isinstance(previous, ClipboardSnapshot):
-                    self._lease = publish_delayed_text(text, previous, target_window)
+                original = previous
+                if previous is None and self.receipts and sys.platform == "win32":
+                    original = ClipboardSnapshot([], sequence_number())  # Nothing to bring back.
+                if isinstance(original, ClipboardSnapshot):
+                    self._lease = publish_delayed_text(text, original, target_window)
                     self._sequence = self._lease.sequence
                 else:
                     pyperclip.copy(text)
@@ -96,6 +106,34 @@ class TextInjector:
         if lease is not None and previous is not None:
             threading.Thread(target=self._restore_after_read, args=(lease, generation), name="clipboard-handoff", daemon=True).start()
         return sent_at
+
+    def copy_selection(self, target_window: int, cancelled=lambda: False) -> str:
+        """The text that is selected in another app, with the clipboard put back as it was."""
+        with self._lock:
+            try:
+                before = snapshot_clipboard()
+            except (RuntimeError, OSError) as exc:
+                raise PasteError("clipboard_preservation", "The clipboard holds something that can't be put back. Copy something else first.") from exc
+            if cancelled() or foreground_window() != target_window or modifiers_down():
+                raise PasteError("focus_changed", "The app changed. Select the text and press the key again.")
+            start = sequence_number()
+            copy_shortcut()
+            deadline = time.monotonic() + 0.7
+            while sequence_number() == start and time.monotonic() < deadline:
+                time.sleep(0.01)
+            if sequence_number() == start:
+                return ""  # Nothing was selected.
+            time.sleep(0.03)
+            try:
+                return pyperclip.paste()
+            except PyperclipException:
+                return ""
+            finally:
+                if isinstance(before, ClipboardSnapshot):
+                    try:
+                        before.restore(sequence_number())
+                    except (RuntimeError, OSError):
+                        pass
 
     def _restore_after_read(self, lease, generation):
         # An unattributable read (for example by a clipboard manager) must not

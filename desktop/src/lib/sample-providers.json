@@ -1,0 +1,125 @@
+[
+  {
+    "id": "deepgram",
+    "name": "Deepgram",
+    "about": "Quick and accurate in English.",
+    "offer": "$200 of credit to start, with no card.",
+    "note": "",
+    "tamil": "both",
+    "models": ["nova-3"],
+    "keyPage": "https://console.deepgram.com/",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "sarvam",
+    "name": "Sarvam",
+    "about": "Made for Indian languages. The best fit for Tamil and Tanglish.",
+    "offer": "₹100 of credit to start.",
+    "note": "",
+    "tamil": "both",
+    "models": ["saaras:v4", "saaras:v3"],
+    "keyPage": "https://dashboard.sarvam.ai/",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "groq",
+    "name": "Groq",
+    "about": "Whisper on very fast computers.",
+    "offer": "A free plan with a daily limit.",
+    "note": "",
+    "tamil": "tamil",
+    "models": ["whisper-large-v3-turbo", "whisper-large-v3"],
+    "keyPage": "https://console.groq.com/keys",
+    "unit": "seconds",
+    "published": {
+      "requests": 100,
+      "seconds": 7200
+    }
+  },
+  {
+    "id": "gemini",
+    "name": "Gemini",
+    "about": "Google's AI model. Writes Tanglish well.",
+    "offer": "A free plan with a daily limit.",
+    "note": "On the free plan, Google may use what you send to improve its products.",
+    "tamil": "both",
+    "models": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
+    "keyPage": "https://aistudio.google.com/apikey",
+    "unit": "tokens",
+    "published": {}
+  },
+  {
+    "id": "assemblyai",
+    "name": "AssemblyAI",
+    "about": "Accurate with long recordings.",
+    "offer": "$50 of credit to start, with no card.",
+    "note": "",
+    "tamil": "both",
+    "models": ["assemblyai-stt-3-7", "universal-2"],
+    "keyPage": "https://www.assemblyai.com/dashboard",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI",
+    "about": "OpenAI's own speech model.",
+    "offer": "",
+    "note": "OpenAI doesn't say whether this model knows Tamil.",
+    "tamil": "",
+    "models": ["gpt-transcribe"],
+    "keyPage": "https://platform.openai.com/api-keys",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "elevenlabs",
+    "name": "ElevenLabs",
+    "about": "Knows over 90 languages.",
+    "offer": "",
+    "note": "",
+    "tamil": "both",
+    "models": ["scribe_v2"],
+    "keyPage": "https://elevenlabs.io/app/settings/api-keys",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "azure",
+    "name": "Azure",
+    "about": "Microsoft's speech service. It also needs your resource's name.",
+    "offer": "",
+    "note": "",
+    "tamil": "tamil",
+    "models": ["fast"],
+    "keyPage": "https://portal.azure.com/",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "speechmatics",
+    "name": "Speechmatics",
+    "about": "Has a model for Tamil and English together.",
+    "offer": "",
+    "note": "",
+    "tamil": "both",
+    "models": ["enhanced", "standard"],
+    "keyPage": "https://portal.speechmatics.com/",
+    "unit": "seconds",
+    "published": {}
+  },
+  {
+    "id": "gladia",
+    "name": "Gladia",
+    "about": "Knows over 100 languages, also mixed.",
+    "offer": "",
+    "note": "",
+    "tamil": "both",
+    "models": ["solaria-1"],
+    "keyPage": "https://app.gladia.io/",
+    "unit": "seconds",
+    "published": {}
+  }
+]

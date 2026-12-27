@@ -1,3 +1,4 @@
+import { providerName } from "./providers";
 export function countdown(seconds: number): string {
   const total = Math.max(0, Math.ceil(Number.isFinite(seconds) ? seconds : 0));
   if (total >= 86400)
@@ -54,14 +55,18 @@ export function untilText(seconds: number) {
 }
 export const wordCount = (text: string) =>
   text.trim() ? text.trim().split(/\s+/).length : 0;
-export const plural = (count: number, word: string) =>
-  `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count: number, word: string, many = `${word}s`) =>
+  `${count.toLocaleString()} ${count === 1 ? word : many}`;
 export function engineName(settings: {
   backend: string;
   model: string;
   streaming_model: string;
   selected_model_id: string;
+  speech_source?: string;
+  cloud_provider?: string;
 }) {
+  if (settings.speech_source === "cloud")
+    return providerName(settings.cloud_provider ?? "");
   if (settings.selected_model_id === "none") return "No model selected";
   return (
     (
@@ -96,17 +101,31 @@ export function localInput(timestamp?: number | null, zone?: string) {
 export function unixInput(value: string) {
   return value ? new Date(value).getTime() / 1000 : null;
 }
+const symbols: Record<string, string> = {
+  semicolon: ";",
+  equals: "=",
+  comma: ",",
+  minus: "-",
+  period: ".",
+  slash: "/",
+  backquote: "`",
+  left_bracket: "[",
+  backslash: "\\",
+  right_bracket: "]",
+  quote: "'",
+  extra_backslash: "\\",
+};
+/** One label for each key: "ctrl+shift+space" is Ctrl, Shift and Space. */
+export function hotkeyParts(key: string) {
+  return key
+    .split("+")
+    .filter(Boolean)
+    .map(
+      (part) =>
+        symbols[part] ??
+        part.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    );
+}
 export function hotkeyName(key: string) {
-  return (
-    (
-      {
-        right_ctrl: "Right Ctrl",
-        left_ctrl: "Left Ctrl",
-        right_alt: "Right Alt",
-        left_alt: "Left Alt",
-        f8: "F8",
-        f9: "F9",
-      } as Record<string, string>
-    )[key] ?? key
-  );
+  return hotkeyParts(key).join(" + ");
 }

@@ -28,6 +28,9 @@ class HeadlessPresentation:
 
 
 from voiceprompt.config import validate_settings
+from voiceprompt.sounds import PACKS
+from voiceprompt import meter, vault
+from voiceprompt.cloud import CHECKED, PROVIDERS
 
 
 def ordered_items(kind, items):
@@ -91,11 +94,16 @@ class DesktopService:
                     "liveText": self.live_text(), "target": self.target(),
                     "spokenText": getattr(app, "spoken_text", ""), "changedBy": getattr(app, "changed_by", ""),
                     "command": app.command.public() if getattr(app, "command", None) else None,
+                    "hotkeyCapture": app.capture.public() if getattr(app, "capture", None) else None,
                     "storageWarning": getattr(app, "storage_warning", ""),
                     "credentialWarning": getattr(app, "credential_warning", ""),
                     "desiredSettingsRevision": getattr(app, "_settings_revision", 0),
                     "appliedSettingsRevision": getattr(app, "_applied_settings_revision", 0),
-                    "today": app.usage.snapshot() if getattr(app, "usage", None) else None,
+                    "today": app.stats.snapshot() if getattr(app, "stats", None) else None,
+                    "lastSaved": app.stats.last if getattr(app, "stats", None) else None,
+                    "cloud": self.cloud_now(), "keyCheck": getattr(app, "key_check", None),
+                    "writtenBy": getattr(app, "written_by", ""),
+                    "moment": app.stats.moment if getattr(app, "stats", None) else None,
                     "error": app.last_error, "detail": app.detail, "failedAudio": bool(app._failed_audio),
                     "recording": bool(app.recorder.is_recording), "insertionStatus": getattr(app, "insertion_status", "none"),
                     "insertionReason": getattr(app, "insertion_reason", ""),
@@ -107,6 +115,22 @@ class DesktopService:
                     "deferReminders": bool(app._reminder_audio_busy()),
                     "acceptanceProfile": bool(os.environ.get("VOICEPROMPT_ACCEPTANCE_DIR")),
                     "download": app.download_progress, "runtimeInfo": app.runtime_info(), "plannerError": app._planner_error}
+
+    def cloud(self):
+        """Every provider, with what was used today. A key is only ever said to be there."""
+        app = self.app
+        return {"checked": CHECKED, "check": app.key_check, "providers": [
+            {"id": item.id, "name": item.name, "about": item.about, "offer": item.offer, "note": item.note, "tamil": item.tamil,
+             "models": list(item.models), "keyPage": item.key_page, "hasKey": bool(vault.read(item.id)), "unit": item.unit,
+             "published": dict(item.limits), "meter": meter.today(app.stats, app.settings, item.id)} for item in PROVIDERS.values()]}
+
+    def cloud_now(self):
+        """The provider in use, for a small meter wherever one is shown."""
+        app = self.app
+        if getattr(app, "stats", None) is None or app.settings.speech_source != "cloud":
+            return None
+        item = PROVIDERS[app.settings.cloud_provider]
+        return {"id": item.id, "name": item.name, "meter": meter.today(app.stats, app.settings, item.id)}
 
     def live_text(self):
         """The last words heard, while a model can already tell."""
@@ -220,6 +244,10 @@ class DesktopService:
             app.correct_result(params.get("sessionId"), params.get("text"))
         elif method == "command.undo":
             app.undo_command(params.get("id"))
+        elif method == "hotkey.capture":
+            app.capture_keys(params.get("role"))
+        elif method == "hotkey.capture.stop":
+            app.capture.stop()
         elif method == "dictation.dismiss":
             app.delivery_pending = False
         elif method == "clipboard.restore":
@@ -235,8 +263,22 @@ class DesktopService:
             return {"queued": True, "revision": revision}
         elif method == "sound.preview":
             if app._working: raise ValueError("Finish recording before previewing a sound.")
-            if params.get("cue") not in {"start", "stop"}: raise ValueError("Choose a recording sound.")
-            app.sounds.play(params["cue"])
+            if params.get("cue") not in {"start", "stop", "win", "big"}: raise ValueError("Choose a sound.")
+            pack = params.get("pack", app.settings.sound_pack)
+            if pack not in PACKS: raise ValueError("Choose a set of sounds.")
+            app.sounds.play(params["cue"], pack)
+        elif method == "cloud.status":
+            return self.cloud()
+        elif method == "cloud.key.save":
+            app.save_key(str(params.get("provider", "")), params.get("key"))
+            return self.cloud()
+        elif method == "cloud.key.remove":
+            app.remove_key(str(params.get("provider", "")))
+            return self.cloud()
+        elif method == "stats.summary":
+            return app.stats.summary()
+        elif method == "stats.clear":
+            app.stats.clear()
         elif method == "privacy.retire_credentials":
             from voiceprompt.credentials import retire_cloud_credentials
             app.credential_warning = retire_cloud_credentials()

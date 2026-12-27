@@ -54,7 +54,7 @@ def spoken_breaks(text: str) -> str:
 
 
 def clean_transcript(text: str, settings) -> str:
-    if settings.remove_fillers and settings.language == "en":
+    if settings.remove_fillers and settings.spoken_language == "en":
         text = remove_fillers(text)
     if settings.spoken_line_breaks:
         text = spoken_breaks(text)

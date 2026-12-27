@@ -20,7 +20,7 @@ _SMALL = {word: value for value, word in enumerate(
 _TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fourty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
 _DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _PAGES = {
-    "home": "Dictation", "history": "History", "task": "Tasks", "tasks": "Tasks", "to do list": "Tasks",
+    "home": "Dictation", "history": "History", "voiceprint": "Voiceprint", "voice print": "Voiceprint", "stats": "Voiceprint", "task": "Tasks", "tasks": "Tasks", "to do list": "Tasks",
     "timer": "Focus timer", "timers": "Focus timer", "focus timer": "Focus timer", "alarm": "Alarms",
     "alarms": "Alarms", "contest": "Contests", "contests": "Contests", "settings": "Settings",
 }

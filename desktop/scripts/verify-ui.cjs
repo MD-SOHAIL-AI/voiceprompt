@@ -519,6 +519,56 @@ async function expand(tab) {
   report.checks.push(
     "Voice shortcuts and writing styles save and reach the engine",
   );
+  // A backup from another computer: looked at first, then added and saved.
+  const backup = (words) => ({
+    name: "VoicePrompt words.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      typeof words === "string"
+        ? words
+        : JSON.stringify({
+            app: "VoicePrompt",
+            kind: "words",
+            version: 1,
+            ...words,
+          }),
+    ),
+  });
+  const file = main.locator('input[aria-label="Backup file"]');
+  await file.setInputFiles(backup("not a backup"));
+  await expect(main.locator(".backup [role=alert]")).toContainText(
+    "This isn't a VoicePrompt backup.",
+  );
+  await file.setInputFiles(
+    backup({
+      shortcuts: { "from the old laptop": "It moved." },
+      dictionary: { "voice promt": "VoicePrompt" },
+    }),
+  );
+  const found = main.locator(".backup .notice");
+  await expect(found).toContainText("2 new entries in this backup");
+  await found.getByRole("button").first().click();
+  await main
+    .getByRole("button", { name: "Save settings", exact: true })
+    .first()
+    .click();
+  await expect(
+    main.getByRole("button", { name: "Save settings", exact: true }),
+  ).toHaveCount(0);
+  if (native)
+    await expect
+      .poll(async () => {
+        const { settings } = await rpc("bootstrap");
+        return [
+          settings.snippets["from the old laptop"],
+          settings.snippets["bridge phrase"],
+          settings.replacements["voice promt"],
+        ];
+      })
+      .toEqual(["It moved.", "Line one\nLine two", "VoicePrompt"]);
+  report.checks.push(
+    "A backup is checked, shown, added to what is there and reaches the engine",
+  );
   await verifyOwnKeys();
   await require("./verify-appearance.cjs")({
     main,

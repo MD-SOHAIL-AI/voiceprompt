@@ -1,0 +1,33 @@
+# Temporary: the wait for a cloud voice. Never merged.
+name: Measure cloud
+on:
+  push:
+    branches: ['measure/cloud']
+permissions:
+  contents: read
+jobs:
+  cloud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rtt: ['230', '40']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: main, path: old}
+      - uses: actions/checkout@v4
+        with: {ref: sharper/2.1.2, path: new}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: python -m pip install -q numpy platformdirs keyring
+      - run: openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=test
+      - run: |
+          sudo ip link set lo mtu 1500
+          sudo ethtool -K lo tso off gso off gro off || true
+          sudo tc qdisc add dev lo root netem delay $(( ${{ matrix.rtt }} / 2 ))ms rate 10mbit limit 10000
+          ping -c 2 127.0.0.1
+          export RTT=${{ matrix.rtt }}
+          timeout 500 python .bench/cloud.py $PWD/old 9441 &
+          timeout 500 python .bench/cloud.py $PWD/new 9442; wait

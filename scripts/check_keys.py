@@ -18,11 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 CTRL, SHIFT, ALT, SPACE, ESCAPE = 0xA2, 0xA0, 0xA4, 0x20, 0x1B
 
 
-def until(ready, what, seconds=5.0):
+def until(ready, what, seconds=5.0, seen=lambda: ""):
     deadline = time.monotonic() + seconds
     while not ready():
         if time.monotonic() > deadline:
-            raise AssertionError(f"Timed out: {what}")
+            raise AssertionError(f"Timed out: {what}. {seen()}")
         time.sleep(.01)
 
 
@@ -109,7 +109,7 @@ def main():
         capture._listener.wait()
         press(CTRL, SHIFT, SPACE)
         release(CTRL, SHIFT, SPACE)
-        until(lambda: capture.state == "done", "choosing a combination")
+        until(lambda: capture.state == "done", "choosing a combination", seen=lambda: f"{capture.public()} {capture._down} {events} {text()!r}")
         assert capture.value == "ctrl+shift+space", capture.value
         assert events == ["press", "release", "undo"], "Choosing a key started dictation"
         capture.start()

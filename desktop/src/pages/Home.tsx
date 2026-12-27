@@ -408,7 +408,7 @@ function Result() {
         )}
         {changedBy && spoken && (
           <p className="hint changed">
-            {changedBy}.{" "}
+            <span className="reason">{changedBy}. </span>
             <button
               className="link"
               disabled={action.pending}

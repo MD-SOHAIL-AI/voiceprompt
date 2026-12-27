@@ -653,7 +653,7 @@ summary {
 }
 .chips button {
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 9px;
   border-radius: var(--radius);
   color: var(--muted);
   font-weight: 600;
@@ -3666,6 +3666,11 @@ details.settings-section > * + * {
   [data-theme="deck"] .is-result .home-words {
     gap: 5px;
   }
+  [data-layout="tape"] .is-result .reason,
+  [data-theme="deck"] .is-result .reason,
+  [data-theme="eclipse"] .is-result .reason {
+    display: none;
+  }
   .is-result .words:not(.long, .longest) {
     font-size: clamp(17px, calc(var(--word-size) * 0.8 * var(--u)), 80px);
   }
@@ -3694,6 +3699,28 @@ details.settings-section > * + * {
   }
   .settings-tabs button {
     min-height: 36px;
+  }
+}
+/* The smallest windows: what to do with the text comes before its story. */
+@media (max-height: 560px) {
+  .is-result .reason,
+  .is-result .so-far {
+    display: none;
+  }
+  .is-result .home-words {
+    gap: 8px;
+  }
+  [data-layout="side"] .is-result .home-recent {
+    display: none;
+  }
+  [data-layout="side"] .is-result .home-words {
+    max-height: 66% !important;
+  }
+  [data-layout="low"] .is-result .home-words {
+    top: 52%;
+  }
+  :root:not([data-theme="deck"]) .is-result .home-words .button {
+    min-height: 32px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

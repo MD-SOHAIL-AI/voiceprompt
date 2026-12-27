@@ -66,7 +66,8 @@ function Assert-Drawn([string]$Name, [switch]$Stopped) {
     if ($window -eq [IntPtr]::Zero -or -not [Shown]::IsWindowVisible($window) -or [Shown]::IsIconic($window)) { throw "The window is not open: $Name" }
     [Shown]::SetForegroundWindow($window) | Out-Null
     $colours = 0
-    for ($try = 0; $try -lt 5 -and $colours -lt 200; $try++) {
+    $enough = if ($Stopped) { 30 } else { 200 }  # The message is a few words on one colour.
+    for ($try = 0; $try -lt 5 -and $colours -lt $enough; $try++) {
         if ($try) { Start-Sleep 1 }
         $box = New-Object Shown+Box
         [Shown]::GetWindowRect($window, [ref]$box) | Out-Null
@@ -83,7 +84,7 @@ function Assert-Drawn([string]$Name, [switch]$Stopped) {
     $state = Ask 'state'
     $report.looks.Add([ordered]@{ name = $Name; colours = $colours; zoomed = [Shown]::IsZoomed($window); page = $state }) | Out-Null
     Write-Host ("{0,-44} {1,5} colours, {2} frames, zoom {3}" -f $Name, $colours, $state.frames, $state.zoom)
-    if ($colours -lt 200) { throw "The window is empty: $Name" }
+    if ($colours -lt $enough) { throw "The window is empty: $Name" }
     if ($state.hidden -or $state.parts -lt 1 -or $state.frames -lt 3) { throw "The page did not wake up: $Name" }
     if ($state.stopped -ne [bool]$Stopped) { throw "The page shows the wrong thing: $Name" }
 }

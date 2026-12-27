@@ -946,9 +946,9 @@ summary {
 .places::before {
   content: "";
   position: absolute;
+  /* No left: the plate starts where the first button does. */
   top: 0;
   bottom: 0;
-  left: 0;
   width: var(--wide, 0);
   border-radius: var(--radius);
   background: var(--primary);
@@ -4567,13 +4567,13 @@ details.settings-section > * + * {
   animation: rise 0.35s var(--ease) backwards;
 }
 .compare-result header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 4px 8px;
+  gap: 2px 8px;
 }
 .compare-result header span {
-  margin-left: auto;
+  grid-column: 2;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -4597,6 +4597,10 @@ details.settings-section > * + * {
 }
 .compare-result small {
   color: var(--muted);
+}
+.compare-result li.compare-waiting {
+  align-content: center;
+  min-height: 76px;
 }
 .compare-waiting span {
   height: 4px;

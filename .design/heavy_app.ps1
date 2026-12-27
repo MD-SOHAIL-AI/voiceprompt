@@ -22,10 +22,9 @@ foreach ($round in 1) { foreach ($version in '2.1.1', 'new') {
   $folder = Join-Path $PWD ".tools\profile-$version-$round"; python scripts\create_acceptance_profile.py $folder | Out-Null
   $env:VOICEPROMPT_ACCEPTANCE_DIR = $folder; $env:VOICEPROMPT_INSPECT_PORT = '9333'
   (New-Object -ComObject Shell.Application).MinimizeAll(); $began = Get-Date; $app = Start-Process $exe -PassThru; Start-Sleep 12
-  node .design\talk.cjs ready; Start-Sleep 6; Gauge "$version $round open, just looked at" 8; Start-Sleep 22; Gauge "$version $round open, left alone"
-  Talk "$version $round talking, app in front" $every
-  $note = Start-Process notepad -PassThru; Start-Sleep 3; $h = (Get-Process notepad | Select-Object -First 1).MainWindowHandle; [W.U]::MoveWindow($h, 0, 700, 500, 300, $true) | Out-Null; [W.U]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
-  node .design\talk.cjs hidden | ForEach-Object { Say "   $_" }; Talk "$version $round talking into another app" $every
-  node .design\talk.cjs close; Start-Sleep 3; node .design\talk.cjs hidden | ForEach-Object { Say "   $_" }; Talk "$version $round talking, only the pill" $every
+  node .design\talk.cjs ready; Start-Sleep 6
+  foreach ($try in 1, 2) { $h = (Get-Process VoicePrompt | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle; [W.U]::SetForegroundWindow($h) | Out-Null; (New-Object -ComObject WScript.Shell).AppActivate($app.Id) | Out-Null; Start-Sleep 1
+  node .design\talk.cjs hidden | ForEach-Object { Say "   $_" }; Talk "$version $round talking, app in front, try $try" $every
+  Say ("   graphics process " + ((Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '--type=gpu-process' } | ForEach-Object { $_.ProcessId }) -join ' ')) }
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Stop-Process -Id $app.Id -Force; Start-Sleep 2; Get-Process | Where-Object { $_.ProcessName -match 'VoicePrompt|msedgewebview2' } | Stop-Process -Force; Start-Sleep 3
 } }

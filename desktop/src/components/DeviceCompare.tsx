@@ -37,7 +37,7 @@ export function DeviceCompare() {
             onClick={() => void action.run("models.compare")}
           >
             <CircuitBoard size={16} />
-            {comparison ? "Test again" : "Test both on this laptop"}
+            {comparison ? "Test again" : "Test both on this computer"}
           </Button>
         )}
         {comparison && !running && (

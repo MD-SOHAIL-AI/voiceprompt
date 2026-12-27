@@ -21,7 +21,7 @@ the first time it starts.
   known recording. If the words are wrong, VoicePrompt uses the chip in a more careful way,
   and the processor if that isn't enough. It remembers the answer until your graphics driver
   or the engine changes.
-- **Test both on this laptop** in **Settings → Models**. The processor and the graphics chip
+- **Test both on this computer** in **Settings → Models**. The processor and the graphics chip
   read your last recording, and you see both texts, the time each took and the words that
   differ. Nothing leaves your computer.
 

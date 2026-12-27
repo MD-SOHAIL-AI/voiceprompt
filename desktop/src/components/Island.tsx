@@ -692,7 +692,7 @@ function WinCard({
         fall={150}
       />
       <span className="win-icon">
-        <Icon size={20} />
+        <Icon size={26} />
       </span>
       <button className="win-words" onClick={open}>
         <strong>{moment.title}</strong>

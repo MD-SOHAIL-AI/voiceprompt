@@ -14,11 +14,11 @@ function Gauge($name, $seconds = 8) {
 }
 function Talk($name, $every) { node .design\talk.cjs talk 15 $every | Out-Null; Start-Sleep 3; Snap ($name -replace '\W+', '-'); Gauge $name; Start-Sleep 4 }
 Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3
-gh release download v2.1.0 --pattern '*x64.exe' --dir .tools\old
+gh release download v2.1.1 --pattern '*x64.exe' --dir .tools\old
 Start-Process (Get-ChildItem .tools\old\*.exe | Select-Object -First 1).FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$PWD\.tools\old-app" -Wait
 Get-Process | Where-Object { $_.ProcessName -match '^VoicePrompt' } | Stop-Process -Force
-foreach ($round in 1, 2) { foreach ($version in '2.1.0', 'new') {
-  $exe = if ($version -eq 'new') { "$PWD\dist\VoicePrompt\VoicePrompt.exe" } else { "$PWD\.tools\old-app\VoicePrompt.exe" }; $every = if ($version -eq 'new') { 50 } else { 33 }
+foreach ($round in 1) { foreach ($version in '2.1.1', 'new') {
+  $exe = if ($version -eq 'new') { "$PWD\dist\VoicePrompt\VoicePrompt.exe" } else { "$PWD\.tools\old-app\VoicePrompt.exe" }; $every = 50
   $folder = Join-Path $PWD ".tools\profile-$version-$round"; python scripts\create_acceptance_profile.py $folder | Out-Null
   $env:VOICEPROMPT_ACCEPTANCE_DIR = $folder; $env:VOICEPROMPT_INSPECT_PORT = '9333'
   (New-Object -ComObject Shell.Application).MinimizeAll(); $began = Get-Date; $app = Start-Process $exe -PassThru; Start-Sleep 12

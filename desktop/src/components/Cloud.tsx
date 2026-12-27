@@ -12,6 +12,7 @@ import {
   languages,
   leftText,
   rowText,
+  speaking,
   writes,
   type CloudStatus,
   type Language,
@@ -559,7 +560,7 @@ export function CloudVoices({ short = false }: { short?: boolean }) {
         open={!!asking}
         onClose={() => setAsking(null)}
         title={`Send your recordings to ${asking?.name}?`}
-        description={`From now on, ${asking?.name} turns your speech into text. Each recording leaves this computer over a secure connection, with your own key.`}
+        description={`From now on, ${asking?.name} turns your speech into text. ${asking && speaking.has(asking.id) ? "Your voice leaves this computer while you speak" : "Each recording leaves this computer when you stop"}, over a secure connection, with your own key.`}
       >
         <ul className="agree">
           <li>

@@ -4520,3 +4520,106 @@ details.settings-section > * + * {
     grid-template-columns: 1fr;
   }
 }
+
+/* The test of processor and graphics */
+.compare {
+  display: grid;
+  gap: 14px;
+}
+.compare > small {
+  color: var(--muted);
+}
+.compare-actions {
+  display: flex;
+  gap: 8px;
+}
+.compare-note {
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+.compare-result {
+  display: grid;
+  gap: 12px;
+}
+.compare-verdict {
+  font-size: 15.5px;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.compare-result ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+  list-style: none;
+}
+.compare-result li {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  animation: rise 0.35s var(--ease) backwards;
+}
+.compare-result header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.compare-result header span {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.compare-result i {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: grow-across 0.7s var(--ease) backwards;
+}
+.compare-result li p {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.compare-result mark {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline wavy var(--danger);
+  text-underline-offset: 4px;
+}
+.compare-result small {
+  color: var(--muted);
+}
+.compare-waiting span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: reading 1.6s ease-in-out infinite;
+}
+@keyframes grow-across {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes reading {
+  0% {
+    transform: scaleX(0);
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}

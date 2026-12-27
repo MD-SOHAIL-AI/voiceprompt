@@ -1,0 +1,19 @@
+{"d":[{"vendorId":5140,"deviceId":140,"subSysId":0,"revision":0,"vendorString":"","deviceString":"Microsoft Basic Render Driver","driverVendor":"","driverVersion":"10.0.26100.33648"},{"vendorId":5140,"deviceId":140,"subSysId":0,"revision":0,"vendorString":"","deviceString":"Microsoft Basic Render Driver","driverVendor":"Microsoft","driverVersion":"10.0.26100.33648"}],"f":{"2d_canvas":"unavailable_software","direct_rendering_display_compositor":"disabled_off_ok","gpu_compositing":"disabled_software","multiple_raster_threads":"enabled_on","opengl":"disabled_off","rasterization":"disabled_software","skia_graphite":"disabled_off","trees_in_viz":"disabled_off","video_decode":"disabled_software","video_encode":"disabled_software","webgl":"unavailable_software","webgpu":"unavailable_software","webnn":"unavailable_software"},"r":"ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11-10.0.26100.33648)","s":"None"}
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+as it is                           web gpu-process 75%  web renderer 8476 15%  desktop 13%  web browser 12%  web renderer 8364 7%  shell 7%  web NetworkService 3%  engine 1%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":67,\"canvas\":[\"300x150\"],\"running\":0}"}}}
+no picture                         web gpu-process 62%  web browser 15%  web renderer 8364 13%  shell 12%  web renderer 8476 10%  desktop 6%  web NetworkService 4%  engine 3%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+no shadows or blur                 web gpu-process 62%  web browser 17%  web renderer 8364 17%  web renderer 8476 13%  shell 9%  web NetworkService 4%  engine 1%  desktop 1%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+no transitions                     web gpu-process 63%  web renderer 8364 15%  web browser 12%  web renderer 8476 11%  shell 10%  web NetworkService 3%  engine 3%  desktop 1%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+opaque page                        web gpu-process 64%  web renderer 8364 14%  web browser 14%  web renderer 8476 10%  shell 10%  web NetworkService 2%  desktop 2%  engine 1%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+calm                               web gpu-process 65%  web browser 17%  shell 12%  web renderer 8364 11%  web renderer 8476 10%  desktop 7%  engine 2%  web NetworkService 2%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+metro, drawn without the graphics card web browser 7%  web renderer 8476 6%  shell 4%  web renderer 8364 3%  web NetworkService 1%  engine 1%  desktop 1%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+deck                               web browser 7%  web renderer 8476 4%  shell 3%  web NetworkService 2%  engine 1%
+   {"id":1,"result":{"result":{"type":"string","value":"{\"window\":\"280x62@1\",\"fps\":66,\"canvas\":[\"264x46\"],\"running\":0}"}}}
+as it is, again                    web gpu-process 61%  web browser 18%  web renderer 8364 17%  web renderer 8476 12%  shell 10%  web NetworkService 3%  desktop 2%  engine 1%

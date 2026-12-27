@@ -15,6 +15,7 @@ import { useRuntime } from "../lib/runtime";
 import { saveFile } from "../lib/save";
 import {
   dayAt,
+  dayTones,
   dayDate,
   dayIndex,
   drawPicture,
@@ -59,6 +60,7 @@ function colours(): Colours & { display: string } {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(`--${name}`).trim();
   return {
+    tones: dayTones(read("live"), read("background"), read("mark-2")),
     quiet: read("wave-quiet") || read("accent"),
     loud: read("live"),
     bright: read("text"),
@@ -638,6 +640,15 @@ function WaveCanvas({
             timeZone: "UTC",
           })}
         </span>
+      </div>
+      <div className="wave-key" aria-hidden="true">
+        Morning
+        <i
+          style={{
+            background: `linear-gradient(90deg, ${colours().tones.join(", ")})`,
+          }}
+        />
+        Night
       </div>
       <div className="wave-count" ref={counter} aria-hidden="true">
         <strong />

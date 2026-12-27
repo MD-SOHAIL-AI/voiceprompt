@@ -4121,7 +4121,7 @@ details.settings-section > * + * {
 }
 .wave {
   position: relative;
-  height: clamp(210px, 40vh, 400px);
+  height: clamp(210px, 42vh, 420px);
   margin-inline: calc(var(--side) * -1 + 8px);
   border-radius: var(--radius);
   cursor: crosshair;
@@ -4152,6 +4152,23 @@ details.settings-section > * + * {
   color: var(--background);
   font-size: 13px;
   line-height: 1.35;
+}
+.wave-key {
+  position: absolute;
+  top: 2px;
+  left: calc(var(--side) - 8px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.wave-key i {
+  width: 74px;
+  height: 5px;
+  border-radius: 3px;
 }
 .wave-count {
   top: 6px;

@@ -558,10 +558,11 @@ function sampleSummary(): Summary {
             (random() > 0.95 ? 2.1 : 1),
         )
       : (value.runtime.today?.words ?? 420);
+    const usual = 14.5 + 5.2 * Math.sin(i / 31) + (random() - 0.5) * 4;
     const shape = Array.from({ length: 24 }, (_, hour) =>
       hour < 8 || hour > 23
         ? 0
-        : Math.max(0, random() * Math.exp(-((hour - 15) ** 2) / 34) - 0.12),
+        : Math.max(0, random() * Math.exp(-((hour - usual) ** 2) / 22) - 0.12),
     );
     const sum = shape.reduce((a, b) => a + b, 0) || 1;
     days.push({

@@ -94,6 +94,38 @@ export interface Colours {
   muted: string;
   ground: string;
   font: string;
+  /** From the first hour of the day to the last. */
+  tones: string[];
+}
+/**
+ * The theme's own colour, leaning one way in the morning and the other at
+ * night. Every step still reads on the page.
+ */
+export function dayTones(accent: string, ground: string, spare: string) {
+  const { light, chroma, hue } = perceive(accent);
+  const dark = perceive(ground).light < 0.5;
+  return Array.from({ length: 9 }, (_, i) => {
+    const t = i / 8 - 0.5;
+    const tone =
+      chroma > 0.045
+        ? fromPerceived(
+            Math.max(dark ? 0.74 : 0, Math.min(dark ? 1 : 0.6, light)),
+            Math.max(0.12, chroma),
+            hue + t * 132,
+          )
+        : mix(accent, spare, Math.abs(t) * 1.5);
+    return ensure(tone, ground, dark ? 4.5 : 3.2, dark ? "#ffffff" : "#000000");
+  });
+}
+/** The middle of a day's talking, from 0 for early to 1 for late. */
+export function lean(hours: number[]) {
+  let sum = 0,
+    words = 0;
+  hours.forEach((count, hour) => {
+    words += count;
+    sum += count * (hour + 0.5);
+  });
+  return words ? Math.max(0, Math.min(1, (sum / words - 7) / 15)) : 0.5;
 }
 export interface Wave {
   days: Map<number, VoiceDay>;
@@ -281,58 +313,34 @@ export function drawWave(
   };
 
   c.clearRect(0, 0, width, height);
-  const heat = c.createLinearGradient(0, middle - tall, 0, middle + tall);
-  heat.addColorStop(0, colours.bright);
-  heat.addColorStop(0.2, colours.loud);
-  heat.addColorStop(0.5, colours.quiet);
-  heat.addColorStop(0.8, colours.loud);
-  heat.addColorStop(1, colours.bright);
-
-  // The glow: the same wave, smooth and wide, behind the peaks.
-  const outline = (gain: number) => {
-    const points: [number, number][] = [];
-    for (let day = first; day <= last + 1; day++)
-      points.push([
-        px(day + 0.5),
-        (day > wave.today ? 0 : size(day)) * tall * gain +
-          Math.abs(stir(day + 0.5)) * 13 +
-          1,
-      ]);
-    c.beginPath();
-    c.moveTo(points[0][0], middle);
-    for (const side of [-1, 1]) {
-      const run = side < 0 ? points : [...points].reverse();
-      run.forEach(([x, y], i) => {
-        const next = run[i + 1];
-        if (next)
-          c.quadraticCurveTo(
-            x,
-            middle + side * y,
-            (x + next[0]) / 2,
-            middle + (side * (y + next[1])) / 2,
-          );
-        else c.lineTo(x, middle + side * y);
-      });
-    }
-    c.closePath();
-  };
-  c.fillStyle = heat;
-  c.globalAlpha = 0.13 * (1 - opened * 0.7);
-  outline(1.06);
-  c.fill();
+  const { tones } = colours;
+  const heats = tones.map((tone) => {
+    const heat = c.createLinearGradient(0, middle - tall, 0, middle + tall);
+    heat.addColorStop(0, colours.bright);
+    heat.addColorStop(0.24, tone);
+    heat.addColorStop(0.76, tone);
+    heat.addColorStop(1, colours.bright);
+    return heat;
+  });
+  const toneAt = (part: number) => Math.round(clamp(part) * (tones.length - 1));
 
   // Threads run the length of the year and swell where there was more to say.
   const every = 5,
     count = Math.ceil(width / every) + 1,
-    body = new Float32Array(count);
+    body = new Float32Array(count),
+    leans = new Float32Array(count);
   {
     let day = first,
       from = px(day + 0.5),
       a = size(day);
     let to = px(day + 1.5),
       b = size(day + 1);
+    let known = 0.5;
     for (let i = 0; i < count; i++) {
       const x = i * every;
+      const here = wave.days.get(day);
+      if (here) known = lean(here.hours);
+      leans[i] = known;
       while (x > to && day <= last) {
         day++;
         from = to;
@@ -357,6 +365,43 @@ export function drawWave(
       }
     }
   }
+  // Mornings lean one way and nights the other, all along the year.
+  const run = c.createLinearGradient(0, 0, width, 0);
+  for (let i = 0; i <= 24; i++) {
+    const at = Math.min(count - 1, Math.round((i / 24) * (count - 1)));
+    let sum = 0,
+      n = 0;
+    for (let j = at - 6; j <= at + 6; j++)
+      if (leans[j] !== undefined) {
+        sum += leans[j];
+        n++;
+      }
+    run.addColorStop(i / 24, tones[toneAt(sum / n)]);
+  }
+  // Veils: the same wave as folds of light, one sliding over the other.
+  c.fillStyle = run;
+  for (const [gain, pace, wide] of [
+    [1.5, 0.21, 150],
+    [1.12, -0.33, 96],
+    [0.8, 0.5, 61],
+  ]) {
+    const edge = (i: number, side: number) =>
+      middle +
+      side *
+        body[i] *
+        tall *
+        gain *
+        (0.86 +
+          0.2 *
+            Math.sin((i * every) / wide + motion.drift * pace + side * 1.1));
+    c.globalAlpha = (light ? 0.13 : 0.15) * (1 - opened * 0.6);
+    c.beginPath();
+    c.moveTo(0, edge(0, -1));
+    for (let i = 1; i < count; i++) c.lineTo(i * every, edge(i, -1));
+    for (let i = count - 1; i >= 0; i--) c.lineTo(i * every, edge(i, 1));
+    c.closePath();
+    c.fill();
+  }
   c.lineJoin = "round";
   for (let thread = 0; thread < threads; thread++) {
     const place = thread / (threads - 1) - 0.5,
@@ -370,13 +415,13 @@ export function drawWave(
         (Math.sin(turn) * 0.82 + Math.sin(turn * 0.47 + 1.7) * 0.42) *
         body[i] *
         tall *
-        (1.18 - Math.abs(place) * 0.5);
+        (1.5 - Math.abs(place) * 0.6);
       if (i) c.lineTo(x, middle + y);
       else c.moveTo(x, middle + y);
     }
-    c.strokeStyle = thread % 3 === 1 ? colours.bright : colours.loud;
-    c.lineWidth = 1.1;
-    c.globalAlpha = (light ? 0.34 : 0.4) * (1 - opened * 0.55);
+    c.strokeStyle = thread % 3 === 1 ? colours.bright : run;
+    c.lineWidth = thread % 3 === 1 ? 0.9 : 1.4;
+    c.globalAlpha = (light ? 0.5 : 0.62) * (1 - opened * 0.55);
     c.stroke();
   }
 
@@ -455,7 +500,8 @@ export function drawWave(
       continue;
     }
     const hours = wave.days.get(day)!.hours,
-      inside = hours.length ? split : 0;
+      inside = hours.length ? split : 0,
+      heat = heats[toneAt(lean(hours))];
     c.fillStyle = day === chosen ? colours.bright : heat;
     // Once its hours show, the day itself is only a glass around them.
     c.globalAlpha =
@@ -465,8 +511,8 @@ export function drawWave(
     if (inside > 0) {
       const most = Math.max(1, ...hours),
         full = value + (1 - value) * opened;
-      c.fillStyle = heat;
       hours.forEach((words, hour) => {
+        c.fillStyle = heats[toneAt((hour + 0.5 - 7) / 15)];
         // The hours stand inside their day until the day fills the view.
         const inset = 0.09 * (1 - opened),
           from = px(day + inset + (hour / 24) * (1 - 2 * inset)),

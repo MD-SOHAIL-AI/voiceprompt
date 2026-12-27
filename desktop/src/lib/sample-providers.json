@@ -6,9 +6,7 @@
     "offer": "$200 of credit to start, with no card.",
     "note": "",
     "tamil": "both",
-    "models": [
-      "nova-3"
-    ],
+    "models": ["nova-3"],
     "keyPage": "https://console.deepgram.com/",
     "unit": "seconds",
     "published": {}
@@ -20,10 +18,7 @@
     "offer": "₹100 of credit to start.",
     "note": "",
     "tamil": "both",
-    "models": [
-      "saaras:v4",
-      "saaras:v3"
-    ],
+    "models": ["saaras:v4", "saaras:v3"],
     "keyPage": "https://dashboard.sarvam.ai/",
     "unit": "seconds",
     "published": {}
@@ -35,10 +30,7 @@
     "offer": "A free plan with a daily limit.",
     "note": "",
     "tamil": "tamil",
-    "models": [
-      "whisper-large-v3-turbo",
-      "whisper-large-v3"
-    ],
+    "models": ["whisper-large-v3-turbo", "whisper-large-v3"],
     "keyPage": "https://console.groq.com/keys",
     "unit": "seconds",
     "published": {
@@ -53,10 +45,7 @@
     "offer": "A free plan with a daily limit.",
     "note": "On the free plan, Google may use what you send to improve its products.",
     "tamil": "both",
-    "models": [
-      "gemini-3.8-flash",
-      "gemini-3.5-flash-lite"
-    ],
+    "models": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
     "keyPage": "https://aistudio.google.com/apikey",
     "unit": "tokens",
     "published": {}
@@ -68,10 +57,7 @@
     "offer": "$50 of credit to start, with no card.",
     "note": "",
     "tamil": "both",
-    "models": [
-      "assemblyai-stt-3-7",
-      "universal-2"
-    ],
+    "models": ["assemblyai-stt-3-7", "universal-2"],
     "keyPage": "https://www.assemblyai.com/dashboard",
     "unit": "seconds",
     "published": {}
@@ -83,9 +69,7 @@
     "offer": "",
     "note": "OpenAI doesn't say whether this model knows Tamil.",
     "tamil": "",
-    "models": [
-      "gpt-transcribe"
-    ],
+    "models": ["gpt-transcribe"],
     "keyPage": "https://platform.openai.com/api-keys",
     "unit": "seconds",
     "published": {}
@@ -97,9 +81,7 @@
     "offer": "",
     "note": "",
     "tamil": "both",
-    "models": [
-      "scribe_v2"
-    ],
+    "models": ["scribe_v2"],
     "keyPage": "https://elevenlabs.io/app/settings/api-keys",
     "unit": "seconds",
     "published": {}
@@ -111,9 +93,7 @@
     "offer": "",
     "note": "",
     "tamil": "tamil",
-    "models": [
-      "fast"
-    ],
+    "models": ["fast"],
     "keyPage": "https://portal.azure.com/",
     "unit": "seconds",
     "published": {}
@@ -125,10 +105,7 @@
     "offer": "",
     "note": "",
     "tamil": "both",
-    "models": [
-      "enhanced",
-      "standard"
-    ],
+    "models": ["enhanced", "standard"],
     "keyPage": "https://portal.speechmatics.com/",
     "unit": "seconds",
     "published": {}
@@ -140,9 +117,7 @@
     "offer": "",
     "note": "",
     "tamil": "both",
-    "models": [
-      "solaria-1"
-    ],
+    "models": ["solaria-1"],
     "keyPage": "https://app.gladia.io/",
     "unit": "seconds",
     "published": {}

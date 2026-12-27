@@ -36,11 +36,11 @@ vec3 scene(vec2 q) {
     over+=.035*sin(along*5.+f*3.+T*.5)*(1.+le);
     float t=over/sw+.5;
     float long1=(pill>.5?1.5:.30+.16*h1(f+5.))*(1.+.55*le);
-    float body=S(-.02,.10,t)*S(1.02,.90,t)*S(long1,long1*.25,abs(along));
+    float body=S(-.10,.22,t)*S(1.10,.80,t)*S(long1,long1*.25,abs(along));
     vec3 k3=band(t);
-    float caust=.70+.55*S(.45,.75,n2(vec2(along*13.+T*.3,over*42.+f*7.)));
-    vec3 lit=mix(vec3(1.),k3,.80);
-    c=mix(c,c*lit*1.03+k3*.10,body*(.50+.45*le)*caust);
+    float caust=.72+.42*S(.30,.80,n2(vec2(along*6.+T*.3,over*7.+f*7.)))+.16*sin(over*150.+along*9.);
+    vec3 lit=mix(vec3(1.),k3,.72);
+    c=mix(c,c*lit*1.02+k3*.12,body*(.42+.42*le)*caust);
     c+=vec3(1.)*.34*exp(-pow((t+.10)/.045,2.))*S(long1,.0,abs(along))*(.5+le);
   }
   return c;

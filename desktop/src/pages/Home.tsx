@@ -398,25 +398,27 @@ function Result() {
         <span className="numeric">{plural(wordCount(text), "word")}</span>
       </p>
       <Words text={text} />
-      {!pending && insertion !== "removed" && <SavedLine />}
-      {writtenBy && <p className="hint">{writtenBy}</p>}
-      {command ? (
-        <p className="hint">{command.message}</p>
-      ) : (
-        pending && <p className="hint">{detail}</p>
-      )}
-      {changedBy && spoken && (
-        <p className="hint changed">
-          {changedBy}.{" "}
-          <button
-            className="link"
-            disabled={action.pending}
-            onClick={() => void copy(spoken)}
-          >
-            Copy my exact words
-          </button>
-        </p>
-      )}
+      <div className="after">
+        {!pending && insertion !== "removed" && <SavedLine />}
+        {writtenBy && <p className="hint">{writtenBy}</p>}
+        {command ? (
+          <p className="hint">{command.message}</p>
+        ) : (
+          pending && <p className="hint">{detail}</p>
+        )}
+        {changedBy && spoken && (
+          <p className="hint changed">
+            {changedBy}.{" "}
+            <button
+              className="link"
+              disabled={action.pending}
+              onClick={() => void copy(spoken)}
+            >
+              Copy my exact words
+            </button>
+          </p>
+        )}
+      </div>
       <div className="button-row home-actions">
         {pending && canPaste && (
           <Button
@@ -620,12 +622,9 @@ function Next() {
         <span>{today?.words === 1 ? "word" : "words"} today</span>
         {!!today && (savedMinutes(today) > 0 || streak > 1) && (
           <strong>
-            {[
-              savedMinutes(today) > 0 && `${savedMinutes(today)} min saved`,
-              streak > 1 && `${streak} days in a row`,
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            {streak > 1
+              ? `${streak} days in a row`
+              : `${savedMinutes(today)} min saved`}
           </strong>
         )}
       </span>

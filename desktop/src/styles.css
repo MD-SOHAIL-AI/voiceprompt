@@ -3339,6 +3339,7 @@ details.settings-section > * + * {
   background: color-mix(in srgb, currentColor 16%, transparent);
   font-size: 14px;
   font-weight: 640;
+  white-space: nowrap;
 }
 .pill-button:hover:not(:disabled) {
   background: color-mix(in srgb, currentColor 26%, transparent);
@@ -3396,6 +3397,9 @@ details.settings-section > * + * {
 .peek-actions {
   display: flex;
   grid-column: 2 / -1;
+}
+[data-square] .peek-actions .pill-button {
+  padding: 0 9px;
 }
 .peek-actions .pill-button:last-child {
   margin-left: auto;

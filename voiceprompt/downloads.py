@@ -9,9 +9,14 @@ def report_progress(value):
         _reporter(value)
 
 
-def install_progress_reporting(report):
+def set_reporter(report):
     global _reporter
     _reporter = report
+
+
+def install_hub_progress(report):
+    """Follow Hugging Face downloads. Importing the package costs about 20 MB, so
+    only a worker that may download through it calls this."""
     from tqdm.auto import tqdm
     import huggingface_hub
 

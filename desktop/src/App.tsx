@@ -26,6 +26,7 @@ import { SettingsPage } from "./pages/Settings";
 import { NotificationList } from "./components/Notifications";
 import { UpdateShortcut } from "./components/Updates";
 import { useUpdateConnection } from "./lib/updates";
+import { useRest } from "./lib/rest";
 
 const views: Record<Page, () => React.ReactNode> = {
   Dictation: HomePage,
@@ -64,6 +65,7 @@ const previewVoice = [
 export default function App() {
   useBackend();
   useUpdateConnection();
+  useRest();
   const page = useApp((s) => s.page),
     ready = useApp((s) => !!s.data);
   const error = useApp((s) => s.error),

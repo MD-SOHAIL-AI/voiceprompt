@@ -70,6 +70,7 @@ export function engineName(settings: {
         parakeet: "Parakeet",
         nemotron: "Nemotron",
         cohere: "Cohere Nano",
+        compact: "Parakeet 110M",
       } as Record<string, string>
     )[settings.backend] ?? `Whisper ${settings.model.split("/").at(-1)}`
   );

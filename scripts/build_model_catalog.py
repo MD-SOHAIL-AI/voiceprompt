@@ -32,6 +32,7 @@ def main():
         ('parakeet-v2-int8', 'Parakeet v2 INT8', 'parakeet', 'csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8', '', 'CC-BY-4.0'),
         ('nemotron-q8', 'Nemotron Streaming Q8', 'nemotron', 'nvidia/nemotron-speech-streaming-en-0.6b', '', 'NVIDIA Open Model License'),
         ('cohere-nano-q4', 'Cohere Transcribe 2 Nano', 'cohere', 'handy-computer/cohere-transcribe-2.0-nano-gguf', '', 'Apache-2.0'),
+        ('parakeet-110m-q8', 'Parakeet 110M', 'compact', 'handy-computer/parakeet-tdt_ctc-110m-gguf', '', 'CC-BY-4.0'),
     ]
     for model_id, name, engine, repo_id, variant, license_name in specs:
         repo = repos[repo_id]
@@ -58,8 +59,10 @@ def main():
         model.update(min_app='0.6.3', ram_mb=None, performance='Not benchmarked on this computer')
         if model['engine'] == 'cohere':
             model.update(min_app='0.8.0', performance='Fewest errors in our Indian English lecture test')
+        if model['engine'] == 'compact':
+            model.update(min_app='2.1.0', performance='The lightest and fastest we tested, with more errors than Cohere Nano')
     destination = ROOT / 'voiceprompt/assets/model-catalog.json'
-    destination.write_text(json.dumps({'app': 'VoicePrompt Models', 'schema': 1, 'version': 2, 'models': models}, indent=2) + '\n', encoding='utf-8')
+    destination.write_text(json.dumps({'app': 'VoicePrompt Models', 'schema': 1, 'version': 3, 'models': models}, indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {len(models)} pinned models; verify recognition and licensing before publication.')
 
 

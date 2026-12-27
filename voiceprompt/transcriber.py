@@ -304,10 +304,11 @@ def create_transcriber(settings: Settings) -> TranscriptionBackend:
         from voiceprompt.parakeet import ParakeetTranscriber
 
         return ParakeetTranscriber(cpu_threads=settings.cpu_threads, model_directory=getattr(settings, 'model_directory', ''))
-    if settings.backend == "cohere":
-        from voiceprompt.cohere import CohereTranscriber
+    if settings.backend in {"cohere", "compact"}:
+        from voiceprompt.cohere import CohereTranscriber, CompactTranscriber
 
-        return CohereTranscriber(settings.nemotron_device, settings.cpu_threads, getattr(settings, 'model_directory', ''))
+        engine = CompactTranscriber if settings.backend == "compact" else CohereTranscriber
+        return engine(settings.nemotron_device, settings.cpu_threads, getattr(settings, 'model_directory', ''))
     if settings.backend == "moonshine":
         return MoonshineTranscriber(settings.streaming_model, getattr(settings, 'model_directory', ''))
     return LocalTranscriber(

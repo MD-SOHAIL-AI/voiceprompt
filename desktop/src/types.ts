@@ -27,7 +27,13 @@ export interface Settings {
   selected_model_id: string;
   config_version: number;
   onboarding_completed: boolean;
-  backend: "whisper" | "moonshine" | "parakeet" | "nemotron" | "cohere";
+  backend:
+    | "whisper"
+    | "moonshine"
+    | "parakeet"
+    | "nemotron"
+    | "cohere"
+    | "compact";
   nemotron_device: "cpu" | "vulkan";
   streaming_model: "tiny" | "small";
   cpu_threads: number;

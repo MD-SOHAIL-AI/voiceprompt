@@ -114,7 +114,7 @@ try {
     if (-not $smoke.WaitForExit(180000)) { $smoke.Kill(); throw 'Frozen checks timed out' }
     if ($smoke.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $smokeOutput)) { throw 'Frozen checks failed' }
     $checks = Get-Content -LiteralPath $smokeOutput -Raw | ConvertFrom-Json
-    if ($checks.error -or -not $checks.tauri -or @($checks.workers.PSObject.Properties).Count -ne 5 -or -not $checks.rnnoise -or $checks.version -ne $version) { throw 'Frozen checks did not verify the release version, Tauri and all speech workers' }
+    if ($checks.error -or -not $checks.tauri -or @($checks.workers.PSObject.Properties).Count -ne 6 -or -not $checks.rnnoise -or $checks.version -ne $version) { throw 'Frozen checks did not verify the release version, Tauri and all speech workers' }
     New-Item -ItemType Directory -Force -Path release | Out-Null
     if (-not $SkipInstaller) {
         $webviewBootstrapper = Join-Path $projectRoot 'build\MicrosoftEdgeWebview2Setup.exe'

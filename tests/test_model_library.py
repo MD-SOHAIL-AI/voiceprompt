@@ -1,3 +1,4 @@
+import os
 import copy
 import hashlib
 import io
@@ -125,7 +126,7 @@ class ModelLibraryTests(unittest.TestCase):
     def test_acceptance_profile_never_discovers_user_shared_caches(self):
         catalog = copy.deepcopy(self.catalog)
         catalog['models'][0]['repo'] = 'test/model'
-        with patch.dict('os.environ', {'VOICEPROMPT_ACCEPTANCE_DIR': self.directory.name}), patch('huggingface_hub.try_to_load_from_cache') as cache:
+        with patch.dict('os.environ', {'VOICEPROMPT_ACCEPTANCE_DIR': self.directory.name}), patch('voiceprompt.model_library.hub_snapshot') as cache:
             ModelLibrary(self.library.root, catalog=catalog)
         cache.assert_not_called()
 
@@ -264,7 +265,8 @@ class ModelLibraryTests(unittest.TestCase):
         (snapshot / 'weights').mkdir(parents=True)
         for file in model['files']:
             (snapshot / file['name']).write_bytes(self.contents.get(Path(file['name']).name, b'{}'))
-        with patch('huggingface_hub.try_to_load_from_cache', return_value=str(snapshot / 'weights/metadata.json')):
+        with patch.dict('os.environ', {'HF_HUB_CACHE': str(Path(self.directory.name) / 'hub')}):
+            os.environ.pop('VOICEPROMPT_ACCEPTANCE_DIR', None)
             discovered = ModelLibrary(self.library.root, catalog=catalog)
         self.addCleanup(discovered.close)
         self.assertEqual(Path(discovered.records['test-model']['path']), snapshot)

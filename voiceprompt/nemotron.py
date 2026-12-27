@@ -42,7 +42,7 @@ class _NativeApi:
     def __init__(self, folder: Path) -> None:
         self._directory = os.add_dll_directory(str(folder))
         try:
-            self._library = c.CDLL(str(folder / "nemo_speech_asr_c.dll"))
+            self._library = c.CDLL(str(folder / "nemo_speech_asr_c-3.dll"))
             self._create = self._bind("create", [c.POINTER(_Config), c.POINTER(c.c_void_p)], c.c_int)
             self.destroy = self._bind("destroy", [c.c_void_p], None)
             self._start = self._bind("streaming_recognize", [c.c_void_p, c.c_void_p, c.POINTER(c.c_void_p)], c.c_int)

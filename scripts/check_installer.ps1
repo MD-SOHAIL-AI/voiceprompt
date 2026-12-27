@@ -125,7 +125,7 @@ try {
         Set-ItemProperty -LiteralPath $runKey -Name 'Voice Prompt' -Value '"C:\UnrelatedApp\Other.exe"'
         $smoke = Start-LiveSmoke $installedExe ('installed-' + $scenario)
         $checks = $smoke.Checks
-        $report.workers = @($checks.workers.PSObject.Properties).Count -eq 5 -and $checks.rnnoise
+        $report.workers = @($checks.workers.PSObject.Properties).Count -eq 6 -and $checks.rnnoise
         if (-not $report.workers -or @(Get-InstalledProcesses).Count -lt 2) { throw 'Live app and speech worker were not verified' }
         Invoke-Uninstaller ('uninstall-' + $scenario)
         if (-not $smoke.Process.WaitForExit(10000)) { throw 'App did not exit during uninstall' }

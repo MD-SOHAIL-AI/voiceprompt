@@ -39,6 +39,8 @@ interface CatalogStatus {
   last_checked: number;
   message: string;
 }
+/** Engines that can keep their weights on the graphics card. */
+const onGraphics = new Set(["nemotron", "cohere", "compact"]);
 export const diskSize = (bytes: number) =>
   bytes < 1024 ** 3
     ? `${(bytes / 1024 ** 2).toFixed(0)} MB`
@@ -256,13 +258,13 @@ export function ModelLibrary() {
                   <dt>{model.measurement?.peakRamMb ? "RAM here" : "RAM"}</dt>
                   <dd
                     title={
-                      graphics && ["nemotron", "cohere"].includes(model.engine)
+                      graphics && onGraphics.has(model.engine)
                         ? "Graphics memory comes on top"
                         : undefined
                     }
                   >
                     {ram
-                      ? `${ram} MB${graphics && ["nemotron", "cohere"].includes(model.engine) ? " +" : ""}`
+                      ? `${ram} MB${graphics && onGraphics.has(model.engine) ? " +" : ""}`
                       : "Unknown"}
                   </dd>
                 </div>

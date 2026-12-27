@@ -1,8 +1,9 @@
-"""Cohere Transcribe 2 Nano through transcribe.cpp, on Vulkan or the CPU.
+"""Small models through transcribe.cpp, on Vulkan or the CPU.
 
-The model reads finished stretches of audio rather than a live stream. Long
-recordings are therefore decoded in pieces while the user is still speaking, so
-releasing the key leaves only the last piece to recognize.
+Cohere Transcribe 2 Nano is the accurate one and Parakeet 110M the lightest. Both
+read finished stretches of audio rather than a live stream, so long recordings are
+decoded in pieces while the user is still speaking. Releasing the key then leaves
+only the last piece to recognize.
 """
 from __future__ import annotations
 
@@ -69,11 +70,15 @@ def pause_cut(audio: np.ndarray) -> int:
 
 class CohereTranscriber:
     backend_name = "cohere"
+    title = "Cohere Transcribe 2 Nano"
+    filename = MODEL_FILENAME
+    identity = "cohere-transcribe-2.0-nano-q4"
+    options = {"language": "en", "transcript_style": "clean"}
     streaming = True  # Completed pieces are recognized during speech.
 
     def __init__(self, device: str = "vulkan", cpu_threads: int = 4, model_directory: str = "") -> None:
         if device not in {"vulkan", "cpu"}:
-            raise ValueError("Cohere processing must be vulkan or cpu.")
+            raise ValueError(f"{self.title} processing must be vulkan or cpu.")
         self.device = device
         self.cpu_threads = cpu_threads
         self.model_directory = model_directory
@@ -89,7 +94,7 @@ class CohereTranscriber:
         if self._session is not None:
             return
         if not self.model_directory:
-            raise RuntimeError("Download Cohere Transcribe 2 Nano in Settings, Models, then prepare it.")
+            raise RuntimeError(f"Download {self.title} in Settings, Models, then prepare it.")
         speech = _warmup_audio()
         if self.device == "vulkan":
             try:
@@ -106,7 +111,7 @@ class CohereTranscriber:
         import transcribe_cpp
 
         try:
-            self._model = transcribe_cpp.Model(Path(self.model_directory) / MODEL_FILENAME, backend=device)
+            self._model = transcribe_cpp.Model(Path(self.model_directory) / self.filename, backend=device)
             self._session = self._model.session(n_threads=self.cpu_threads)
             # Real speech compiles the graphics kernels before the first
             # dictation and proves that this driver computes correct results.
@@ -116,7 +121,7 @@ class CohereTranscriber:
         except Exception:
             self._unload()
             raise
-        self.loaded_model = f"cohere-transcribe-2.0-nano-q4-{device}"
+        self.loaded_model = f"{self.identity}-{device}"
 
     def _decode(self, audio: np.ndarray) -> str:
         import transcribe_cpp
@@ -125,11 +130,11 @@ class CohereTranscriber:
             return ""
         audio = np.ascontiguousarray(audio, dtype=np.float32)
         if not np.isfinite(audio).all():
-            raise RuntimeError("Cohere received invalid microphone samples. Nothing was pasted.")
+            raise RuntimeError(f"{self.title} received invalid microphone samples. Nothing was pasted.")
         if len(audio) < MINIMUM_SAMPLES:
             audio = np.pad(audio, (0, MINIMUM_SAMPLES - len(audio)))
         try:
-            result = self._session.run(audio, language="en", timestamps="none", transcript_style="clean")
+            result = self._session.run(audio, timestamps="none", **self.options)
         except transcribe_cpp.OutputRepetition as exc:
             # The engine already removed the repeated words from this result.
             if exc.partial_result is None:
@@ -145,7 +150,7 @@ class CohereTranscriber:
 
     def accept_audio(self, audio: np.ndarray) -> None:
         if not self._active:
-            raise RuntimeError("No active Cohere session.")
+            raise RuntimeError("No active speech session.")
         audio = np.asarray(audio, dtype=np.float32).reshape(-1)
         if not len(audio):
             return
@@ -206,3 +211,13 @@ class CohereTranscriber:
     def close(self) -> None:
         self.abort_session()
         self._unload()
+
+
+class CompactTranscriber(CohereTranscriber):
+    """NVIDIA's 110-million-parameter Parakeet, for computers with little memory."""
+
+    backend_name = "compact"
+    title = "Parakeet 110M"
+    filename = "parakeet-tdt_ctc-110m-Q8_0.gguf"
+    identity = "parakeet-tdt_ctc-110m-q8"
+    options = {}

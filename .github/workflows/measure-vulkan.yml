@@ -1,0 +1,23 @@
+# Temporary: Nemotron's Vulkan path on software Vulkan. Never merged.
+name: Measure Vulkan
+on:
+  push:
+    branches: ['measure/vulkan']
+permissions:
+  contents: read
+jobs:
+  vulkan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -q && sudo apt-get install -qy mesa-vulkan-drivers vulkan-tools libvulkan1 && vulkaninfo --summary | tail -20
+      - run: python -m pip install -q numpy platformdirs
+      - run: |
+          for v in 0.4.0 0.2.0; do
+            timeout 1000 python .bench/vulkan.py $v vulkan 6 2>&1 | grep -vE "^\s*$" | tail -40 || echo "FAILED $v"
+          done
+          for v in 0.4.0 0.2.0; do python .bench/vulkan.py $v cpu 6 2>&1 | grep -E "^VK|load|rror" ; done

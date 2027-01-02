@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Wave } from "./wave";
+import { Level, Wave } from "./wave";
 
 /**
  * A recording the way the engine really delivers it: two readings for every
@@ -40,6 +40,30 @@ const steps = (pictures: number[][]) =>
     .slice(90)
     .map((picture, i) => (picture[10] - pictures[i + 89][10]) * 400)
     .filter((step) => step > -50);
+
+describe("how tall a voice looks", () => {
+  /** The tallest strand of this voice's third second. */
+  const tallest = (loudness: number) => {
+    const level = new Level();
+    return Math.max(
+      ...Array.from({ length: 90 }, (_, i) =>
+        level.of(loudness * (0.2 + 0.8 * Math.abs(Math.sin(i / 4)))),
+      ).slice(60),
+    );
+  };
+  it("fills the line for a loud voice and for a quiet microphone", () => {
+    expect(tallest(1)).toBeCloseTo(0.85, 1);
+    expect(tallest(0.3)).toBeCloseTo(0.85, 1);
+    expect(tallest(0.12)).toBeGreaterThan(0.45);
+  });
+  it("keeps a quiet word quieter than a loud one", () => {
+    const level = new Level();
+    expect(level.of(0.8)).toBeGreaterThan(2 * level.of(0.3));
+  });
+  it("leaves a silent room flat", () => {
+    expect(tallest(0.015)).toBeLessThan(0.01);
+  });
+});
 
 describe("the voice line", () => {
   it("moves evenly though the engine's readings come in clumps", () => {

@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useMotion, usePreferences, useTheme } from "../lib/preferences";
 import { dropPicture } from "../lib/drop";
-import { Wave } from "../lib/wave";
+import { Level, Wave } from "../lib/wave";
 import { useApp } from "../store";
 
 /** What the floating window does with a voice. */
@@ -56,7 +56,7 @@ export const whole = (length: number, pixels: number) =>
 export function useStage(voice: Voice, sample?: number[]): StageRef {
   const stage = useRef<Stage>({ strands: null, drop: null, length: 30 });
   const wave = useRef<Wave>(null);
-  wave.current ??= new Wave();
+  wave.current ??= new Wave(new Level());
   const motion = useMotion(),
     light = usePreferences((p) => p.detail === "light");
   useEffect(() => {
@@ -103,9 +103,9 @@ export function useStage(voice: Voice, sample?: number[]): StageRef {
   return stage;
 }
 
-/** What a loudness looks like. Speech sits at the bottom of a linear scale. */
+/** What a loudness looks like. */
 const loud = (heard: number) =>
-  0.05 + 0.95 * Math.pow(Math.max(0, Math.min(1, heard)), 0.6);
+  0.05 + 0.95 * Math.pow(Math.max(0, Math.min(1, heard)), 0.85);
 const near = (pulse: number, place: number) =>
   Math.exp(-(((place - pulse) / 0.16) ** 2));
 

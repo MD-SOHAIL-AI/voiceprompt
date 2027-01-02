@@ -1,6 +1,6 @@
 [package]
 name = "voiceprompt-desktop"
-version = "2.1.3"
+version = "2.1.4"
 description = "Local voice typing and daily focus tools"
 authors = ["VoicePrompt contributors"]
 edition = "2021"

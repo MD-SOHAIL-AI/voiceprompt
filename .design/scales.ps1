@@ -43,6 +43,12 @@ foreach ($percent in 100, 150, 175, 125) {
   Drive speak 4 $label; Start-Sleep -Milliseconds 2500; Snap "talk-$percent"; Start-Sleep 2; Drive busy; Start-Sleep -Milliseconds 1200; Snap "write-$percent"; Drive rest; Start-Sleep 1
   if ($percent -eq 125) {
     Drive speak 9 $label; Start-Sleep 1; Drive watch 6; Start-Sleep 3; Drive rest
+    foreach ($turn in 1..3) { foreach ($what in 'rest', 'talk') {
+      if ($what -eq 'talk') { Drive speak 12 $label; Start-Sleep 1 }
+      $ours = { (Get-Process | Where-Object { $_.ProcessName -match '^VoicePrompt$|msedgewebview2' } | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
+      $c = & $ours; $t = Get-Date; Start-Sleep 9; $used = ((& $ours) - $c) / ((Get-Date) - $t).TotalSeconds * 100
+      $mb = (Get-Process | Where-Object { $_.ProcessName -match '^VoicePrompt$|msedgewebview2' } | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
+      Say ("weight $what {0:n1}% of one core, {1:n0} MB" -f $used, $mb); Start-Sleep 3 } }; Drive rest
     $w = [int](300 * $s); $h = [int](64 * $s)
     $rec = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.design\record.ps1', '-Folder', "$out\$label-clip", '-X', ([int]($cx - $w / 2)), '-Y', ([int]($bottom - $h + 14 * $s)), '-W', $w, '-H', $h, '-Seconds', 16
     Start-Sleep 4; Drive speak 7 $label; Start-Sleep -Milliseconds 7100; Drive busy; Start-Sleep 2; Drive done; $rec.WaitForExit(40000) | Out-Null; Drive rest

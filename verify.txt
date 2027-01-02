@@ -1,0 +1,2 @@
+Furthest from a smooth drawing: cymatic at 125%, ready 2.5, culture at 125%, ready 2.3, reactor at 125%, ready 2.3, terminal at 125%, ready 2.1, lunar at 125%, ready 1.9. One sample a pixel: 7.9.
+ok

@@ -20,11 +20,11 @@ const [, , step, a, b] = process.argv;
       if(Date.now()-last>140){last=Date.now();emit("runtime",{...rest,status:"recording",recording:true,working:true,deferReminders:true,elapsedSeconds:t,sessionId:session,insertionStatus:"none"})}},${b || 33});return 1})()`));
   // Loudness the way the engine really sends it: a block of sound every 64 ms, and a loop that wakes up late.
   if (step === "speak") console.log(await on(island, `(()=>{${emit}const old=${JSON.stringify(b)}==="old",session=Date.now()%100000,began=performance.now(),wakes=[47,31,47,62,47,47,94,31];let sent=-1,last=0,turn=0;
-    const loud=(at)=>{const beat=Math.max(0,Math.sin(at*13.1)*0.55+Math.sin(at*7.3+1)*0.35+0.35),phrase=Math.sin(at*1.9+0.6)>-0.72?1:0.12;return at<0?0:Math.min(1,phrase*beat*(0.75+0.35*Math.sin(at*31)))*0.8};
+    const heard=${JSON.stringify(require(require('node:path').resolve(__dirname,'voice.json'))[b==='old'?'old':'new'])},loud=(i)=>i<0?0:heard[i%heard.length];
     const go=()=>{const t=performance.now()-began;if(t>${a}*1000)return;
       if(performance.now()-last>=100){last=performance.now();emit("runtime",{...rest,status:"recording",recording:true,working:true,deferReminders:true,elapsedSeconds:t/1000,sessionId:session,insertionStatus:"none"})}
-      const count=old?Math.floor(t/64):Math.floor(t/64)*2,each=old?0.064:0.032;
-      if(old||count!==sent){sent=count;emit("meter",{sessionId:session,count,values:Array.from({length:32},(_,i)=>loud((count-32+i)*each))})}
+      const count=old?Math.floor(t/64):Math.floor(t/64)*2;
+      if(old||count!==sent){sent=count;emit("meter",{sessionId:session,count,values:Array.from({length:32},(_,i)=>loud(count-32+i))})}
       setTimeout(go,wakes[turn++%wakes.length])};go();return 1})()`));
   // How often the voice line really shows something new.
   if (step === "watch") console.log(await on(island, `(async()=>{const P=CanvasRenderingContext2D.prototype,clear=P.clearRect,round=P.roundRect,seen=[];let now=null;

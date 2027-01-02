@@ -11,9 +11,9 @@ const scales = [1, 1.25, 1.5, 1.75, 2];
 const same = 5;
 
 /** In the page: how far a screenshot's drop is from a drawing of it. */
-async function compare(page, shot, id, scale, samples) {
+async function compare(page, shot, [left, top], id, scale) {
   return page.evaluate(
-    async ({ shot, id, scale, samples }) => {
+    async ({ shot, left, top, id, scale }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${shot}`;
       await image.decode();
@@ -26,25 +26,24 @@ async function compare(page, shot, id, scale, samples) {
         return c.getImageData(0, 0, box.width, box.height);
       };
       const mine = read(image),
-        wanted = read(window.drop(id, scale, samples));
+        wanted = read(window.drop(id, scale, 8));
       let sum = 0,
         seen = 0;
-      for (let y = 0; y < mine.height; y++)
-        for (let x = 0; x < mine.width; x++) {
+      for (let y = 0; y < 36 * scale; y++)
+        for (let x = 0; x < 29 * scale; x++) {
           // The edge of the window has a line of its own.
           const middle = 18 * scale - 0.5;
           if (Math.hypot(x - middle, y - middle) > 15.5 * scale) continue;
-          if (x > 29 * scale) continue;
           for (let i = 0; i < 3; i++)
             sum += Math.abs(
-              mine.data[(y * mine.width + x) * 4 + i] -
+              mine.data[((y + top) * mine.width + x + left) * 4 + i] -
                 wanted.data[(y * wanted.width + x) * 4 + i],
             );
           seen += 3;
         }
       return sum / seen;
     },
-    { shot, id, scale, samples },
+    { shot, left, top, id, scale },
   );
 }
 
@@ -136,11 +135,13 @@ void withPage(1434, async ({ browser, artist, base }) => {
     // Browsers lay things out in sixty-fourths.
     for (const at of place)
       assert(Math.abs(at - Math.round(at)) < 0.06, `${name}: ${at} is between two pixels`);
-    const box = await page.locator(".pill").boundingBox();
-    const shot = await page.screenshot({
-      clip: { x: box.x, y: box.y, width: 36, height: 36 },
-    });
-    const far = await compare(artist, shot.toString("base64"), theme, scale, 8);
+    const far = await compare(
+      artist,
+      (await page.screenshot()).toString("base64"),
+      place.map(Math.round),
+      theme,
+      scale,
+    );
     found.push([far, name]);
     if (state !== "ready") {
       const strands = await page.locator(".strands").evaluate(strandsOf);
@@ -167,7 +168,7 @@ void withPage(1434, async ({ browser, artist, base }) => {
   const rough = await artist.evaluate(
     () => window.drop("singularity", 1.25, 1).toDataURL().split(",")[1],
   );
-  const before = await compare(artist, rough, "singularity", 1.25, 8);
+  const before = await compare(artist, rough, [0, 0], "singularity", 1.25);
   found.sort((a, b) => b[0] - a[0]);
   console.log(
     `Furthest from a smooth drawing: ${found

@@ -248,7 +248,10 @@ export function Strands({
         const long = Math.max(thick, 27 * pixels * level * way);
         c.globalAlpha = 1 - 0.45 * t * t;
         c.beginPath();
-        c.roundRect(i * pitch, (tall - long) / 2, thick, long, thick / 2);
+        // Two pixels have no room for a round end.
+        if (thick > 2)
+          c.roundRect(i * pitch, (tall - long) / 2, thick, long, thick / 2);
+        else c.rect(i * pitch, (tall - long) / 2, thick, long);
         c.fill();
       }
     };

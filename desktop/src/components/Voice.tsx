@@ -199,7 +199,13 @@ export function Drop({ stage, away }: { stage: StageRef; away: boolean }) {
  * Your voice on its way into the drop. What you say appears on the right and
  * gets smaller on the way in.
  */
-export function Strands({ stage, length }: { stage: StageRef; length: number }) {
+export function Strands({
+  stage,
+  length,
+}: {
+  stage: StageRef;
+  length: number;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null),
     theme = useTheme(),
     pixels = usePixels();

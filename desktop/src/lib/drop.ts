@@ -1,7 +1,12 @@
 import type { ThemeId } from "../themes";
 import { dropStills } from "./stills";
 
-const ready = new Map<string, Promise<HTMLCanvasElement | null>>();
+export interface DropPicture {
+  whole: HTMLCanvasElement;
+  /** Only what shines in it, without the ground it lies on. */
+  light: HTMLCanvasElement;
+}
+const ready = new Map<string, Promise<DropPicture | null>>();
 /** The drop of a theme in exactly the pixels that the screen has for it. */
 export function dropPicture(theme: ThemeId, pixels: number) {
   const key = `${theme} ${pixels}`;
@@ -23,15 +28,30 @@ async function prepare(url: string | undefined, pixels: number) {
   await image.decode();
   const from = surface(image.naturalWidth, image.naturalHeight);
   from.c.drawImage(image, 0, 0);
-  const to = surface(Math.round(72 * pixels), Math.round(36 * pixels));
-  const { width, height } = to.box;
-  const source = from.c.getImageData(0, 0, from.box.width, from.box.height);
-  to.c.putImageData(
-    new ImageData(shrink(source, width, height), width, height),
-    0,
-    0,
+  const width = Math.round(72 * pixels),
+    height = Math.round(36 * pixels);
+  const whole = surface(width, height),
+    light = surface(width, height);
+  const colours = shrink(
+    from.c.getImageData(0, 0, from.box.width, from.box.height),
+    width,
+    height,
   );
-  return to.box;
+  whole.c.putImageData(new ImageData(colours, width, height), 0, 0);
+  light.c.putImageData(new ImageData(shine(colours), width, height), 0, 0);
+  return { whole: whole.box, light: light.box };
+}
+/** What is brighter than the ground, which is the colour most pixels have. */
+export function shine(colours: Uint8ClampedArray) {
+  const middle = (channel: number) => {
+    const all = [];
+    for (let i = channel; i < colours.length; i += 4) all.push(colours[i]);
+    return all.sort((a, b) => a - b)[all.length >> 1];
+  };
+  const ground = [middle(0), middle(1), middle(2)];
+  return colours.map((value, i) =>
+    i % 4 === 3 ? value : value - ground[i % 4],
+  );
 }
 function surface(width: number, height: number) {
   const box = document.createElement("canvas");

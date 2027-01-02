@@ -1,0 +1,16 @@
+motion True drag True
+scale 100 get 0 min 0 cur 0 max 3 set 0
+scale 150 get 0 min 0 cur 0 max 3 set 0
+scale 175 get 0 min 0 cur 2 max 3 set 0
+scale 125 get 0 min 0 cur 3 max 3 set 0
+  watch 6: {"pictures":64,"fresh":63.8,"usualGap":15.8,"p95":16.3,"longest":17.4,"jump95":5.7}
+weight rest 0.3% of one core, 176 MB
+weight talk 15.1% of one core, 182 MB
+weight rest 0.2% of one core, 173 MB
+weight talk 14.4% of one core, 176 MB
+weight rest 0.5% of one core, 174 MB
+weight talk 12.7% of one core, 176 MB
+busy: 94%
+  watch 20: {"pictures":64,"fresh":64,"usualGap":15.4,"p95":16.4,"longest":18.9,"jump95":6.6}
+busy: 90%
+frames 630

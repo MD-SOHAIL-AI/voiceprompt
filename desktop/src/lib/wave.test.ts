@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { Level, Wave } from "./wave";
 
 /**
- * A recording the way the engine really delivers it: two readings for every
- * block of 64 milliseconds, sent by a loop that wakes up late.
+ * A recording the way the engine really delivers it: thirty readings a second,
+ * that come with every block of sound, sent by a loop that wakes up late.
  */
 function listen(
   wake: (i: number) => number,
   loudness: (reading: number) => number,
+  block = 64,
 ) {
   const wave = new Wave(),
     pictures: number[][] = [];
@@ -16,7 +17,7 @@ function listen(
     turn = 0;
   for (let now = 0; now < 6000; now += 1000 / 60) {
     while (due <= now) {
-      const count = Math.floor(due / 64) * 2;
+      const count = Math.floor((Math.floor(due / block) * block * 30) / 1000);
       if (count !== sent) {
         sent = count;
         wave.hear(
@@ -60,6 +61,14 @@ describe("how tall a voice looks", () => {
     const level = new Level();
     expect(level.of(0.8)).toBeGreaterThan(2 * level.of(0.3));
   });
+  it("does not hold a shout against the next recording", () => {
+    const wave = new Wave(new Level());
+    wave.hear(Array(32).fill(1), 32);
+    wave.clear();
+    wave.hear(Array(32).fill(0.2), 32);
+    wave.play(1);
+    expect(wave.at(0)).toBeGreaterThan(0.5);
+  });
   it("leaves a silent room flat", () => {
     expect(tallest(0.015)).toBeLessThan(0.01);
   });
@@ -72,6 +81,13 @@ describe("the voice line", () => {
     expect(Math.min(...moved)).toBeGreaterThan(0.38);
     expect(Math.max(...moved)).toBeLessThan(0.68);
   });
+  it("moves evenly whatever length of block the microphone sends", () => {
+    for (const block of [3, 10, 32, 100]) {
+      const moved = steps(listen((i) => [47, 31, 47, 62][i % 4], ramp, block));
+      expect(Math.min(...moved)).toBeGreaterThan(0.25);
+      expect(Math.max(...moved)).toBeLessThan(0.8);
+    }
+  });
   it("does not stop while the computer is busy with the words", () => {
     const moved = steps(listen((i) => (i % 9 ? 47 : 110), ramp));
     expect(Math.min(...moved)).toBeGreaterThan(0.25);
@@ -83,8 +99,8 @@ describe("the voice line", () => {
       (reading) => (reading >= 60 ? 1 : 0),
     );
     const shown = pictures.findIndex((picture) => picture[0] > 0.5);
-    // The sixtieth reading ends at 1,952 milliseconds.
-    expect((shown * 1000) / 60 - 1952).toBeLessThan(260);
+    // That reading ends at 2,033 milliseconds.
+    expect((shown * 1000) / 60 - 2033).toBeLessThan(260);
   });
   it("starts again with the next recording", () => {
     const wave = new Wave();

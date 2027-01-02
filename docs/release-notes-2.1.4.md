@@ -15,8 +15,8 @@ timers, alarms and downloaded models are kept.
   fine lines like the ring of Singularity broke into dots. Each drop is now a picture drawn
   ahead of time with 64 samples for each pixel.
 - **The line moves evenly while you speak.** 2.1.3 moved on whenever the engine reported how
-  loud you are, which was up to 16 times a second and never regular. The line now plays your
-  voice at a steady speed, as often as your screen shows a new picture.
+  loud you are, which depended on your microphone and was never regular. The line now plays
+  your voice at a steady speed, as often as your screen shows a new picture.
 - **A quiet microphone fills the line too.** Many laptop microphones hear you so softly that the
   line stayed low. Its height now follows the loudest of your last words. This is only
   the picture: the sound that becomes your text is the same as before.

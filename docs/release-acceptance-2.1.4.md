@@ -16,8 +16,9 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
 ## Why 2.1.3 passed its checks
 
 - Its drop was looked at, not measured. The rough ring is in the pictures of its own test.
-- Its test voice sent thirty readings a second on time. The engine sends one for every block of
-  64 milliseconds, from a loop that wakes up late.
+- Its test voice sent thirty readings a second on time. The engine sent at most one for every block
+  of sound, and the microphone's driver chooses how long that is, from a few milliseconds to more
+  than sixty. The loop that passes them on wakes up late.
 
 ## What checks it now
 
@@ -25,14 +26,14 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
   themes at 125% and in three themes at 100, 125, 150, 175 and 200%. It fails on a drop with
   one sample for each pixel. It also fails when a strand or an edge lies between two pixels, or
   when the window uses the graphics card to draw.
-- `wave.test.ts` plays readings the way the engine sends them and checks that the line moves
-  evenly, and that a quiet microphone fills it while a silent room leaves it flat. `drop.test.ts` checks that a thin ring stays whole.
+- `test_desktop_bridge.py` checks that the engine now takes thirty readings a second with every length
+  of block. `wave.test.ts` plays them the way they arrive and checks that the line moves evenly, and that a quiet microphone fills it while a silent room leaves it flat. `drop.test.ts` checks that a thin ring stays whole.
 
 ## Measured
 
 Both versions on GitHub Windows runners without a graphics card, 1920 × 1080 at 125%, in the
 Singularity theme. The voice is a recorded one at the level of a quiet laptop microphone, sent at
-the engine's own irregular times. A speech model was recognising on the processor next to it.
+the irregular times of an engine with blocks of 64 milliseconds. A speech model was recognising on the processor next to it.
 
 | While you speak | 2.1.3 | 2.1.4 |
 | --- | --- | --- |

@@ -203,9 +203,15 @@ class DesktopBridgeTests(unittest.TestCase):
         for _ in range(25): recorder._on_audio(np.zeros((1024, 1), dtype=np.float32), 1024, None, status)
         self.assertLess(recorder.envelope()[-1], .01)
         self.assertEqual(sum(delivered), 26 * 1024)
-        # Two readings for each block of 64 milliseconds, all counted.
+        # Thirty readings a second, whatever length of block the driver sends.
         count, values = recorder.loudness()
-        self.assertEqual(count, 52)
+        self.assertEqual(count, 26 * 1024 * 30 // 16_000)
+        for length in (160, 512, 1024, 4096):
+            other = PushToTalkRecorder()
+            other._capturing = True
+            for _ in range(0, 32_768, length):
+                other._on_audio(np.full((length, 1), .1, dtype=np.float32), length, None, status)
+            self.assertEqual(other.loudness()[0], 61)
         self.assertEqual(len(values), 32)
         recorder._capturing = False
         self.assertEqual(recorder.envelope(), [0.0] * 32)

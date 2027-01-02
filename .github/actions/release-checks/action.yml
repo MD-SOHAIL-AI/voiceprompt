@@ -54,6 +54,8 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw 'Browser installation failed.' }
         node scripts/verify-ui.cjs --preview
         if ($LASTEXITCODE -ne 0) { throw 'Browser verification failed.' }
+        node scripts/verify-drop.cjs
+        if ($LASTEXITCODE -ne 0) { throw 'The floating window is not sharp.' }
         node scripts/verify-updates.cjs
         if ($LASTEXITCODE -ne 0) { throw 'Update flow verification failed.' }
         node scripts/check-model-library.mjs --start-server

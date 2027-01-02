@@ -1958,7 +1958,7 @@ summary {
 [data-theme="deck"] .at-page .brand {
   color: var(--text);
 }
-[data-theme="deck"] .scene:not(.for-pill:not(.ready)) img {
+[data-theme="deck"] .scene img {
   display: none;
 }
 [data-theme="deck"] .at-home .scene canvas {
@@ -3086,30 +3086,27 @@ details.settings-section > * + * {
   position: absolute;
   bottom: 0;
   left: 0;
-  width: 120px;
+  width: 72px;
   height: 36px;
-  mask: linear-gradient(90deg, #000 32px, transparent 112px);
-  animation: fade 0.2s;
+  transition: opacity 0.2s;
 }
-.pill-art.still {
-  mask: linear-gradient(90deg, #000 30px, transparent 48px);
+.pill-art.away {
+  opacity: 0;
+  transition: none;
 }
 /* Opened, it is a round drop again, not a tile with a cut edge. */
 .opened .pill-art {
   width: 36px;
   overflow: hidden;
-  mask: none;
   border-radius: 18px;
 }
 [data-square] .opened .pill-art {
   border-radius: 0;
 }
-.pill-art .scene {
-  inset: 0;
-}
-.pill-art .scene img {
-  width: 72px;
-  height: 36px;
+.drop-art,
+.strands {
+  display: block;
+  flex: none;
 }
 .pill-line {
   position: absolute;
@@ -3243,9 +3240,6 @@ details.settings-section > * + * {
   animation: land 0.55s 0.12s var(--ease) backwards;
 }
 .strands {
-  flex: none;
-  height: 36px;
-  margin-left: 2px;
   color: var(--island-ink);
 }
 .strands + .pill-say {
@@ -3696,14 +3690,11 @@ details.settings-section > * + * {
   width: 26px;
   height: 26px;
   overflow: hidden;
-  mask: none;
   border-radius: 13px;
   background: linear-gradient(170deg, #c3cfab, #a3b388);
 }
-[data-theme="deck"] .pill-art .scene {
-  inset: -5px auto auto -5px;
-  width: 120px;
-  height: 36px;
+[data-theme="deck"] .drop-art {
+  margin: -5px 0 0 -5px;
 }
 
 /* A big screen gets bigger type, not a wider empty middle. */

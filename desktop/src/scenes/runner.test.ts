@@ -4,7 +4,6 @@ import { ladder, pace, sharpness, stepFor } from "./runner";
 
 const front = {
   motion: true,
-  pill: false,
   moving: false,
   front: true,
   talking: false,
@@ -49,12 +48,8 @@ describe("how often a scene is drawn", () => {
     expect(pace({ ...front, late: true })).toBe(33));
   it("asks less of a processor that has to draw", () =>
     expect(pace({ ...front, soft: true, moving: true })).toBe(33));
-  it("asks less in light mode", () => {
-    expect(pace({ ...front, detail: "light" })).toBe(33);
-    expect(pace({ ...front, detail: "light", pill: true })).toBe(50);
-  });
-  it("keeps an even rhythm in the pill", () =>
-    expect(pace({ ...front, pill: true, front: false })).toBe(33));
+  it("asks less in light mode", () =>
+    expect(pace({ ...front, detail: "light" })).toBe(33));
   it("hardly draws when motion is off", () =>
     expect(pace({ ...front, motion: false })).toBe(100));
 });

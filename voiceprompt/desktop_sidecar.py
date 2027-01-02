@@ -376,7 +376,8 @@ class DesktopService:
     def pump(self):
         last_state = last_planner = last_settings = None
         last_model_operation = None
-        planner_at = runtime_at = idle_at = meter_at = 0.0
+        planner_at = runtime_at = idle_at = 0.0
+        meter_count = None
         try:
             while not self.stop.wait(1 / 30) and not self.app._quitting:
                 if self.app.shutdown_requested():
@@ -399,10 +400,14 @@ class DesktopService:
                         if operation != last_model_operation:
                             self.emit('model-operation', operation)
                             last_model_operation = operation
-                # Twenty a second. The scenes glide between readings.
-                if self.app.recorder.is_recording and now - meter_at >= .045:
-                    meter_at = now
-                    self.emit("meter", {"sessionId": self.app._current_id, "values": self.app.recorder.envelope()})
+                # As soon as there is a new reading. The window glides between them.
+                if self.app.recorder.is_recording:
+                    count, values = self.app.recorder.loudness()
+                    if count != meter_count:
+                        meter_count = count
+                        self.emit("meter", {"sessionId": self.app._current_id, "values": values, "count": count})
+                else:
+                    meter_count = None
                 if now - idle_at >= 5:
                     idle_at = now
                     release = getattr(self.app, "release_idle_model", None)

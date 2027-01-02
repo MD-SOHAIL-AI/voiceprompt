@@ -3,7 +3,6 @@ import {
   bars,
   cameraFor,
   createPainter,
-  dropCamera,
   frameFor,
   resting,
   travelling,
@@ -15,7 +14,6 @@ export type Voice = "rest" | "live" | "busy";
 /** Reading is Home with a finished text on it. */
 export type Place = "home" | "reading" | "page";
 export interface RunnerOptions {
-  pill?: boolean;
   /** The floating window shows your voice while another app is in front. */
   pillShown?: () => boolean;
   /** Loudness readings, oldest first. */
@@ -25,8 +23,6 @@ export interface RunnerOptions {
   /** Read for every picture, so that a change shows at once. */
   detail?: () => Detail;
   onLost?: () => void;
-  /** Called with every picture, so that what moves beside it keeps its rhythm. */
-  onPicture?: (time: number) => void;
 }
 
 export type Detail = "sharp" | "light";
@@ -46,7 +42,6 @@ const smooth = 1000 / 60,
  */
 export function pace(state: {
   motion: boolean;
-  pill: boolean;
   /** The doors or the camera are on their way somewhere. */
   moving: boolean;
   /** This window has the keyboard. */
@@ -61,7 +56,6 @@ export function pace(state: {
   late?: boolean;
 }) {
   if (!state.motion) return 100;
-  if (state.pill) return state.detail === "light" ? 50 : 33;
   if (!state.front) return 80;
   if (state.soft) return 33;
   if (state.detail === "light") return state.moving ? 15 : 33;
@@ -141,7 +135,7 @@ export class SceneRunner {
     private scene: SceneModule,
     private options: RunnerOptions,
   ) {
-    this.opened = !options.motion || !!options.pill;
+    this.opened = !options.motion;
     this.painter = createPainter(canvas, scene);
     if (this.painter?.soft) this.step = ladder.length - 1;
     const watch = new ResizeObserver(([entry]) => {
@@ -176,7 +170,7 @@ export class SceneRunner {
     canvas.addEventListener("webglcontextlost", lost);
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
-    if (!options.pill) window.addEventListener("pointermove", notice);
+    window.addEventListener("pointermove", notice);
     this.stopWatching = () => {
       watch.disconnect();
       canvas.removeEventListener("webglcontextlost", lost);
@@ -218,12 +212,8 @@ export class SceneRunner {
     const pose =
       scene.kind === "canvas"
         ? [0, 0, 0, 0]
-        : this.options.pill
-          ? (scene.pillPose ?? [0, 0, 0, 0])
-          : (scene.pose?.(frameFor(w, h), mood) ?? [0, 0, 0, 0]);
-    const camera = this.options.pill
-      ? dropCamera(scene)
-      : cameraFor(scene, mood, w, h);
+        : (scene.pose?.(frameFor(w, h), mood) ?? [0, 0, 0, 0]);
+    const camera = cameraFor(scene, mood, w, h);
     return { pose, camera };
   }
 
@@ -245,11 +235,10 @@ export class SceneRunner {
     this.frame = 0;
     const { painter, options, voice, width, height } = this;
     if (!painter || !width || !height || document.hidden) return;
-    const { motion, pill = false } = options;
+    const { motion } = options;
     const calm = voice === "rest";
     const wanted = pace({
       motion,
-      pill,
       moving: this.moving(),
       front: document.hasFocus(),
       talking: !calm,
@@ -268,7 +257,7 @@ export class SceneRunner {
     const step = Math.min(0.1, since / 1000);
 
     const drifting =
-      motion && !pill && document.hasFocus() && now - this.seen < attention;
+      motion && document.hasFocus() && now - this.seen < attention;
     const flow = !motion ? 0 : calm ? (drifting ? 0.42 : 0) : 1;
     this.speed += (flow - this.speed) * Math.min(1, step * 2.4);
     if (this.speed < 0.004 && !flow) this.speed = 0;
@@ -302,7 +291,6 @@ export class SceneRunner {
       near &&
       !this.flash &&
       !document.hasFocus() &&
-      !pill &&
       !!options.pillShown?.();
     if (!rested && !waiting) this.next(wanted);
   };
@@ -361,7 +349,7 @@ export class SceneRunner {
 
   /** Slower graphics get fewer pictures first, and a softer one only after that. */
   private adapt(now: number, since: number, wanted: number) {
-    if (!this.last || !this.options.motion || this.options.pill) return;
+    if (!this.last || !this.options.motion) return;
     const cost = this.painter?.cost();
     if (
       cost !== undefined &&
@@ -384,21 +372,19 @@ export class SceneRunner {
   private draw(still: boolean) {
     const screen = devicePixelRatio || 1;
     const { width, height, detail } = this;
-    const density = this.options.pill
-      ? Math.max(1, screen)
-      : still && !this.painter?.soft
+    const density =
+      still && !this.painter?.soft
         ? sharpness(width, height, screen, 0, "sharp")
         : sharpness(width, height, screen, this.step, detail);
     this.painter?.paint(width, height, {
       levels: this.levels,
       time: this.time,
-      pill: !!this.options.pill,
+      pill: false,
       pose: this.pose,
       camera: this.camera,
       density,
       exact: density === screen ? this.exact : undefined,
     });
-    this.options.onPicture?.(this.time);
   }
 }
 

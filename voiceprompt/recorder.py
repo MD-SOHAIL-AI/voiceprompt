@@ -47,6 +47,8 @@ class PushToTalkRecorder:
         self._envelope = deque([0.0] * 32, maxlen=32)
         self._envelope_level = 0.0
         self._envelope_samples = 0
+        self._envelope_energy = 0.0
+        self._envelope_count = 0
         self.input_overflows = 0
         self.callback_error = ""
         self._unexpected_stop = False
@@ -66,6 +68,14 @@ class PushToTalkRecorder:
         """A bounded audio meter; reading it never consumes recognition frames."""
         with self._lock:
             return list(self._envelope) if self._capturing else [0.0] * 32
+
+    def loudness(self) -> tuple[int, list[float]]:
+        """The same meter, and how many readings this recording has had so far.
+
+        The number tells a picture how far to move on, however late it hears.
+        """
+        with self._lock:
+            return self._envelope_count, list(self._envelope)
 
     @property
     def capture_failed(self) -> bool:
@@ -146,7 +156,8 @@ class PushToTalkRecorder:
             self.input_overflows = 0
             self._envelope.clear()
             self._envelope.extend([0.0] * 32)
-            self._envelope_level = self._envelope_samples = 0
+            self._envelope_level = self._envelope_energy = 0.0
+            self._envelope_samples = self._envelope_count = 0
             self.callback_error = ""
             self._unexpected_stop = False
             self._capturing = True
@@ -211,14 +222,24 @@ class PushToTalkRecorder:
             self.level = min(1.0, float(np.max(np.abs(chunk))))
             # Keep computation local and bounded. The bridge samples this buffer;
             # no serialization or window operations run on PortAudio's callback.
-            self._envelope_samples += len(chunk)
-            if self._envelope_samples >= self.sample_rate / 30:
-                rms = float(np.sqrt(np.mean(np.square(chunk))))
+            # Drivers choose the length of a block, from a few milliseconds to
+            # more than sixty. The readings keep their own even beat, or the
+            # voice line would stumble on some microphones.
+            reading, start = round(self.sample_rate / 30), 0
+            while start < len(chunk):
+                part = chunk[start:start + reading - self._envelope_samples]
+                start += len(part)
+                self._envelope_samples += len(part)
+                self._envelope_energy += float(np.dot(part, part))
+                if self._envelope_samples < reading:
+                    break
+                rms = (self._envelope_energy / reading) ** 0.5
+                self._envelope_samples, self._envelope_energy = 0, 0.0
                 target = min(1.0, max(0.0, (rms - 0.003) * 12.0))
                 smoothing = 0.72 if target > self._envelope_level else 0.22
                 self._envelope_level += smoothing * (target - self._envelope_level)
                 self._envelope.append(self._envelope_level)
-                self._envelope_samples = 0
+                self._envelope_count += 1
             if self.config.retain_audio:
                 self._frames.append(chunk)
         if self.on_audio_chunk is not None:

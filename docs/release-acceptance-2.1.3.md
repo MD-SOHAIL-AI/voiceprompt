@@ -34,7 +34,10 @@ MEASURED
 
 ## Dependency audit
 
-As in the [2.1.2 record](release-acceptance-2.1.2.md#dependency-audit). No dependency changed.
+`zbus` 5.19.3 and `zvariant` 5.15.3 fix RUSTSEC-2026-0724, 0740, 0741 and 0752, so the exception
+in the [2.1.2 record](release-acceptance-2.1.2.md#dependency-audit) is gone. Both are D-Bus
+libraries that two Tauri plugins use on Linux; the Windows app is built without them. No other
+dependency changed.
 
 ## Outstanding device acceptance
 

@@ -17,7 +17,7 @@ figcaption p{color:#3b4248}figcaption small{font-size:14px;color:#50585f;font-va
 .cell{display:grid;gap:12px;align-content:start}
 .stage{display:flex;align-items:end}
 .themes{row-gap:26px}
-.pair{display:flex;align-items:center;gap:10px}.pair small{font-size:14px;color:#3b4248}
+.pair{display:flex;align-items:center;gap:8px}.pair small{font-size:14px;color:#3b4248}
 
 /* The window itself */
 .themed{display:block;color:var(--island-ink);font-family:var(--text-font);font-weight:600;line-height:1}
@@ -66,8 +66,12 @@ figcaption p{color:#3b4248}figcaption small{font-size:14px;color:#50585f;font-va
 .left{position:absolute;left:16px;right:16px;bottom:-1px;height:2px;border-radius:1px;background:linear-gradient(90deg,var(--primary) 62%,color-mix(in srgb,var(--island-ink) 20%,transparent) 62%)}
 ul{list-style:none;width:100%}
 li{display:flex;align-items:center;height:33px}
-li b{width:66px;font-weight:700;font-variant-numeric:tabular-nums}li span{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li b{width:72px;font-weight:700;font-variant-numeric:tabular-nums}li span{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li .act{height:26px;padding:0 10px;font-size:13px}
 .switch{position:relative;width:34px;height:20px;margin-right:6px;border-radius:10px;background:color-mix(in srgb,var(--island-ink) 24%,transparent)}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--island-ink)}
 .switch.on{background:var(--primary)}.switch.on::after{left:17px;background:var(--primary-ink)}
+
+header{margin-bottom:36px}
+.hero{display:flex;justify-content:space-between;align-items:end}
+.hero>div{display:grid;gap:14px}.hero .themed{zoom:2.6}.hero small{font-size:16px;color:#3b4248}

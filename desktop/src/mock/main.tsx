@@ -23,7 +23,7 @@ type Mood = "live" | "busy" | "rest";
 function Art({ theme, w, mood }: { theme: ThemeId; w: number; mood: Mood }) {
   const box = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
-    const scene = modules[`../scenes/list/${theme}.ts`], px = 2 * devicePixelRatio, h = 36;
+    const scene = modules[`../scenes/list/${theme}.ts`], px = (box.current?.closest(".hero") ? 3 : 1.5) * devicePixelRatio, h = 36;
     const work = document.createElement("canvas"), painter = createPainter(work, scene);
     if (!painter || !box.current) { console.error("no painter " + theme); return; }
     const levels = new Float32Array(bars), time = 12.4;
@@ -46,12 +46,13 @@ function Art({ theme, w, mood }: { theme: ThemeId; w: number; mood: Mood }) {
 function Strands({ n = 30, mood = "live" }: { n?: number; mood?: Mood }) {
   return (
     <svg className="strands" width={n * 3.5} height="36" viewBox={`0 0 ${n * 3.5} 36`}>
+      <linearGradient id="run" gradientUnits="userSpaceOnUse" x1="0" x2={n * 3.5} y1="0" y2="0"><stop offset=".1" stopColor="var(--primary)" /><stop offset=".75" stopColor="var(--island-ink)" /></linearGradient>
       {Array.from({ length: n }, (_, i) => {
         const t = i / (n - 1);
         const level = mood === "busy" ? 0.05 + 0.95 * Math.exp(-(((t - 0.35) / 0.16) ** 2)) * (0.7 + 0.3 * voice[i % 32]) : Math.pow(voice[(i * 7 + 9) % 32], 0.9);
         const squeeze = Math.min(1, 0.12 + 1.25 * Math.pow(t, 0.8)) * Math.min(1, (1 - t) * 6 + 0.35);
         const h = Math.max(2, 27 * level * squeeze);
-        return <rect key={i} x={i * 3.5} y={18 - h / 2} width="2" height={h} rx="1" opacity={0.45 + 0.55 * (1 - t)} />;
+        return <rect key={i} x={i * 3.5} y={18 - h / 2} width="2" height={h} rx="1" fill="url(#run)" opacity={1 - 0.45 * t * t} />;
       })}
     </svg>
   );
@@ -116,13 +117,20 @@ function Cell({ name, note, was, children }: { name: string; note: string; was?:
 const Listening = ({ theme }: { theme?: ThemeId }) => (
   <Bar theme={theme} mood="live" art={116}><Strands /><span className="num">0:09</span><Icon label="Cancel"><X size={16} strokeWidth={2.4} /></Icon></Bar>
 );
+const Done = () => (
+  <Bar face={["good", <Check size={19} strokeWidth={3.2} />]}><span className="say end">Pasted 20 words <b className="plus">+23 s</b></span></Bar>
+);
 const Missed = () => (
   <Bar face={["bad", <MicOff size={17} strokeWidth={2.2} />]}><span className="say">Didn’t catch that</span><Act main>Retry</Act><Icon label="Discard"><X size={16} strokeWidth={2.4} /></Icon></Bar>
 );
 function Page() {
   return (
     <main data-shot="floating-window">
-      <header><h1>VoicePrompt’s new floating window</h1><p>At rest it is a drop of your theme. It stretches into one line when it has something to say, and folds back after. Everything here is drawn at its real size.</p></header>
+      <header><h1>VoicePrompt’s new floating window</h1><p>At rest it is a drop of your theme. It stretches into one line when it has something to say, and folds back after. Below the close-up, everything is drawn at its real size.</p></header>
+      <section className="hero">
+        <div><Bar /><small>Resting</small></div><div><Listening /><small>You talk, and your voice runs into the drop</small></div><div><Done /><small>The text lands, and the line folds back</small></div>
+      </section>
+      <h2>The moment in your screenshot</h2>
       <section className="compare">
         <figure><div className="old" id="old" /><figcaption><b>Now</b><p>Opened, after a recording with no words in it</p><small>360 × 460</small></figcaption></figure>
         <figure><div className="ghost"><span className="less" data-less="a" /><Missed /></div><figcaption><b>New, the same moment</b><p>The fix is in the line itself. Nothing to open.</p><small><span data-now /></small></figcaption></figure>
@@ -137,7 +145,7 @@ function Page() {
         <Cell name="Mouse over it" note="Shows your key. Click to open."><Bar><span className="say quiet">Hold <b>Right Ctrl</b></span></Bar></Cell>
         <Cell name="Listening" note="Your voice runs into the drop" was="264 × 46"><Listening /></Cell>
         <Cell name="Writing" note="One wave passes while the text is made" was="264 × 46"><Bar mood="busy" art={90}><Strands n={14} mood="busy" /><span className="say app"><Code2 size={16} strokeWidth={2.2} />VS Code</span></Bar></Cell>
-        <Cell name="Finished" note="Then it folds back into the drop" was="264 × 46"><Bar face={["good", <Check size={19} strokeWidth={3.2} />]}><span className="say end">Pasted 20 words <b className="plus">+23 s</b></span></Bar></Cell>
+        <Cell name="Finished" note="Then it folds back into the drop" was="264 × 46"><Done /></Cell>
         <Cell name="Could not paste" note="Paste or copy, right there" was="264 × 46"><Bar face={["ink", <ClipboardPaste size={17} strokeWidth={2.2} />]}><span className="say">Not pasted</span><Act main>Paste</Act><Icon label="Copy"><Copy size={16} strokeWidth={2.2} /></Icon></Bar></Cell>
         <Cell name="No words heard" note="Retry or let it go" was="156 × 40, then the big panel"><Missed /></Cell>
         <Cell name="Reminder" note="Done, or again in 5 minutes" was="344 × 108"><Bar face={["due", <Bell size={17} strokeWidth={2.3} />]}><span className="say">Stretch break</span><Act>5 min</Act><Act main>Done</Act></Bar></Cell>

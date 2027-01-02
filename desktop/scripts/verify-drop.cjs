@@ -26,7 +26,8 @@ async function compare(page, shot, [left, top], id, scale) {
         return c.getImageData(0, 0, box.width, box.height);
       };
       const mine = read(image),
-        wanted = read(window.drop(id, scale, 8));
+        // As fine as draw-drops.cjs draws it. Some scenes count pixels.
+        wanted = read(window.drop(id, scale, 32 / scale));
       let sum = 0,
         seen = 0;
       for (let y = 0; y < 36 * scale; y++)
@@ -135,7 +136,10 @@ void withPage(1434, async ({ launch, artist, base }) => {
     });
     // Browsers lay things out in sixty-fourths.
     for (const at of place)
-      assert(Math.abs(at - Math.round(at)) < 0.06, `${name}: ${at} is between two pixels`);
+      assert(
+        Math.abs(at - Math.round(at)) < 0.06,
+        `${name}: ${at} is between two pixels`,
+      );
     assert.equal(await page.evaluate(() => devicePixelRatio), scale, name);
     const far = await compare(
       artist,

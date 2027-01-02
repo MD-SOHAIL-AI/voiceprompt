@@ -26,7 +26,7 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
   one sample for each pixel. It also fails when a strand or an edge lies between two pixels, or
   when the window uses the graphics card to draw.
 - `wave.test.ts` plays readings the way the engine sends them and checks that the line moves
-  evenly. `drop.test.ts` checks that a thin ring stays whole.
+  evenly, and that a quiet microphone fills it while a silent room leaves it flat. `drop.test.ts` checks that a thin ring stays whole.
 
 MEASURED
 

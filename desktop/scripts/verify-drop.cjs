@@ -131,7 +131,9 @@ void withPage(1434, async ({ browser, artist, base }) => {
     const far = await compare(artist, shot.toString("base64"), theme, scale, 8);
     found.push([far, name]);
     if (state !== "ready") {
-      const { soft, edges } = await page.locator(".strands").evaluate(softStrands);
+      const { soft, edges } = await page
+        .locator(".strands")
+        .evaluate(softStrands);
       assert(edges > 8, `${name}: no voice line`);
       assert.equal(soft, 0, `${name}: soft strands`);
     }
@@ -148,8 +150,8 @@ void withPage(1434, async ({ browser, artist, base }) => {
     }),
   );
   // The check can see what it looks for: 2.1.3 drew with one sample a pixel.
-  const rough = await artist.evaluate(() =>
-    window.drop("singularity", 1.25, 1).toDataURL().split(",")[1],
+  const rough = await artist.evaluate(
+    () => window.drop("singularity", 1.25, 1).toDataURL().split(",")[1],
   );
   const before = await compare(artist, rough, "singularity", 1.25, 8);
   found.sort((a, b) => b[0] - a[0]);

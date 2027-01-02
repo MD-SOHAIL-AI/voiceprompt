@@ -21,7 +21,13 @@ module.exports = async function withPage(port, work) {
   let browser;
   try {
     for (let i = 0; ; i++) {
-      if (await fetch(base).then((r) => r.ok, () => false)) break;
+      if (
+        await fetch(base).then(
+          (r) => r.ok,
+          () => false,
+        )
+      )
+        break;
       if (i > 150) throw new Error("The page server did not start.");
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
@@ -33,6 +39,9 @@ module.exports = async function withPage(port, work) {
       ],
     });
     const artist = await browser.newPage();
+    await artist.goto(`${base}?preview=1&surface=island`);
+    // The server reloads its pages once, when it has met every package.
+    await artist.waitForTimeout(4000);
     await artist.goto(`${base}scripts/drops.html`);
     await artist.waitForFunction(() => window.drops, null, { timeout: 60000 });
     return await work({ browser, artist, base });

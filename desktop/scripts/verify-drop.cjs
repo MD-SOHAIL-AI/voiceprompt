@@ -64,10 +64,12 @@ const strandsOf = (canvas) => {
   return strands;
 };
 
-void withPage(1434, async ({ browser, artist, base }) => {
+void withPage(1434, async ({ launch, artist, base }) => {
+  const screens = new Map();
+  for (const scale of scales) screens.set(scale, await launch(scale));
   // Once round the app, so that the server knows every package and reloads no
   // page while it is being looked at.
-  const first = await browser.newPage();
+  const first = await screens.get(1).newPage();
   for (let i = 0; i < 2; i++) {
     await first.goto(`${base}?preview=1&surface=island&state=recording`);
     await first.locator(".drop-art").waitFor();
@@ -79,9 +81,8 @@ void withPage(1434, async ({ browser, artist, base }) => {
   // The deck shows a round cut-out of its drop, in a frame of its own.
   const themes = ids.filter((id) => id !== "deck");
   const open = async (theme, scale, state) => {
-    const context = await browser.newContext({
-      viewport: { width: 336, height: 128 },
-      deviceScaleFactor: scale,
+    const context = await screens.get(scale).newContext({
+      viewport: null,
       // Without motion the drop does not light up with the voice.
       reducedMotion: "reduce",
     });
@@ -135,6 +136,7 @@ void withPage(1434, async ({ browser, artist, base }) => {
     // Browsers lay things out in sixty-fourths.
     for (const at of place)
       assert(Math.abs(at - Math.round(at)) < 0.06, `${name}: ${at} is between two pixels`);
+    assert.equal(await page.evaluate(() => devicePixelRatio), scale, name);
     const far = await compare(
       artist,
       (await page.screenshot()).toString("base64"),

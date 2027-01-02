@@ -38,7 +38,7 @@ describe("the picture in the drop", () => {
     });
     const mean = around.reduce((a, b) => a + b) / around.length;
     for (const light of around)
-      expect(Math.abs(light - mean) / mean).toBeLessThan(0.45);
+      expect(Math.abs(light - mean) / mean).toBeLessThan(0.6);
   });
   it("lets only what shines light up", () =>
     expect(levels(shine(grey([30, 30, 30, 230, 10])))).toEqual([

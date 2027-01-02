@@ -135,7 +135,8 @@ export function Drop({ stage, away }: { stage: StageRef; away: boolean }) {
         c.drawImage(picture.whole, 0, 0);
         if (glow > 0.01) {
           const grown = 1 + 0.07 * glow;
-          c.globalCompositeOperation = "source-over";
+          // The picture itself never changes its size. It would turn soft.
+          c.globalCompositeOperation = "lighter";
           c.setTransform(
             grown,
             0,
@@ -144,9 +145,6 @@ export function Drop({ stage, away }: { stage: StageRef; away: boolean }) {
             middle * (1 - grown),
             middle * (1 - grown),
           );
-          c.globalAlpha = glow;
-          c.drawImage(picture.whole, 0, 0);
-          c.globalCompositeOperation = "lighter";
           c.globalAlpha = 0.6 * glow;
           c.drawImage(picture.light, 0, 0);
           c.resetTransform();

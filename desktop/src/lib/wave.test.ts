@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { Wave } from "./wave";
+
+/**
+ * A recording the way the engine really delivers it: two readings for every
+ * block of 64 milliseconds, sent by a loop that wakes up late.
+ */
+function listen(
+  wake: (i: number) => number,
+  loudness: (reading: number) => number,
+) {
+  const wave = new Wave(),
+    pictures: number[][] = [];
+  let sent = 0,
+    due = 0,
+    turn = 0;
+  for (let now = 0; now < 6000; now += 1000 / 60) {
+    while (due <= now) {
+      const count = Math.floor(due / 64) * 2;
+      if (count !== sent) {
+        sent = count;
+        wave.hear(
+          Array.from({ length: 32 }, (_, i) =>
+            count - 32 + i < 0 ? 0 : loudness(count - 32 + i),
+          ),
+          count,
+        );
+      }
+      due += wake(turn++);
+    }
+    wave.play(now + 1);
+    pictures.push(Array.from({ length: 26 }, (_, age) => wave.at(age)));
+  }
+  return pictures;
+}
+const ramp = (reading: number) => (reading % 400) / 400;
+/** How far the wave moves from one picture to the next, in readings. */
+const steps = (pictures: number[][]) =>
+  pictures
+    .slice(90)
+    .map((picture, i) => (picture[10] - pictures[i + 89][10]) * 400)
+    .filter((step) => step > -50);
+
+describe("the voice line", () => {
+  it("moves evenly though the engine's readings come in clumps", () => {
+    const moved = steps(listen((i) => [47, 31, 47, 62][i % 4], ramp));
+    // Half a reading for each picture, give or take a fifth.
+    expect(Math.min(...moved)).toBeGreaterThan(0.38);
+    expect(Math.max(...moved)).toBeLessThan(0.68);
+  });
+  it("does not stop while the computer is busy with the words", () => {
+    const moved = steps(listen((i) => (i % 9 ? 47 : 110), ramp));
+    expect(Math.min(...moved)).toBeGreaterThan(0.25);
+    expect(Math.max(...moved)).toBeLessThan(0.8);
+  });
+  it("shows a word soon after it was said", () => {
+    const pictures = listen(
+      () => 47,
+      (reading) => (reading >= 60 ? 1 : 0),
+    );
+    const shown = pictures.findIndex((picture) => picture[0] > 0.5);
+    // The sixtieth reading ends at 1,952 milliseconds.
+    expect((shown * 1000) / 60 - 1952).toBeLessThan(260);
+  });
+  it("starts again with the next recording", () => {
+    const wave = new Wave();
+    wave.hear(Array(32).fill(1), 90);
+    wave.play(1);
+    expect(wave.at(0)).toBe(1);
+    wave.hear(Array(32).fill(0), 2);
+    wave.play(17);
+    for (let age = 0; age < 30; age++) expect(wave.at(age)).toBe(0);
+  });
+  it("can stand still for a picture", () => {
+    const wave = new Wave();
+    wave.hold([0.1, 0.5, 0.9]);
+    expect([wave.at(0), wave.at(1), wave.at(2), wave.at(3)]).toEqual([
+      expect.closeTo(0.9),
+      expect.closeTo(0.5),
+      expect.closeTo(0.1),
+      0,
+    ]);
+  });
+});

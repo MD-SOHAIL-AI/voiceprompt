@@ -47,6 +47,7 @@ class PushToTalkRecorder:
         self._envelope = deque([0.0] * 32, maxlen=32)
         self._envelope_level = 0.0
         self._envelope_samples = 0
+        self._envelope_count = 0
         self.input_overflows = 0
         self.callback_error = ""
         self._unexpected_stop = False
@@ -66,6 +67,14 @@ class PushToTalkRecorder:
         """A bounded audio meter; reading it never consumes recognition frames."""
         with self._lock:
             return list(self._envelope) if self._capturing else [0.0] * 32
+
+    def loudness(self) -> tuple[int, list[float]]:
+        """The same meter, and how many readings this recording has had so far.
+
+        The number tells a picture how far to move on, however late it hears.
+        """
+        with self._lock:
+            return self._envelope_count, list(self._envelope)
 
     @property
     def capture_failed(self) -> bool:
@@ -146,7 +155,7 @@ class PushToTalkRecorder:
             self.input_overflows = 0
             self._envelope.clear()
             self._envelope.extend([0.0] * 32)
-            self._envelope_level = self._envelope_samples = 0
+            self._envelope_level = self._envelope_samples = self._envelope_count = 0
             self.callback_error = ""
             self._unexpected_stop = False
             self._capturing = True
@@ -213,11 +222,15 @@ class PushToTalkRecorder:
             # no serialization or window operations run on PortAudio's callback.
             self._envelope_samples += len(chunk)
             if self._envelope_samples >= self.sample_rate / 30:
-                rms = float(np.sqrt(np.mean(np.square(chunk))))
-                target = min(1.0, max(0.0, (rms - 0.003) * 12.0))
-                smoothing = 0.72 if target > self._envelope_level else 0.22
-                self._envelope_level += smoothing * (target - self._envelope_level)
-                self._envelope.append(self._envelope_level)
+                # A block is often longer than one reading, and a picture that
+                # moves once for each block would jump.
+                for part in np.array_split(chunk, max(1, round(len(chunk) * 30 / self.sample_rate))):
+                    rms = float(np.sqrt(np.mean(np.square(part))))
+                    target = min(1.0, max(0.0, (rms - 0.003) * 12.0))
+                    smoothing = 0.72 if target > self._envelope_level else 0.22
+                    self._envelope_level += smoothing * (target - self._envelope_level)
+                    self._envelope.append(self._envelope_level)
+                    self._envelope_count += 1
                 self._envelope_samples = 0
             if self.config.retain_audio:
                 self._frames.append(chunk)

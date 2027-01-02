@@ -1289,7 +1289,8 @@ fn shape_island(window: &WebviewWindow, shape: &island::Frame, scale: f64) {
                 corner,
             );
             if !region.is_null() {
-                SetWindowRgn(hwnd.0 as _, region, 1);
+                // Nothing here needs painting: the page keeps its own picture.
+                SetWindowRgn(hwnd.0 as _, region, 0);
             }
         }
     }

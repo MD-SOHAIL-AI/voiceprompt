@@ -203,5 +203,9 @@ class DesktopBridgeTests(unittest.TestCase):
         for _ in range(25): recorder._on_audio(np.zeros((1024, 1), dtype=np.float32), 1024, None, status)
         self.assertLess(recorder.envelope()[-1], .01)
         self.assertEqual(sum(delivered), 26 * 1024)
+        # Two readings for each block of 64 milliseconds, all counted.
+        count, values = recorder.loudness()
+        self.assertEqual(count, 52)
+        self.assertEqual(len(values), 32)
         recorder._capturing = False
         self.assertEqual(recorder.envelope(), [0.0] * 32)

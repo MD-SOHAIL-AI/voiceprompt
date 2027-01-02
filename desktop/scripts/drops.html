@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Draws the floating window's drop, for draw-drops.cjs and verify-drop.cjs. -->
+<html>
+  <body>
+    <script type="module">
+      import {
+        bars,
+        createPainter,
+        dropCamera,
+        resting,
+      } from "/src/scenes/engine.ts";
+      import { shrink } from "/src/lib/drop.ts";
+      const scenes = Object.fromEntries(
+        Object.entries(
+          import.meta.glob("/src/scenes/list/*.ts", {
+            import: "default",
+            eager: true,
+          }),
+        ).map(([path, scene]) => [
+          path.split("/").at(-1).replace(".ts", ""),
+          scene,
+        ]),
+      );
+      const surface = (width, height) => {
+        const box = document.createElement("canvas");
+        box.width = width;
+        box.height = height;
+        return box;
+      };
+      /** One theme's drop with this many samples along each side of a pixel. */
+      window.drop = (id, pixels, samples) => {
+        const scene = scenes[id],
+          canvas = document.createElement("canvas"),
+          painter = createPainter(canvas, scene);
+        if (!painter) return null;
+        painter.paint(72, 36, {
+          levels: resting(12.4, new Float32Array(bars)).map((v) =>
+            Math.min(1, v * 1.7),
+          ),
+          time: 12.4,
+          pill: true,
+          density: pixels * samples,
+          pose: scene.pillPose ?? [0, 0, 0, 0],
+          camera: dropCamera(scene),
+        });
+        const large = surface(canvas.width, canvas.height),
+          c = large.getContext("2d", { willReadFrequently: true });
+        c.drawImage(canvas, 0, 0);
+        painter.dispose();
+        const width = Math.round(72 * pixels),
+          height = Math.round(36 * pixels),
+          small = surface(width, height);
+        const source = c.getImageData(0, 0, large.width, large.height);
+        small
+          .getContext("2d")
+          .putImageData(
+            new ImageData(shrink(source, width, height), width, height),
+            0,
+            0,
+          );
+        return small;
+      };
+      window.drops = Object.keys(scenes);
+    </script>
+  </body>
+</html>

@@ -25,6 +25,8 @@ interface Store {
   planner: HubSnapshot | null;
   settings: Settings | null;
   meter: number[];
+  /** How many loudness readings this recording has had. */
+  heard: number;
   page: Page;
   connected: boolean;
   settingsRecovery: boolean;
@@ -45,6 +47,7 @@ export const useApp = create<Store>((set) => ({
   planner: null,
   settings: null,
   meter: Array(32).fill(0),
+  heard: 0,
   page: "Dictation",
   connected: false,
   settingsRecovery: false,

@@ -143,9 +143,10 @@ export function useBackend() {
             const meter = event.payload as {
               sessionId: number;
               values: number[];
+              count: number;
             };
             if (meter.sessionId === useApp.getState().runtime?.sessionId)
-              useApp.setState({ meter: meter.values });
+              useApp.setState({ meter: meter.values, heard: meter.count });
           }
           if (event.event === "navigate") {
             const page = (event.payload as { page: Page }).page;

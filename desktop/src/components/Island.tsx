@@ -43,12 +43,17 @@ import {
 import { isListening, useRuntime } from "../lib/runtime";
 import { notify, useApp } from "../store";
 import type { Moment, Notice } from "../types";
-import { usePreferences, useTheme } from "../lib/preferences";
-import { dropStills } from "../lib/stills";
-import { Scene } from "./Scene";
+import { usePreferences } from "../lib/preferences";
 import { AppIcon } from "./AppIcon";
 import { Burst, momentIcon, savedText, useArrival } from "./Win";
-import { Strands, type Beat } from "./Strands";
+import {
+  Drop,
+  Strands,
+  usePixels,
+  useStage,
+  whole,
+  type StageRef,
+} from "./Voice";
 import {
   Act,
   AlarmSheet,
@@ -257,11 +262,11 @@ export function Island() {
     return () => window.removeEventListener("keydown", key);
   }, [adding]);
 
-  const theme = useTheme(),
-    beat: Beat = useRef(null);
+  const pixels = usePixels();
   const listening = useApp((s) => !!s.runtime && isListening(s.runtime)),
     writing = kind === "processing";
   const voice = listening ? "live" : writing ? "busy" : "rest";
+  const stage = useStage(voice, sample);
   const current = visible ? shown : last.current;
   const face = opened ? undefined : faces[current];
   const at = useRef({ w: 36, h: 36 });
@@ -272,7 +277,7 @@ export function Island() {
       className={`island-frame ${visible ? "" : "leaving"}`}
       style={
         {
-          "--right": `${lean.right}px`,
+          "--right": `${whole(lean.right, pixels)}px`,
           "--up": `${lean.up}px`,
         } as CSSProperties
       }
@@ -282,26 +287,12 @@ export function Island() {
         {...near}
         style={
           {
-            "--w": `${at.current.w}px`,
+            "--w": `${centred(at.current.w, pixels)}px`,
             "--h": `${at.current.h}px`,
           } as CSSProperties
         }
       >
-        {!face && (
-          <div className={`pill-art ${voice === "rest" ? "still" : ""}`}>
-            {voice === "rest" ? (
-              <DropPicture theme={theme} />
-            ) : (
-              <Scene
-                pill
-                theme={theme}
-                voice={voice}
-                sample={voice === "live" ? sample : undefined}
-                onPicture={(time) => beat.current?.(time)}
-              />
-            )}
-          </div>
-        )}
+        <Drop stage={stage} away={!!face} />
         {opened && (
           <Sheet tab={tab} adding={adding} done={() => setAdding(false)} />
         )}
@@ -332,7 +323,7 @@ export function Island() {
                 fold();
               }}
               presented={markPresented}
-              beat={beat}
+              stage={stage}
             />
           )}
         </div>
@@ -341,13 +332,11 @@ export function Island() {
   );
 }
 
-/** The drop at rest costs nothing: a picture, and no graphics behind it. */
-function DropPicture({ theme }: { theme: ReturnType<typeof useTheme> }) {
-  return (
-    <div className="scene for-pill" aria-hidden="true">
-      {dropStills[theme] && <img src={dropStills[theme]} alt="" />}
-    </div>
-  );
+/** A width that puts both ends of a centred line on whole pixels. */
+function centred(width: number, pixels: number) {
+  const room = Math.round(innerWidth * pixels),
+    own = Math.round(width * pixels);
+  return (own + ((room - own) % 2 ? 1 : 0)) / pixels;
 }
 
 /** Resting under the mouse, not passing by. */
@@ -584,7 +573,7 @@ function Line({
   open,
   fold,
   presented,
-  beat,
+  stage,
 }: {
   kind: LineKind;
   success: string;
@@ -595,7 +584,7 @@ function Line({
   open: (tab?: Tab) => void;
   fold: () => void;
   presented: () => void;
-  beat: Beat;
+  stage: StageRef;
 }) {
   const action = useAction();
   const hub = useApp((s) => s.planner),
@@ -674,7 +663,7 @@ function Line({
     };
     body = (
       <>
-        <Strands beat={beat} voice="live" count={30} sample={sample} />
+        <Strands stage={stage} length={105} />
         <PillElapsed />
       </>
     );
@@ -691,7 +680,7 @@ function Line({
     label = target ? `Writing the text for ${target.name}` : "Writing";
     body = (
       <>
-        <Strands beat={beat} voice="busy" count={14} />
+        <Strands stage={stage} length={49} />
         <span className="pill-say">
           {target ? (
             <>

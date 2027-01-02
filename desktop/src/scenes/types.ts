@@ -22,6 +22,7 @@ export interface ShaderScene {
   kind: "shader";
   code: string;
   pose?: (frame: Frame, mood: Mood) => number[];
+  /** The pose for the floating window's drop, which is drawn ahead of time. */
   pillPose?: number[];
   drop?: Drop;
   focus?: Focus;

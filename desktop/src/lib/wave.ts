@@ -1,0 +1,82 @@
+/** How many loudness readings the engine takes in a second. */
+export const pace = 30;
+/** How far the picture stays behind the newest reading, in readings. They come
+ *  in pairs and never on time, and this much patience hides it. */
+export const patience = 5;
+const kept = 128;
+
+/**
+ * Your voice as an even stream. The engine's readings arrive late and in
+ * clumps. A picture that moved on with each of them would stumble, so this
+ * plays them back at a steady speed instead.
+ */
+export class Wave {
+  private past = new Float32Array(kept);
+  private count = 0;
+  private head = -patience;
+  private behind = 0;
+  private last = 0;
+
+  /** The newest readings, and how many there have been since you started. */
+  hear(values: ArrayLike<number>, count: number) {
+    let fresh = count - this.count;
+    if (fresh < 0) {
+      // Another recording.
+      this.clear();
+      fresh = count;
+    }
+    this.count = count;
+    for (let back = Math.min(fresh, values.length); back > 0; back--) {
+      const value = Number(values[values.length - back]);
+      this.past[(count - back) % kept] = Number.isFinite(value)
+        ? Math.max(0, Math.min(1, value))
+        : 0;
+    }
+  }
+
+  clear() {
+    this.past.fill(0);
+    this.count = 0;
+    this.head = -patience;
+    this.behind = this.last = 0;
+  }
+
+  /** Stands still on these readings, for a picture of it. */
+  hold(values: ArrayLike<number>) {
+    this.clear();
+    this.hear(values, values.length);
+    this.head = values.length - 1;
+  }
+
+  /** Moves on to this moment, in milliseconds. */
+  play(now: number) {
+    const step = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    this.last = now;
+    const gap = this.count - patience - this.head;
+    if (Math.abs(gap) > 16) {
+      // The window slept, or this is a new recording that is already running.
+      this.head = this.count - patience;
+      this.behind = 0;
+      return;
+    }
+    // A clump of readings is no reason to hurry. Only a lasting gap is.
+    this.behind += (gap - this.behind) * Math.min(1, step * 2);
+    const hurry = Math.max(-0.35, Math.min(0.5, this.behind * 0.12));
+    // With nothing new to show it slows down first, and never just stops.
+    const left = Math.max(0, this.count - 1 - this.head);
+    const speed = pace * (1 + hurry) * Math.min(1, left / 2);
+    this.head += Math.min(left, step * speed);
+  }
+
+  /** How loud it was this many readings ago, and everything in between. */
+  at(age: number) {
+    const place = this.head - age,
+      low = Math.floor(place);
+    const value = (index: number) =>
+      index < 0 || index >= this.count || index < this.count - kept
+        ? 0
+        : this.past[index % kept];
+    const before = value(low);
+    return before + (value(low + 1) - before) * (place - low);
+  }
+}

@@ -393,7 +393,7 @@ function useLength(box: RefObject<HTMLElement | null>) {
   return length;
 }
 
-/** Resize the native window around the visible line, never the other way. */
+/** Shape the native window around the visible line, never the other way. */
 function useNativeWindow(
   size: IslandSize,
   opened: boolean,
@@ -558,7 +558,7 @@ function useDragging(
         held.current = true;
         // Also when it is let go without having moved.
         settle(600);
-        void getCurrentWindow().startDragging();
+        void native("drag_island").catch((error) => notify(String(error)));
       },
     },
   };

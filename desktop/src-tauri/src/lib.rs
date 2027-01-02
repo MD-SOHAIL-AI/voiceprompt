@@ -1127,31 +1127,8 @@ fn island_view(
     let screen = island::screen_for(*anchor, &screens).ok_or("Display information unavailable.")?;
     let point = *anchor.get_or_insert_with(|| island::home(&screen));
     drop(anchor);
-    let frame = island::place(point, size, &screen);
-    let (right, up) = island::lean(point, &frame, screen.scale);
     let _ = window.set_focusable(typing);
-    place_island(&window, &frame)?;
-    #[cfg(windows)]
-    unsafe {
-        use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
-        if let Ok(hwnd) = window.hwnd() {
-            // The page draws its own soft edge and shadow well inside this
-            // shape. The region only gives the empty corners back to the
-            // windows underneath.
-            let corner = (island::CORNER * screen.scale) as i32;
-            let region = CreateRoundRectRgn(
-                0,
-                0,
-                frame.width as i32 + 1,
-                frame.height as i32 + 1,
-                corner,
-                corner,
-            );
-            if !region.is_null() {
-                SetWindowRgn(hwnd.0 as _, region, 1);
-            }
-        }
-    }
+    let (right, up) = lay_island(&window, point, size, &screen)?;
     window.show().map_err(|_| "Cannot show the island.")?;
     if typing {
         let _ = window.set_focus();
@@ -1210,12 +1187,10 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
     let reported = window.is_focused().unwrap_or(false);
     let visible = window.is_visible().unwrap_or(false);
     let scale = window.scale_factor().unwrap_or(1.0);
-    let size = window
-        .outer_size()
-        .map_err(|_| "Island size unavailable.")?;
+    let shown = shown_island(&window)?;
     let (width, height) = (
-        (size.width as f64 / scale).round(),
-        (size.height as f64 / scale).round(),
+        (shown.width / scale).round(),
+        (shown.height / scale).round(),
     );
     #[cfg(windows)]
     unsafe {
@@ -1278,14 +1253,104 @@ fn screens(window: &WebviewWindow) -> Vec<island::Screen> {
     found.into_iter().map(|(_, screen)| screen).collect()
 }
 
+/// The window always has room for its opened size, and only its region follows
+/// what the page shows. A web page that is resized draws one picture in the
+/// wrong place first, so a line that unfolds would flash.
+fn lay_island(
+    window: &WebviewWindow,
+    point: island::Point,
+    size: (f64, f64),
+    screen: &island::Screen,
+) -> Result<(f64, f64), String> {
+    let room = island::place(point, island::OPEN, screen);
+    place_island(window, &room)?;
+    shape_island(
+        window,
+        &island::within(&island::place(point, size, screen), &room),
+        screen.scale,
+    );
+    Ok(island::lean(point, &room, screen.scale))
+}
+
+/// Everything outside this shape belongs to the windows underneath. The page
+/// draws its own soft edge and shadow well inside it.
+fn shape_island(window: &WebviewWindow, shape: &island::Frame, scale: f64) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+        if let Ok(hwnd) = window.hwnd() {
+            let corner = (island::CORNER * scale) as i32;
+            let region = CreateRoundRectRgn(
+                shape.x as i32,
+                shape.y as i32,
+                (shape.x + shape.width) as i32 + 1,
+                (shape.y + shape.height) as i32 + 1,
+                corner,
+                corner,
+            );
+            if !region.is_null() {
+                SetWindowRgn(hwnd.0 as _, region, 1);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, shape, scale);
+}
+
+/// The part of the window that the page shows now, in screen pixels.
+fn shown_island(window: &WebviewWindow) -> Result<island::Frame, String> {
+    let position = window
+        .outer_position()
+        .map_err(|_| "Island position unavailable.")?;
+    let size = window
+        .outer_size()
+        .map_err(|_| "Island size unavailable.")?;
+    #[allow(unused_mut)]
+    let mut frame = island::Frame {
+        x: position.x as f64,
+        y: position.y as f64,
+        width: size.width as f64,
+        height: size.height as f64,
+    };
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::{Foundation::RECT, Graphics::Gdi::GetWindowRgnBox};
+        let own = window.hwnd().map_err(|_| "Island unavailable.")?.0;
+        let mut shape: RECT = std::mem::zeroed();
+        if GetWindowRgnBox(own as _, &mut shape) != 0 {
+            frame = island::Frame {
+                x: frame.x + shape.left as f64,
+                y: frame.y + shape.top as f64,
+                width: (shape.right - shape.left) as f64,
+                height: (shape.bottom - shape.top) as f64,
+            };
+        }
+    }
+    Ok(frame)
+}
+
 /// Move and resize in one step, so the pill never flashes in between.
 fn place_island(window: &WebviewWindow, frame: &island::Frame) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
+        use windows_sys::Win32::{
+            Foundation::RECT,
+            Graphics::Gdi::SetWindowRgn,
+            UI::WindowsAndMessaging::{
+                GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
+            },
         };
         let own = window.hwnd().map_err(|_| "Island unavailable.")?.0;
+        let mut now: RECT = std::mem::zeroed();
+        if GetWindowRect(own as _, &mut now) != 0
+            && (now.left, now.top) == (frame.x as i32, frame.y as i32)
+            && (now.right - now.left, now.bottom - now.top)
+                == (frame.width as i32, frame.height as i32)
+        {
+            return Ok(());
+        }
+        // The old region means nothing in the new place.
+        SetWindowRgn(own as _, std::ptr::null_mut(), 0);
         // Crossing to a display with another scale makes Windows resize the
         // window on the way. The second call then settles the exact frame.
         for _ in 0..2 {
@@ -1330,33 +1395,51 @@ fn restore_island(
     Ok(())
 }
 
+#[cfg(windows)]
+fn pressed() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON,
+    };
+    // Windows names the physical buttons here, and a left hand may swap them.
+    unsafe { GetAsyncKeyState(VK_LBUTTON as i32) < 0 || GetAsyncKeyState(VK_RBUTTON as i32) < 0 }
+}
+#[cfg(not(windows))]
+fn pressed() -> bool {
+    false
+}
+
+/// Start a drag with nothing but the visible line in the hand. Windows keeps
+/// the top of a window on the screen, and the empty room above the line would
+/// hold it away from there.
+#[tauri::command]
+fn drag_island(app: AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window("overlay")
+        .ok_or("Island unavailable.")?;
+    if cfg!(windows) && !pressed() {
+        return Ok(());
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let shown = shown_island(&window)?;
+    place_island(&window, &shown)?;
+    shape_island(&window, &island::within(&shown, &shown), scale);
+    window
+        .start_dragging()
+        .map_err(|_| "Cannot move the island.".to_string())
+}
+
 /// Called after a drag: keep the window where it was dropped. Answers nothing
 /// while it is still held.
 #[tauri::command]
 fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<Value, String> {
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-        if unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } < 0 {
-            return Ok(Value::Null);
-        }
+    if pressed() {
+        return Ok(Value::Null);
     }
     let window = app
         .get_webview_window("overlay")
         .ok_or("Island unavailable.")?;
-    let position = window
-        .outer_position()
-        .map_err(|_| "Island position unavailable.")?;
-    let size = window
-        .outer_size()
-        .map_err(|_| "Island position unavailable.")?;
     let scale = window.scale_factor().unwrap_or(1.0);
-    let frame = island::Frame {
-        x: position.x as f64,
-        y: position.y as f64,
-        width: size.width as f64,
-        height: size.height as f64,
-    };
+    let frame = shown_island(&window)?;
     let middle = island::Point {
         x: frame.x + frame.width / 2.0,
         y: frame.y + frame.height,
@@ -1365,13 +1448,12 @@ fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<Val
         .ok_or("Display information unavailable.")?;
     let dropped = island::dropped(&frame, &screen);
     let visible = |length: f64| length / scale - 2.0 * island::MARGIN;
-    let settled = island::place(
+    let (right, up) = lay_island(
+        &window,
         dropped,
         (visible(frame.width), visible(frame.height)),
         &screen,
-    );
-    place_island(&window, &settled)?;
-    let (right, up) = island::lean(dropped, &settled, screen.scale);
+    )?;
     *state
         .anchor
         .lock()
@@ -1617,6 +1699,7 @@ pub fn run() {
             island_view,
             island_status,
             restore_island,
+            drag_island,
             remember_island,
             quit_app,
             updates::update_status,

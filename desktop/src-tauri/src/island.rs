@@ -102,6 +102,16 @@ pub fn place(anchor: Point, (width, height): (f64, f64), screen: &Screen) -> Fra
     }
 }
 
+/// A frame as its own window sees it, from that window's corner.
+pub fn within(frame: &Frame, room: &Frame) -> Frame {
+    Frame {
+        x: frame.x - room.x,
+        y: frame.y - room.y,
+        width: frame.width,
+        height: frame.height,
+    }
+}
+
 /// How far the anchor is from where the window put it: to the right of the
 /// window's centre, and above its bottom edge. Both are zero unless the edge of
 /// a screen is in the way. In logical pixels, for the page.
@@ -264,6 +274,26 @@ mod tests {
         let (right, up) = lean(corner, &frame, LAPTOP.scale);
         assert!((right - (160.0 - 18.0)).abs() <= 1.0, "{right}");
         assert!((up - (112.0 - 36.0)).abs() <= 1.0, "{up}");
+    }
+
+    #[test]
+    fn every_line_lies_inside_the_room_of_the_opened_window() {
+        for anchor in [
+            home(&LAPTOP),
+            Point { x: 32.0, y: 60.0 },
+            Point {
+                x: LAPTOP.right - 32.0,
+                y: 700.0,
+            },
+        ] {
+            let room = place(anchor, OPEN, &LAPTOP);
+            for width in [36.0, 159.0, 222.0, 320.0] {
+                let line = within(&place(anchor, (width, DROP), &LAPTOP), &room);
+                assert!(line.x >= 0.0 && line.y >= 0.0, "{line:?}");
+                assert!(line.x + line.width <= room.width + 1.0, "{line:?}");
+                assert!(line.y + line.height <= room.height + 1.0, "{line:?}");
+            }
+        }
     }
 
     #[test]

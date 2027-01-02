@@ -430,9 +430,10 @@ async function expand(tab) {
         const { width, height } = await main.evaluate(() =>
           window.__TAURI_INTERNALS__.invoke("island_status"),
         );
-        return [width, height];
+        // The edge of the shape may round to the next pixel.
+        return Math.max(Math.abs(width - 52), Math.abs(height - 52));
       })
-      .toEqual([52, 52]);
+      .toBeLessThanOrEqual(1);
     await expect
       .poll(async () => {
         report.islandFocus = await main.evaluate(() =>

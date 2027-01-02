@@ -32,8 +32,8 @@ if ($BaselineInstaller) {
     if ((Get-FileHash -LiteralPath $BaselineInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b7ee9a24c1f569bd857b3bf24ee63eb9ff258d79dca3e4520899498e8774c1e2') {
         throw 'The previous-stable installer does not match the reviewed 2.1.3 artifact.'
     }
-    $report.upgrade_from_2_1_2 = $false
-    $report.binary_rollback_to_2_1_2 = $false
+    $report.upgrade_from_previous_stable = $false
+    $report.binary_rollback_to_previous_stable = $false
 }
 $dataDirectory = Join-Path $env:LOCALAPPDATA 'VoicePrompt'
 New-Item -ItemType Directory -Force -Path $dataDirectory | Out-Null
@@ -105,10 +105,10 @@ try {
         if ($BaselineInstaller -and $scenario -eq 'installer-startup') {
             $candidateHash = (Get-FileHash -LiteralPath $installedExe).Hash
             if ($candidateHash -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot 'dist\VoicePrompt\VoicePrompt.exe')).Hash) { throw 'Upgrade did not install the verified candidate shell' }
-            $report.upgrade_from_2_1_2 = $true
+            $report.upgrade_from_previous_stable = $true
             $rollback = Start-Process -FilePath $BaselineInstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=!startup') -WindowStyle Hidden -Wait -PassThru
             if ($rollback.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.3') { throw 'Binary rollback failed' }
-            $report.binary_rollback_to_2_1_2 = $true
+            $report.binary_rollback_to_previous_stable = $true
             $restore = Start-Process -FilePath $installerPath -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=desktopicon,startup') -WindowStyle Hidden -Wait -PassThru
             if ($restore.ExitCode -ne 0 -or (Get-FileHash -LiteralPath $installedExe).Hash -ne $candidateHash) { throw 'Candidate restoration after rollback failed' }
         }

@@ -438,94 +438,91 @@ export function TimerComposer() {
   return (
     <>
       <div className="timer-composer">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void begin();
-            }}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void begin();
+          }}
+        >
+          <div
+            className="preset-row"
+            role="group"
+            aria-label="Common durations"
           >
-              <div
-                className="preset-row"
-                role="group"
-                aria-label="Common durations"
+            {[15, 25, 45, 60, 90].map((value) => (
+              <Button
+                key={value}
+                aria-pressed={minutes === value}
+                onClick={() => setMinutes(value)}
               >
-                {[15, 25, 45, 60, 90].map((value) => (
-                  <Button
-                    key={value}
-                    aria-pressed={minutes === value}
-                    onClick={() => setMinutes(value)}
-                  >
-                    {value} min
-                  </Button>
-                ))}
-              </div>
-            <Field label="Session name">
+                {value} min
+              </Button>
+            ))}
+          </div>
+          <Field label="Session name">
+            <input
+              required
+              maxLength={240}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+          <div className="form-grid">
+            <Field label="Duration (minutes)">
               <input
+                type="number"
                 required
-                maxLength={240}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                min="0.01"
+                step="any"
+                value={minutes}
+                onChange={(e) => setMinutes(Number(e.target.value))}
               />
             </Field>
-            <div className="form-grid">
-              <Field label="Duration (minutes)">
+            <Field label="Timer mode">
+              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                <option value="countdown">Single session</option>
+                <option value="pomodoro">Pomodoro cycles</option>
+              </select>
+            </Field>
+          </div>
+          {mode === "pomodoro" && (
+            <div className="form-grid three">
+              <Field label="Short break (min)">
                 <input
                   type="number"
                   required
-                  min="0.01"
-                  step="any"
-                  value={minutes}
-                  onChange={(e) => setMinutes(Number(e.target.value))}
+                  min="1"
+                  value={shortBreak}
+                  onChange={(e) => setShortBreak(Number(e.target.value))}
                 />
               </Field>
-                <Field label="Timer mode">
-                  <select
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value)}
-                  >
-                    <option value="countdown">Single session</option>
-                    <option value="pomodoro">Pomodoro cycles</option>
-                  </select>
-                </Field>
+              <Field label="Long break (min)">
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={longBreak}
+                  onChange={(e) => setLongBreak(Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Work rounds">
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max="100"
+                  value={rounds}
+                  onChange={(e) => setRounds(Number(e.target.value))}
+                />
+              </Field>
             </div>
-            {mode === "pomodoro" && (
-              <div className="form-grid three">
-                <Field label="Short break (min)">
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={shortBreak}
-                    onChange={(e) => setShortBreak(Number(e.target.value))}
-                  />
-                </Field>
-                <Field label="Long break (min)">
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={longBreak}
-                    onChange={(e) => setLongBreak(Number(e.target.value))}
-                  />
-                </Field>
-                <Field label="Work rounds">
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max="100"
-                    value={rounds}
-                    onChange={(e) => setRounds(Number(e.target.value))}
-                  />
-                </Field>
-              </div>
-            )}
-            {focusTask && <p className="muted">Linked to {focusTask.title}</p>}
-            <Button tone="primary" type="submit" disabled={action.pending}>
-              <Play size={15} fill="currentColor" />
-              Start focus session
-            </Button>
-          </form>
+          )}
+          {focusTask && <p className="muted">Linked to {focusTask.title}</p>}
+          <Button tone="primary" type="submit" disabled={action.pending}>
+            <Play size={15} fill="currentColor" />
+            Start focus session
+          </Button>
+        </form>
       </div>
       <Modal
         open={!!replacement}

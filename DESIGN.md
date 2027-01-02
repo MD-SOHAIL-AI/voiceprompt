@@ -35,7 +35,7 @@ other shade. `themes.test.ts` checks the contrast of all of them: 4.5:1 for text
 | `island`, `island-ink`, `rim` | The floating window |
 
 To add one: a scene in `desktop/src/scenes/list/<id>.ts`, an entry in `themes.ts`,
-and its two still pictures in `assets/stills` and `assets/pills`. Subjects are
+and its still pictures in `assets/stills`, `assets/pills` and `assets/drops`. Subjects are
 places, instruments and phenomena, drawn from scratch. No film, game, brand or
 character, and no recolour of another theme.
 
@@ -69,18 +69,32 @@ subject stands on Home, while you talk, or on the strip beside a page.
 
 ## The floating window
 
-Sizes are shared by `styles.css` and `desktop/src-tauri/src/island.rs`:
+A drop of the theme, 36 px round. It opens into one line when it has something to say, and
+folds back after. Sizes are shared by `desktop/src/lib/island-state.ts` and
+`desktop/src-tauri/src/island.rs`:
 
 | State | Size | Shows |
 | --- | --- | --- |
-| Compact | 156 × 40 | Key hint, timer, alarm, reminders |
-| Live | 264 × 46 | The scene, elapsed time and Cancel; Writing and the app; Pasted; or Not pasted with Paste and Copy |
-| Peek | 344 × 108 | A reminder for eight seconds, with Dismiss and Snooze |
-| Panel | 360 × 460 | Voice, Focus, Alarms, Reminders |
+| Resting | 36 × 36 | The drop. With the mouse on it, your key |
+| One line | as long as its words, 320 at most, × 36 | Listening, Writing and the app, Pasted, Not pasted, Didn't catch that, a timer, an alarm, a reminder, a record |
+| Opened | 320 × 112 | Voice, Timer, Alarms, Reminders |
 
-It grows upwards from a fixed bottom edge. The native window grows before the pill
-and shrinks after it. While listening, a click never opens the panel, because that
-would take the cursor away from the app that is about to receive the text.
+- **The drop says what happened, the line says what to do.** The theme's picture is in the
+  drop. When something happened, it turns into one plain sign: `primary` for done, `amber` for
+  due, `danger-button` for a problem.
+- **Your voice runs into the drop.** `Strands.tsx` draws it in the same beat as the scene. At
+  rest there is a still picture and no graphics at all.
+- **One act in `primary`** on a line, and its neighbour quiet. A line never wraps.
+- **Opened is always one size** and always solid. Two rows fit, a third shows that there is
+  more, and there is no scrollbar. Forms replace the rows instead of covering them.
+- It grows upwards from a fixed bottom edge, and away from the edge of a screen. The native
+  window grows before the line and shrinks after it.
+- While listening, a click never opens the window, because that would take the cursor away
+  from the app that is about to receive the text.
+
+A theme gives its small drawing (264 × 46, `pillPose`) and `drop`: the point of it that the
+drop looks at, and how close. `assets/drops` has the drop at rest, `assets/pills` the line for
+the theme picker.
 
 ## Motion
 

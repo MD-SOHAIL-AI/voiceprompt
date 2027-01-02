@@ -48,7 +48,7 @@ in a clean account, since it tests installation and live uninstall.
 ## Surfaces and privacy
 
 The seven tools remain Dictation, History, Tasks, Focus timer, Alarms, Contests
-and Settings. The 112 x 32 DIP island expands to at most 320 x 400 DIP. Focus,
+and Settings. The floating window is a 36 DIP drop that opens into one line and then to 320 x 112 DIP. Focus,
 Alarms and Notifications tabs expose quick controls and contest actions.
 Reminder previews and sounds wait until recording, recognition and paste finish.
 

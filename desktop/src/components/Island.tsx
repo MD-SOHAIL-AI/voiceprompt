@@ -217,9 +217,7 @@ export function Island() {
   }, [moment?.id, deferred, enabled]);
 
   const visible =
-    ready &&
-    enabled &&
-    (pinned || kind !== "hidden" || !calm || !!success);
+    ready && enabled && (pinned || kind !== "hidden" || !calm || !!success);
   const shown: LineKind =
     success && !deferred
       ? "success"
@@ -272,7 +270,10 @@ export function Island() {
     <div
       className={`island-frame ${visible ? "" : "leaving"}`}
       style={
-        { "--right": `${lean.right}px`, "--up": `${lean.up}px` } as CSSProperties
+        {
+          "--right": `${lean.right}px`,
+          "--up": `${lean.up}px`,
+        } as CSSProperties
       }
     >
       <section
@@ -772,11 +773,7 @@ function Line({
         >
           5 min
         </Act>
-        <Act
-          main
-          disabled={action.pending}
-          onClick={() => void answer(false)}
-        >
+        <Act main disabled={action.pending} onClick={() => void answer(false)}>
           Done
         </Act>
       </>

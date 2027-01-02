@@ -36,7 +36,7 @@ export function Strands({
     box.height = Math.round(height * ratio);
     const style = getComputedStyle(box),
       ink = c.createLinearGradient(0, 0, width, 0);
-    ink.addColorStop(0.1, style.getPropertyValue("--primary").trim() || "#fff");
+    ink.addColorStop(0.1, style.getPropertyValue("--island-strong").trim() || "#fff");
     ink.addColorStop(0.75, style.color);
     const draw = (time: number) => {
       const readings = sample ?? useApp.getState().meter,
@@ -51,8 +51,7 @@ export function Strands({
         const level =
           voice === "busy"
             ? 0.06 + 0.8 * Math.exp(-(((t - pulse) / 0.16) ** 2))
-            : 0.05 +
-              0.95 * Math.pow(Math.max(0, Math.min(1, heard || 0)), 0.6);
+            : 0.05 + 0.95 * Math.pow(Math.max(0, Math.min(1, heard || 0)), 0.6);
         const way =
           Math.min(1, 0.12 + 1.25 * Math.pow(t, 0.8)) *
           Math.min(1, (1 - t) * 6 + 0.35);

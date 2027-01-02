@@ -1958,7 +1958,7 @@ summary {
 [data-theme="deck"] .at-page .brand {
   color: var(--text);
 }
-[data-theme="deck"] .scene img {
+[data-theme="deck"] .scene:not(.for-pill:not(.ready)) img {
   display: none;
 }
 [data-theme="deck"] .at-home .scene canvas {
@@ -3029,11 +3029,7 @@ details.settings-section > * + * {
    window. Then the line unfolds away from that edge. */
 .pill {
   position: absolute;
-  bottom: clamp(
-    8px,
-    calc(8px + var(--up, 0px)),
-    calc(100% - 8px - var(--h))
-  );
+  bottom: clamp(8px, calc(8px + var(--up, 0px)), calc(100% - 8px - var(--h)));
   left: clamp(
     8px,
     calc(50% + var(--right, 0px) - var(--w) / 2),
@@ -3097,7 +3093,7 @@ details.settings-section > * + * {
 }
 .opened .pill-art,
 .pill-art:has(> :not(:has(canvas))) {
-  mask: linear-gradient(90deg, #000 32px, transparent 68px);
+  mask: linear-gradient(90deg, #000 30px, transparent 54px);
 }
 .pill-art .scene {
   inset: 0;
@@ -3172,7 +3168,7 @@ details.settings-section > * + * {
 .drop .time-ring {
   position: absolute;
   inset: 0;
-  stroke: var(--primary);
+  stroke: var(--island-strong);
   stroke-width: 1.5;
 }
 .drop .time-ring circle {
@@ -3234,7 +3230,7 @@ details.settings-section > * + * {
   max-width: 120px;
 }
 .pill-saved {
-  color: var(--primary);
+  color: var(--island-strong);
   animation: land 0.55s 0.12s var(--ease) backwards;
 }
 .strands {

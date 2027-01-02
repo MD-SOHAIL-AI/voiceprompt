@@ -204,10 +204,7 @@ export function VoiceSheet() {
         <p>{page.text}</p>
         <small>
           <span>
-            {[
-              page.app,
-              day && (day === "Today" ? clockTime(when, zone) : day),
-            ]
+            {[page.app, day && (day === "Today" ? clockTime(when, zone) : day)]
               .filter(Boolean)
               .join(", ")}
           </span>
@@ -413,9 +410,7 @@ export function AlarmSheet({
   const now = useNow();
   if (adding) return <AlarmForm done={done} />;
   if (!alarms?.length)
-    return (
-      <Blank title="No alarms yet">Press + to add one right here.</Blank>
-    );
+    return <Blank title="No alarms yet">Press + to add one right here.</Blank>;
   return (
     <ul className="sheet-list">
       {alarms.map((alarm) => {

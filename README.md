@@ -10,9 +10,9 @@ Hold **Right Ctrl**, or the keys you choose, speak, then release. VoicePrompt fi
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 2.1.2](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.2)
-checks that your graphics chip writes the right words, makes cloud voices answer sooner,
-and draws every scene in full sharpness. Version 2.1 added your own keys, Undo for the last
+[VoicePrompt 2.1.3](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.3)
+brings a new floating window: a small drop of your theme that opens into one line while you
+talk. Version 2.1 added your own keys, Undo for the last
 dictation, cloud voices with a usage meter, Tamil and Tanglish, Prompt mode, editing by
 voice, and Voiceprint, your year as one sound wave. It arrives through the signed in-app update
 channel once the release workflow publishes it.
@@ -20,10 +20,10 @@ On installed versions 0.6.1 or later, open **Settings → App → Check for upda
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-2.1.2.md) for installation and validation limits.
+[release notes](docs/release-notes-2.1.3.md) for installation and validation limits.
 
-The stable release version is **2.1.2**. See the
-[release record](docs/release-acceptance-2.1.2.md) for automated
+The stable release version is **2.1.3**. See the
+[release record](docs/release-acceptance-2.1.3.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 
@@ -81,7 +81,7 @@ your shortcuts and dictionary to another computer.
 2. Wait for **Ready**.
 3. Put the cursor in the destination application.
 4. Hold Right Ctrl, speak, and release. Press Esc to cancel. Settings also offers press-to-start/stop mode and any key or combination you press.
-5. The final text appears at the cursor and in VoicePrompt. The floating pill says **Pasted** after insertion. If insertion needs attention, the pill offers **Paste** and **Copy**, with the transcript kept available.
+5. The final text appears at the cursor and in VoicePrompt. The floating window says **Pasted** after insertion. If insertion needs attention, it offers **Paste** and **Copy**, with the transcript kept available.
 
 Recordings support five minutes, with an elapsed timer and a warning during the last ten seconds. A 180 ms release tail preserves final syllables. When recognition falls behind, capture continues and the indicator says it is catching up. Microphone failures, recognition timeouts, and duration limits have explicit messages.
 

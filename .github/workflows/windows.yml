@@ -120,7 +120,7 @@ jobs:
       - uses: ./.github/actions/previous-stable
       - name: Verify installation, upgrade, binary rollback and live uninstall
         shell: pwsh
-        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.1-x64.exe
+        run: ./scripts/check_installer.ps1 -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.2-x64.exe
       - name: Stage verified beta installer
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-beta]')
         uses: actions/upload-artifact@v4

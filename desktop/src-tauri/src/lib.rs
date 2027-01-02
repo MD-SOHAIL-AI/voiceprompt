@@ -1330,9 +1330,17 @@ fn restore_island(
     Ok(())
 }
 
-/// Called after a drag: keep the window where it was dropped.
+/// Called after a drag: keep the window where it was dropped. Answers nothing
+/// while it is still held.
 #[tauri::command]
 fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<Value, String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+        if unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } < 0 {
+            return Ok(Value::Null);
+        }
+    }
     let window = app
         .get_webview_window("overlay")
         .ok_or("Island unavailable.")?;

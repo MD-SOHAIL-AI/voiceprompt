@@ -239,13 +239,14 @@ export function Island() {
     return () => clearTimeout(timer);
   }, [visible]);
 
-  const { hover, near } = useHover(visible && !opened);
+  const held = useRef(false);
+  const { hover, near } = useHover(visible && !opened, held);
   const words = useRef<HTMLDivElement>(null),
     line = useLength(words);
   const size = islandSize(visible, opened, line);
-  const { lean, moved } = useNativeWindow(size, opened);
+  const { lean, moved } = useNativeWindow(size, opened, held);
   useFocusLoss(opened, fold);
-  const drag = useDragging(!opened, moved);
+  const drag = useDragging(!opened, held, moved);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -350,12 +351,16 @@ function DropPicture({ theme }: { theme: ReturnType<typeof useTheme> }) {
 }
 
 /** Resting under the mouse, not passing by. */
-function useHover(active: boolean) {
+function useHover(active: boolean, held: RefObject<boolean>) {
   const [hover, setHover] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const soon = (value: boolean, wait: number) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setHover(value), wait);
+    timer.current = setTimeout(() => {
+      // While you drag the window, the mouse seems to leave it.
+      if (held.current) soon(value, 200);
+      else setHover(value);
+    }, wait);
   };
   useEffect(() => {
     if (!active) soon(false, 0);
@@ -376,7 +381,8 @@ function useLength(box: RefObject<HTMLElement | null>) {
   const measure = () => {
     const node = box.current;
     if (!node || node.querySelector(".pill-foot")) return;
-    const next = Math.ceil(node.getBoundingClientRect().width);
+    // Not its box on screen: that one shrinks while the window pops up.
+    const next = Math.ceil(parseFloat(getComputedStyle(node).width));
     if (next) setLength(next);
   };
   // No list of reasons: any picture can bring other words.
@@ -388,7 +394,11 @@ function useLength(box: RefObject<HTMLElement | null>) {
 }
 
 /** Resize the native window around the visible line, never the other way. */
-function useNativeWindow(size: IslandSize, opened: boolean) {
+function useNativeWindow(
+  size: IslandSize,
+  opened: boolean,
+  held: RefObject<boolean>,
+) {
   const loaded = useApp((s) => !!s.settings);
   const restored = useRef(false),
     current = useRef<IslandSize>({ mode: "hidden", w: 0, h: 0 });
@@ -411,6 +421,9 @@ function useNativeWindow(size: IslandSize, opened: boolean) {
           y: settings.pill_position_y,
         });
       }
+      // Never pull the window out of the hand that drags it.
+      while (held.current && !cancelled)
+        await new Promise((resolve) => setTimeout(resolve, 120));
       if (cancelled) return;
       current.current = next;
       const place = await native("island_view", {
@@ -481,24 +494,38 @@ type Drag = {
     onPointerMove: (event: ReactPointerEvent) => void;
   };
 };
-function useDragging(active: boolean, settled: (lean: unknown) => void): Drag {
+function useDragging(
+  active: boolean,
+  held: RefObject<boolean>,
+  settled: (lean: unknown) => void,
+): Drag {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Windows answers nothing while the button is still down. */
+  const settle = (wait: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void native("remember_island")
+        .then((place) => {
+          if (!place) return settle(200);
+          drag.current = null;
+          held.current = false;
+          settled(place);
+        })
+        .catch((error) => {
+          held.current = false;
+          notify(String(error));
+        });
+    }, wait);
+  };
   useEffect(() => {
     if (!isNative() || !active) return;
     let closed = false,
-      off: (() => void) | undefined,
-      timer: ReturnType<typeof setTimeout>;
+      off: (() => void) | undefined;
     const window = getCurrentWindow();
     void window
       .onMoved(() => {
-        if (!drag.current?.moved) return;
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          drag.current = null;
-          void native("remember_island")
-            .then(settled)
-            .catch((error) => notify(String(error)));
-        }, 350);
+        if (drag.current?.moved) settle(250);
       })
       .then((dispose) => {
         if (closed) dispose();
@@ -506,7 +533,8 @@ function useDragging(active: boolean, settled: (lean: unknown) => void): Drag {
       });
     return () => {
       closed = true;
-      clearTimeout(timer);
+      clearTimeout(timer.current);
+      held.current = false;
       off?.();
     };
   }, [active]);
@@ -526,7 +554,11 @@ function useDragging(active: boolean, settled: (lean: unknown) => void): Drag {
         )
           return;
         start.moved = true;
-        if (isNative()) void getCurrentWindow().startDragging();
+        if (!isNative()) return;
+        held.current = true;
+        // Also when it is let go without having moved.
+        settle(600);
+        void getCurrentWindow().startDragging();
       },
     },
   };
@@ -847,7 +879,7 @@ function Line({
           )}
         </span>
         {body && (
-          <span className="pill-words" key={`${kind} ${hover}`}>
+          <span className="pill-words" key={kind}>
             {body}
           </span>
         )}

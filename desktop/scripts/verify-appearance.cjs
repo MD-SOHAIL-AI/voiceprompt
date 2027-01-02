@@ -125,15 +125,14 @@ module.exports = async function verifyAppearance({
   await expect(transparency).toHaveValue("25");
   await island.reload();
   await expect(island.locator("html")).toHaveAttribute("data-theme", "vinyl");
-  await expand("Focus");
+  await expand("Timer");
   await verifyComposition();
   await shot(island, "appearance-island-own-theme");
-  await expect(island.locator(".island-panel")).toHaveCSS("opacity", "1");
-  await island
-    .getByRole("button", { name: "Keep island visible", exact: true })
-    .click();
-  await expect(pin).not.toBeChecked();
-  await pin.check();
+  // Opened, it is solid whatever the slider says: text never sits on a wallpaper.
+  await expect(island.locator(".pill.opened")).toHaveCSS(
+    "background-color",
+    "rgb(246, 184, 26)",
+  );
   await show.uncheck();
   await expect(island.locator(".island-frame")).toHaveCount(0);
   await verifyComposition();
@@ -161,9 +160,9 @@ module.exports = async function verifyAppearance({
         id: notice.id,
         revision: notice.revision,
       });
-    await expect(island.getByText("Not ready", { exact: true })).toBeVisible({
-      timeout: 10000,
-    });
+    await expect(
+      island.getByRole("button", { name: /^VoicePrompt is not ready yet/ }),
+    ).toBeVisible({ timeout: 10000 });
     await verifyComposition();
     await pin.uncheck();
     await expect

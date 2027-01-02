@@ -69,7 +69,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Packaged engine verification failed.' }
           ./scripts/check_native.ps1 -Python python
           ./scripts/check_restore.ps1 -Python python
-          ./scripts/check_installer.ps1 -Installer "release/VoicePrompt-Setup-$($env:GITHUB_REF_NAME.Substring(1))-x64.exe" -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.1-x64.exe
+          ./scripts/check_installer.ps1 -Installer "release/VoicePrompt-Setup-$($env:GITHUB_REF_NAME.Substring(1))-x64.exe" -AllowUnsignedPreview -BaselineInstaller build/previous-stable/VoicePrompt-Setup-2.1.2-x64.exe
           python scripts/release_updates.py verify --metadata release/latest.json --installer "release/VoicePrompt-Setup-$($env:GITHUB_REF_NAME.Substring(1))-x64.exe" --native-exe dist/VoicePrompt/VoicePrompt.exe
           if ($LASTEXITCODE -ne 0) { throw 'Final update verification failed.' }
       - uses: actions/upload-artifact@v4

@@ -22,12 +22,9 @@ if (-not $executable) { throw 'cargo-audit executable missing' }
 Push-Location -LiteralPath $root
 try {
     New-Item -ItemType Directory -Force (Split-Path -Parent $Report) | Out-Null
-    # RUSTSEC-2026-0724 is about D-Bus on Linux. Two Tauri plugins name zbus 5 for Linux only and
-    # accept no fixed version yet, so it stands in Cargo.lock and never in the Windows app. The
-    # exception ends by itself when zbus reaches the Windows build. Remove it when they move on.
-    $shipped = cargo tree --manifest-path desktop\src-tauri\Cargo.toml --locked --target x86_64-pc-windows-msvc --edges normal,build --prefix none --format '{p}'
-    if ($LASTEXITCODE -ne 0 -or -not ($shipped -match '^tauri v')) { throw 'Cannot list what the Windows app is built from.' }
-    if ($shipped -match '^zbus v') { throw 'zbus is in the Windows build now, so RUSTSEC-2026-0724 applies.' }
-    & $executable.FullName audit --file desktop\src-tauri\Cargo.lock --json --db .tools\rustsec-advisories --ignore RUSTSEC-2026-0724 > $Report
-    if ($LASTEXITCODE -ne 0) { throw ('Rust dependency audit failed; inspect ' + $Report) }
+    & $executable.FullName audit --file desktop\src-tauri\Cargo.lock --json --db .tools\rustsec-advisories > $Report
+    if ($LASTEXITCODE -ne 0) {
+        (Get-Content -Raw $Report | ConvertFrom-Json).vulnerabilities.list | ForEach-Object { Write-Host "$($_.advisory.id) $($_.package.name) $($_.package.version): $($_.advisory.title)" }
+        throw ('Rust dependency audit failed; inspect ' + $Report)
+    }
 } finally { Pop-Location }

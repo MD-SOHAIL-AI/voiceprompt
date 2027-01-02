@@ -21,7 +21,7 @@ export function noticeDescription(item: Notice, now: number) {
   }
   return item.detail;
 }
-export function NotificationList({ compact = false }: { compact?: boolean }) {
+export function NotificationList() {
   const planner = useApp((s) => s.planner),
     action = useAction();
   const now = useNow();
@@ -34,7 +34,7 @@ export function NotificationList({ compact = false }: { compact?: boolean }) {
     summary: Bell,
   };
   return (
-    <div className={`notification-list ${compact ? "compact" : ""}`}>
+    <div className="notification-list">
       {notices.length ? (
         notices.map((item) => {
           const Icon = icons[item.kind] ?? Bell;

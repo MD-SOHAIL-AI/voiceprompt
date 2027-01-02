@@ -5,6 +5,7 @@ const width = 790,
   height = 520;
 const scene: CanvasScene = {
   kind: "canvas",
+  drop: [137, 25, 0.55],
   fit: "centre",
   focus: { x: 747, y: 330, zoom: 0.5 },
   backdrop(c, w, h) {

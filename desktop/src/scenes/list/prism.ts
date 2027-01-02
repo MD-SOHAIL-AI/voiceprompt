@@ -3,6 +3,7 @@ import type { ShaderScene } from "../types";
 /** Morning light through cut glass, thrown on a wall. The bands bend as you talk. */
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [120, 20, 0.8],
   focus: { x: 880, y: 400, zoom: 0.9 },
   code: /* glsl */ `
 vec3 band(float t) {

@@ -83,14 +83,6 @@ async function expand(tab) {
     .toBeGreaterThan(0);
   if (await island.locator(".island-capsule").isVisible())
     await island.locator(".island-capsule").click();
-  else if (
-    await island
-      .getByRole("button", { name: "Open reminders", exact: true })
-      .isVisible()
-  )
-    await island
-      .getByRole("button", { name: "Open reminders", exact: true })
-      .click();
   await island.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
 }
 
@@ -298,7 +290,7 @@ async function expand(tab) {
     main.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible();
   if (native) {
-    await expand("Focus");
+    await expand("Timer");
     await island.getByRole("button", { name: "Pause", exact: true }).click();
     await expect(
       main.getByRole("button", { name: "Resume", exact: true }),
@@ -309,7 +301,10 @@ async function expand(tab) {
     ).toBeVisible();
     await shot(island, "island-focus");
     await island
-      .getByRole("button", { name: "Collapse island", exact: true })
+      .getByRole("button", {
+        name: "Fold up the floating window",
+        exact: true,
+      })
       .click();
     const ring = island.locator(".time-ring .left");
     await expect(ring).toBeVisible();
@@ -398,7 +393,7 @@ async function expand(tab) {
       island.getByText("Acceptance Codeforces round", { exact: true }),
     ).toBeVisible();
     await expect(
-      island.getByRole("button", { name: "Open contest", exact: true }),
+      island.getByRole("button", { name: /^Open contest/ }),
     ).toBeVisible();
     await expect(
       island.getByText("Due bridge reminder", { exact: true }),
@@ -418,7 +413,10 @@ async function expand(tab) {
       ),
     );
     await island
-      .getByRole("button", { name: "Collapse island", exact: true })
+      .getByRole("button", {
+        name: "Fold up the floating window",
+        exact: true,
+      })
       .click();
     await main.evaluate(() =>
       window.__TAURI_INTERNALS__.invoke("island_view", {
@@ -426,6 +424,16 @@ async function expand(tab) {
         focus: false,
       }),
     );
+    // Small enough for a drop: Windows gives framed windows a minimum width.
+    await expect
+      .poll(async () => {
+        const { width, height } = await main.evaluate(() =>
+          window.__TAURI_INTERNALS__.invoke("island_status"),
+        );
+        // The edge of the shape may round to the next pixel.
+        return Math.max(Math.abs(width - 52), Math.abs(height - 52));
+      })
+      .toBeLessThanOrEqual(1);
     await expect
       .poll(async () => {
         report.islandFocus = await main.evaluate(() =>
@@ -468,14 +476,13 @@ async function expand(tab) {
     );
   } else {
     island = await main.context().newPage();
-    await island.setViewportSize({ width: 376, height: 476 });
+    await island.setViewportSize({ width: 336, height: 128 });
     await island.goto(
-      "http://127.0.0.1:1426/?preview=1&surface=island&panel=focus",
+      "http://127.0.0.1:1426/?preview=1&surface=island&panel=timer",
     );
     await expect(
-      island.getByRole("tab", { name: "Focus", exact: true }),
-    ).toBeVisible();
-    await expect(island.locator(".next-alarm")).toBeInViewport({ ratio: 1 });
+      island.getByRole("button", { name: "Pause", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
     await shot(island, "island-focus");
     await island.getByRole("tab", { name: /^Reminders/ }).click();
     await expect(

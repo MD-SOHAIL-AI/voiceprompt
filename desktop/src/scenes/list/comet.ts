@@ -3,6 +3,7 @@ import type { ShaderScene } from "../types";
 /** One long visitor. Its two tails stretch with your voice. */
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [202, 23, 0.95],
   pose: ({ x, y, r }) => [x(910), y(214), r(1), 0],
   pillPose: [206, 23, 0.2, 0],
   focus: { x: 910, y: 214, zoom: 0.8 },

@@ -2,6 +2,7 @@ import type { ShaderScene } from "../types";
 
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [152, 23, 0.85],
   code: /* glsl */ `
 vec3 lights(vec2 q) {
   float H=R.y,y=q.y/H;

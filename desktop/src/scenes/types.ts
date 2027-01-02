@@ -16,11 +16,14 @@ export interface Focus {
   y: number;
   zoom: number;
 }
+/** What the floating window's drop looks at in the small drawing: x, y, zoom. */
+export type Drop = [x: number, y: number, zoom: number];
 export interface ShaderScene {
   kind: "shader";
   code: string;
   pose?: (frame: Frame, mood: Mood) => number[];
   pillPose?: number[];
+  drop?: Drop;
   focus?: Focus;
   /** Where the newest sound appears. Older sound moves away from it. */
   flow?: "centre" | "right";
@@ -35,8 +38,9 @@ export interface CanvasScene {
   kind: "canvas";
   /** Fills the whole surface behind the drawing. */
   backdrop: (c: CanvasRenderingContext2D, w: number, h: number) => void;
-  /** Draws in 1180 by 760, or in 264 by 46 for the pill. */
+  /** Draws in 1180 by 760, or in 264 by 46 for the floating window. */
   draw: (c: CanvasRenderingContext2D, paint: Paint) => void;
+  drop?: Drop;
   focus?: Focus;
   /** Keep the drawing whole instead of anchoring it to the right edge. */
   fit?: "right" | "centre" | "stretch";

@@ -5,6 +5,7 @@ const logo = rays.map((d) => new Path2D(d));
 
 const scene: CanvasScene = {
   kind: "canvas",
+  drop: [132, 23, 0.95],
   focus: { x: 830, y: 360, zoom: 0.42 },
   backdrop(c, w, h) {
     const board = c.createLinearGradient(0, 0, w, h);

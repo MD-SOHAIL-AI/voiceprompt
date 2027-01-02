@@ -701,6 +701,7 @@ export function themeTokens(theme: Theme): Record<string, string> {
     island: pill,
     "island-ink": pill === sheet ? ink : readablePill(theme, pill),
     "island-muted": ensure(muted, pill, 4.6, readablePill(theme, pill)),
+    "island-strong": ensure(strong, pill, 4.6, readablePill(theme, pill)),
     rim: theme.rim,
     "word-ink": theme.wordInk ?? ink,
     "scene-muted": muted,

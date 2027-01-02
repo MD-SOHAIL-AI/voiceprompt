@@ -325,7 +325,7 @@ function TaskEditor({
   );
 }
 
-export function TimerControls({ compact = false }: { compact?: boolean }) {
+export function TimerControls() {
   const timer = useApp((s) => s.planner?.timer);
   const action = useAction();
   const [ending, setEnding] = useState(false);
@@ -337,7 +337,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
     });
   return (
     <>
-      <div className={`button-row ${compact ? "timer-buttons-compact" : ""}`}>
+      <div className="button-row">
         <Button
           tone="primary"
           disabled={action.pending}
@@ -352,15 +352,13 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
           )}
           {timer.status === "running" ? "Pause" : "Resume"}
         </Button>
-        {!compact && (
-          <Button
-            disabled={action.pending}
-            onClick={() => void change("restart")}
-          >
-            <RotateCcw size={15} />
-            Restart
-          </Button>
-        )}
+        <Button
+          disabled={action.pending}
+          onClick={() => void change("restart")}
+        >
+          <RotateCcw size={15} />
+          Restart
+        </Button>
         <Button disabled={action.pending} onClick={() => setEnding(true)}>
           <Square size={14} />
           End session
@@ -389,7 +387,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function TimerComposer({ compact = false }: { compact?: boolean }) {
+export function TimerComposer() {
   const focusTask = useApp((s) => s.focusTask),
     timer = useApp((s) => s.planner?.timer);
   const action = useAction();
@@ -399,7 +397,6 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
     [shortBreak, setShortBreak] = useState(5),
     [longBreak, setLongBreak] = useState(15),
     [rounds, setRounds] = useState(4),
-    [custom, setCustom] = useState(!compact),
     [replacement, setReplacement] = useState<Record<string, unknown> | null>(
       null,
     );
@@ -440,117 +437,92 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
   }
   return (
     <>
-      <div className={compact ? "quick-timer" : "timer-composer"}>
-        {compact && (
-          <>
-            <h3>Quick timer</h3>
-            <div className="preset-row">
-              <Button disabled={action.pending} onClick={() => void begin(25)}>
-                25 min
-              </Button>
-              <Button disabled={action.pending} onClick={() => void begin(50)}>
-                50 min
-              </Button>
-              <Button aria-expanded={custom} onClick={() => setCustom(!custom)}>
-                Custom
-              </Button>
-            </div>
-          </>
-        )}
-        {custom && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void begin();
-            }}
+      <div className="timer-composer">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void begin();
+          }}
+        >
+          <div
+            className="preset-row"
+            role="group"
+            aria-label="Common durations"
           >
-            {!compact && (
-              <div
-                className="preset-row"
-                role="group"
-                aria-label="Common durations"
+            {[15, 25, 45, 60, 90].map((value) => (
+              <Button
+                key={value}
+                aria-pressed={minutes === value}
+                onClick={() => setMinutes(value)}
               >
-                {[15, 25, 45, 60, 90].map((value) => (
-                  <Button
-                    key={value}
-                    aria-pressed={minutes === value}
-                    onClick={() => setMinutes(value)}
-                  >
-                    {value} min
-                  </Button>
-                ))}
-              </div>
-            )}
-            <Field label="Session name">
+                {value} min
+              </Button>
+            ))}
+          </div>
+          <Field label="Session name">
+            <input
+              required
+              maxLength={240}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+          <div className="form-grid">
+            <Field label="Duration (minutes)">
               <input
+                type="number"
                 required
-                maxLength={240}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                min="0.01"
+                step="any"
+                value={minutes}
+                onChange={(e) => setMinutes(Number(e.target.value))}
               />
             </Field>
-            <div className="form-grid">
-              <Field label="Duration (minutes)">
+            <Field label="Timer mode">
+              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                <option value="countdown">Single session</option>
+                <option value="pomodoro">Pomodoro cycles</option>
+              </select>
+            </Field>
+          </div>
+          {mode === "pomodoro" && (
+            <div className="form-grid three">
+              <Field label="Short break (min)">
                 <input
                   type="number"
                   required
-                  min="0.01"
-                  step="any"
-                  value={minutes}
-                  onChange={(e) => setMinutes(Number(e.target.value))}
+                  min="1"
+                  value={shortBreak}
+                  onChange={(e) => setShortBreak(Number(e.target.value))}
                 />
               </Field>
-              {!compact && (
-                <Field label="Timer mode">
-                  <select
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value)}
-                  >
-                    <option value="countdown">Single session</option>
-                    <option value="pomodoro">Pomodoro cycles</option>
-                  </select>
-                </Field>
-              )}
+              <Field label="Long break (min)">
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={longBreak}
+                  onChange={(e) => setLongBreak(Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Work rounds">
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max="100"
+                  value={rounds}
+                  onChange={(e) => setRounds(Number(e.target.value))}
+                />
+              </Field>
             </div>
-            {!compact && mode === "pomodoro" && (
-              <div className="form-grid three">
-                <Field label="Short break (min)">
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={shortBreak}
-                    onChange={(e) => setShortBreak(Number(e.target.value))}
-                  />
-                </Field>
-                <Field label="Long break (min)">
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={longBreak}
-                    onChange={(e) => setLongBreak(Number(e.target.value))}
-                  />
-                </Field>
-                <Field label="Work rounds">
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max="100"
-                    value={rounds}
-                    onChange={(e) => setRounds(Number(e.target.value))}
-                  />
-                </Field>
-              </div>
-            )}
-            {focusTask && <p className="muted">Linked to {focusTask.title}</p>}
-            <Button tone="primary" type="submit" disabled={action.pending}>
-              <Play size={15} fill="currentColor" />
-              Start focus session
-            </Button>
-          </form>
-        )}
+          )}
+          {focusTask && <p className="muted">Linked to {focusTask.title}</p>}
+          <Button tone="primary" type="submit" disabled={action.pending}>
+            <Play size={15} fill="currentColor" />
+            Start focus session
+          </Button>
+        </form>
       </div>
       <Modal
         open={!!replacement}

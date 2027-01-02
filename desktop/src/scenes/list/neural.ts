@@ -24,6 +24,7 @@ const whole = network(false),
 
 const scene: CanvasScene = {
   kind: "canvas",
+  drop: [133, 23, 0.9],
   focus: { x: 800, y: 352, zoom: 0.36 },
   backdrop(c, w, h) {
     const glow = c.createRadialGradient(

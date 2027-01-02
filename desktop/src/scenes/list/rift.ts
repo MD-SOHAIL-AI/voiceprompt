@@ -3,6 +3,7 @@ import type { ShaderScene } from "../types";
 /** Two doors: `z` and `w` are where they meet the top edge of the window. */
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [132, 27, 0.62],
   pose: ({ w, h, x }, mood) => {
     if (mood === "page") {
       const strip = Math.max(96, Math.min(180, w * 0.13));

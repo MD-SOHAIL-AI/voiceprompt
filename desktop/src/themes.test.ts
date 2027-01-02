@@ -56,6 +56,17 @@ test.each(themeList.map((theme) => [theme.name, theme] as const))(
     check("success", "background", 4.5);
     check("island-ink", "island", 4.5);
     check("island-muted", "island", 4.5);
+    check("island-strong", "island", 4.5);
     expect(weak).toEqual([]);
   },
 );
+
+test("every theme has a drop for the floating window and a picture of its line", () => {
+  const names = (files: Record<string, unknown>) =>
+    Object.keys(files).map((path) =>
+      path.split("/").at(-1)!.replace(".webp", ""),
+    );
+  const ids = themeList.map(({ id }) => id).sort();
+  expect(names(import.meta.glob("./assets/drops/*.webp")).sort()).toEqual(ids);
+  expect(names(import.meta.glob("./assets/pills/*.webp")).sort()).toEqual(ids);
+});

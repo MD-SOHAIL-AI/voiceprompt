@@ -25,3 +25,11 @@ export const pillStills = named(
     query: "?url",
   }),
 );
+/** The same drop that the floating window shows at rest. */
+export const dropStills = named(
+  import.meta.glob<string>("../assets/drops/*.webp", {
+    eager: true,
+    import: "default",
+    query: "?url",
+  }),
+);

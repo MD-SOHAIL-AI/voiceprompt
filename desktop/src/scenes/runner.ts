@@ -3,6 +3,7 @@ import {
   bars,
   cameraFor,
   createPainter,
+  dropCamera,
   frameFor,
   resting,
   travelling,
@@ -24,6 +25,8 @@ export interface RunnerOptions {
   /** Read for every picture, so that a change shows at once. */
   detail?: () => Detail;
   onLost?: () => void;
+  /** Called with every picture, so that what moves beside it keeps its rhythm. */
+  onPicture?: (time: number) => void;
 }
 
 export type Detail = "sharp" | "light";
@@ -218,7 +221,9 @@ export class SceneRunner {
         : this.options.pill
           ? (scene.pillPose ?? [0, 0, 0, 0])
           : (scene.pose?.(frameFor(w, h), mood) ?? [0, 0, 0, 0]);
-    const camera = this.options.pill ? [0, 0, 1] : cameraFor(scene, mood, w, h);
+    const camera = this.options.pill
+      ? dropCamera(scene)
+      : cameraFor(scene, mood, w, h);
     return { pose, camera };
   }
 
@@ -393,6 +398,7 @@ export class SceneRunner {
       density,
       exact: density === screen ? this.exact : undefined,
     });
+    this.options.onPicture?.(this.time);
   }
 }
 

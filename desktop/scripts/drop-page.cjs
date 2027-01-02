@@ -18,7 +18,7 @@ module.exports = async function withPage(port, work) {
     { cwd: root, windowsHide: true, stdio: "ignore" },
   );
   const base = `http://127.0.0.1:${port}/`;
-  let browser;
+  const browsers = [];
   try {
     for (let i = 0; ; i++) {
       if (
@@ -31,22 +31,29 @@ module.exports = async function withPage(port, work) {
       if (i > 150) throw new Error("The page server did not start.");
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    browser = await chromium.launch({
-      args: [
-        "--use-angle=swiftshader",
-        "--enable-unsafe-swiftshader",
-        "--ignore-gpu-blocklist",
-      ],
-    });
-    const artist = await browser.newPage();
+    // A browser on a screen with this scale. A page can also pretend to have
+    // one, but then it puts things between the pixels, which no screen does.
+    const launch = async (scale) => {
+      const browser = await chromium.launch({
+        args: [
+          "--use-angle=swiftshader",
+          "--enable-unsafe-swiftshader",
+          "--ignore-gpu-blocklist",
+          `--force-device-scale-factor=${scale}`,
+        ],
+      });
+      browsers.push(browser);
+      return browser;
+    };
+    const artist = await (await launch(1)).newPage();
     // The server reloads its pages when it has met another package. That would
     // stop a drawing halfway, and this page needs none of them.
     await artist.route("**/@vite/client", (route) => route.abort());
     await artist.goto(`${base}scripts/drops.html`);
     await artist.waitForFunction(() => window.drops, null, { timeout: 60000 });
-    return await work({ browser, artist, base });
+    return await work({ launch, artist, base });
   } finally {
-    await browser?.close();
+    await Promise.all(browsers.map((browser) => browser.close()));
     server.kill();
   }
 };

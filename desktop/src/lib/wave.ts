@@ -6,6 +6,24 @@ export const patience = 5;
 const kept = 128;
 
 /**
+ * How tall a voice should look. Laptop microphones hear the same voice ten times
+ * quieter than a headset, and the line would lie flat. So the loudest of the
+ * last seconds fills it, whatever that is, and a silent room stays silent.
+ */
+export class Level {
+  private top = 0.3;
+
+  of(value: number) {
+    this.top = Math.max(value, this.top * 0.995, 0.1);
+    const clear = Math.max(0, Math.min(1, (value - 0.01) / 0.05));
+    return Math.min(
+      1,
+      ((value * 0.85) / this.top) * clear * clear * (3 - 2 * clear),
+    );
+  }
+}
+
+/**
  * Your voice as an even stream. The engine's readings arrive late and in
  * clumps. A picture that moved on with each of them would stumble, so this
  * plays them back at a steady speed instead.
@@ -17,6 +35,8 @@ export class Wave {
   private behind = 0;
   private last = 0;
 
+  constructor(private level?: Level) {}
+
   /** The newest readings, and how many there have been since you started. */
   hear(values: ArrayLike<number>, count: number) {
     let fresh = count - this.count;
@@ -27,10 +47,9 @@ export class Wave {
     }
     this.count = count;
     for (let back = Math.min(fresh, values.length); back > 0; back--) {
-      const value = Number(values[values.length - back]);
-      this.past[(count - back) % kept] = Number.isFinite(value)
-        ? Math.max(0, Math.min(1, value))
-        : 0;
+      const heard = Number(values[values.length - back]),
+        value = Number.isFinite(heard) ? Math.max(0, Math.min(1, heard)) : 0;
+      this.past[(count - back) % kept] = this.level?.of(value) ?? value;
     }
   }
 
@@ -44,7 +63,8 @@ export class Wave {
   /** Stands still on these readings, for a picture of it. */
   hold(values: ArrayLike<number>) {
     this.clear();
-    this.hear(values, values.length);
+    this.count = values.length;
+    for (let i = 0; i < values.length; i++) this.past[i % kept] = values[i];
     this.head = values.length - 1;
   }
 

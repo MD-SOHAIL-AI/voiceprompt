@@ -36,7 +36,10 @@ export function Strands({
     box.height = Math.round(height * ratio);
     const style = getComputedStyle(box),
       ink = c.createLinearGradient(0, 0, width, 0);
-    ink.addColorStop(0.1, style.getPropertyValue("--island-strong").trim() || "#fff");
+    ink.addColorStop(
+      0.1,
+      style.getPropertyValue("--island-strong").trim() || "#fff",
+    );
     ink.addColorStop(0.75, style.color);
     const draw = (time: number) => {
       const readings = sample ?? useApp.getState().meter,

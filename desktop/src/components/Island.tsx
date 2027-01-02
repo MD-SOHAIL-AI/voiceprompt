@@ -287,7 +287,7 @@ export function Island() {
         }
       >
         {!face && (
-          <div className="pill-art">
+          <div className={`pill-art ${voice === "rest" ? "still" : ""}`}>
             {voice === "rest" ? (
               <DropPicture theme={theme} />
             ) : (

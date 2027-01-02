@@ -111,7 +111,9 @@ void withPage(1434, async ({ browser, artist, base }) => {
     const page = await context.newPage();
     await page.goto(`${base}?preview=1&surface=island&quiet&state=${state}`);
     await page.locator(".drop-art").waitFor();
-    await page.waitForTimeout(500);
+    // The line finds its length once the theme's letters are there.
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(900);
     return page;
   };
   const jobs = [
@@ -132,7 +134,7 @@ void withPage(1434, async ({ browser, artist, base }) => {
       return [x * devicePixelRatio, y * devicePixelRatio];
     });
     for (const at of place)
-      assert(Math.abs(at - Math.round(at)) < 0.02, `${name}: half a pixel off`);
+      assert(Math.abs(at - Math.round(at)) < 0.02, `${name}: ${at} is between two pixels`);
     const box = await page.locator(".pill").boundingBox();
     const shot = await page.screenshot({
       clip: { x: box.x, y: box.y, width: 36, height: 36 },

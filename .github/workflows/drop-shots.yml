@@ -29,6 +29,7 @@ jobs:
           node scripts/draw-drops.cjs > ../.design/out/draw.txt 2>&1; echo "draw $?" >> ../.design/out/draw.txt
           mkdir -p ../.design/out/webp && cp src/assets/drops/*.webp ../.design/out/webp/
           (node scripts/verify-drop.cjs && echo ok || echo failed) > ../.design/out/verify.txt 2>&1
+          node ../.design/pairs.cjs > ../.design/out/pairs.txt 2>&1 || true
           node ../.design/shoot.cjs
         working-directory: desktop
       - if: always()

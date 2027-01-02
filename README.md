@@ -10,7 +10,7 @@ Hold **Right Ctrl**, or the keys you choose, speak, then release. VoicePrompt fi
 
 Get the Windows Setup executable from [GitHub Releases](https://github.com/MD-SOHAIL-AI/voiceprompt/releases). Install it for your Windows account, open VoicePrompt, and follow the microphone setup steps. Python and terminal commands are not required for the packaged app.
 
-[VoicePrompt 2.1.3](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.3)
+[VoicePrompt 2.1.4](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2.1.4)
 brings a new floating window: a small drop of your theme that opens into one line while you
 talk. Version 2.1 added your own keys, Undo for the last
 dictation, cloud voices with a usage meter, Tamil and Tanglish, Prompt mode, editing by
@@ -20,10 +20,10 @@ On installed versions 0.6.1 or later, open **Settings → App → Check for upda
 **Update now**, then **Restart to update**. Older versions need one manual
 installation. Saved data and model caches are preserved. Update signatures are
 verified by the app; Windows publisher signing remains separate. See the
-[release notes](docs/release-notes-2.1.3.md) for installation and validation limits.
+[release notes](docs/release-notes-2.1.4.md) for installation and validation limits.
 
-The stable release version is **2.1.3**. See the
-[release record](docs/release-acceptance-2.1.3.md) for automated
+The stable release version is **2.1.4**. See the
+[release record](docs/release-acceptance-2.1.4.md) for automated
 gates and outstanding device acceptance. Candidates remain excluded from the
 stable update feed. Ordinary main pushes do not publish releases.
 

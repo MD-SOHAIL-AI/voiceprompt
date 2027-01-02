@@ -29,8 +29,8 @@ $installedExe = Join-Path $target 'VoicePrompt.exe'
 $report = [ordered]@{ install = $false; reinstall = $false; workers = $false; live_uninstall = $false; runtime_startup_removed = $false; legacy_startup_removed = $false; unrelated_startup_preserved = $false; portable_preserved = $false; shortcuts_removed = $false; data_preserved = $false; uninstall = $false; startup_preserved = $false }
 if ($BaselineInstaller) {
     $BaselineInstaller = (Resolve-Path -LiteralPath $BaselineInstaller).Path
-    if ((Get-FileHash -LiteralPath $BaselineInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -cne '772bd985fe14152a349ab79138fcaecd0ea909cc4d001c179d1bb4ed0d250fde') {
-        throw 'The previous-stable installer does not match the reviewed 2.1.2 artifact.'
+    if ((Get-FileHash -LiteralPath $BaselineInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b7ee9a24c1f569bd857b3bf24ee63eb9ff258d79dca3e4520899498e8774c1e2') {
+        throw 'The previous-stable installer does not match the reviewed 2.1.3 artifact.'
     }
     $report.upgrade_from_2_1_2 = $false
     $report.binary_rollback_to_2_1_2 = $false
@@ -90,7 +90,7 @@ try {
         $startupTask = if ($scenario -eq 'installer-startup') { 'startup' } else { '!startup' }
         if ($BaselineInstaller -and $scenario -eq 'installer-startup') {
             $baseline = Start-Process -FilePath $BaselineInstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=!startup') -WindowStyle Hidden -Wait -PassThru
-            if ($baseline.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.2') { throw 'Previous stable installation failed' }
+            if ($baseline.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.3') { throw 'Previous stable installation failed' }
         }
         foreach ($pass in 1,2) {
             $process = Start-Process -FilePath $installerPath -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),('/MERGETASKS=desktopicon,' + $startupTask)) -WindowStyle Hidden -Wait -PassThru
@@ -107,7 +107,7 @@ try {
             if ($candidateHash -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot 'dist\VoicePrompt\VoicePrompt.exe')).Hash) { throw 'Upgrade did not install the verified candidate shell' }
             $report.upgrade_from_2_1_2 = $true
             $rollback = Start-Process -FilePath $BaselineInstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=!startup') -WindowStyle Hidden -Wait -PassThru
-            if ($rollback.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.2') { throw 'Binary rollback failed' }
+            if ($rollback.ExitCode -ne 0 -or (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion -ne '2.1.3') { throw 'Binary rollback failed' }
             $report.binary_rollback_to_2_1_2 = $true
             $restore = Start-Process -FilePath $installerPath -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"'),'/MERGETASKS=desktopicon,startup') -WindowStyle Hidden -Wait -PassThru
             if ($restore.ExitCode -ne 0 -or (Get-FileHash -LiteralPath $installedExe).Hash -ne $candidateHash) { throw 'Candidate restoration after rollback failed' }

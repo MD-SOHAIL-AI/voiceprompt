@@ -270,10 +270,11 @@ if (state === "transcribing") {
   value.runtime.target = { name: "VS Code", kind: "code" };
 }
 if (state === "failed") {
-  value.runtime.status = "error";
   value.runtime.failedAudio = true;
-  value.runtime.error =
-    "RuntimeError: The speech model stopped before it finished. Your recording is kept.";
+  value.runtime.detail =
+    "No speech recognized. Retry the recording, or check your microphone and noise suppression.";
+  value.runtime.latestText =
+    "Refactor the queue so failed jobs retry twice before they give up, and log why each one failed.";
 }
 if (state === "sleeping") {
   value.runtime.status = "idle";

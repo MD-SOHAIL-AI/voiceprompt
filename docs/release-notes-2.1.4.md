@@ -18,7 +18,7 @@ timers, alarms and downloaded models are kept.
   loud you are, which was up to 16 times a second and never regular. The line now plays your
   voice at a steady speed, as often as your screen shows a new picture.
 - **A quiet microphone fills the line too.** Many laptop microphones hear you so softly that the
-  line stayed almost flat. Its height now follows the loudest of your last words. This is only
+  line stayed low. Its height now follows the loudest of your last words. This is only
   the picture: the sound that becomes your text is the same as before.
 - **No flicker when you start to speak.** The window no longer starts a graphics scene for each
   dictation, and it leaves the graphics card to the speech model.

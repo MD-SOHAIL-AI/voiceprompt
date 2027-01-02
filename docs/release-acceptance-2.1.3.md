@@ -30,17 +30,23 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
 - The native checks open, use and fold the window on Windows, measure the drop at 52 by 52 with
   its shadow, and confirm that it never keeps the keyboard.
 
-Measured on a GitHub Windows runner without a graphics chip, 1920 × 1080 at 125%, in the
-Singularity theme, two rounds of each version, main window closed:
+The window was filmed on Windows at 175% with animations on: unfolding, folding, opening, every
+tab, Escape, a drag to the right edge and one to the top left corner. The native window keeps one
+size, so no picture flashes in the wrong place, and a click beside or above the drop reaches the
+window underneath.
+
+Measured on four GitHub Windows runners without a graphics chip, 1920 × 1080 at 125%, in the
+Singularity theme, with the main window closed:
 
 | | 2.1.2 | 2.1.3 |
 | --- | --- | --- |
-| Processor at rest, of one core | 0.2%, 0.8% | 0.8%, 0.4% |
-| Processor while talking, of one core | 17.4%, 16.8% | 12.5%, 14.5% |
-| Memory at rest | 205, 210 MB | 213, 209 MB |
-| Memory while talking | 219, 221 MB | 224, 220 MB |
+| Processor at rest, of one core | 0% to 0.4% | 0% to 0.6% |
+| Processor while talking, of one core | 17% (9% to 23%) | 18% (10% to 30%) |
+| Memory at rest | 207 to 211 MB | 208 to 216 MB |
+| Memory while talking | 217 to 231 MB | 220 to 234 MB |
 
-The dictation was a recorded pattern of sound levels, so no speech model is part of these figures.
+The runners differ more from each other than the two versions do. The dictation was a recorded
+pattern of sound levels, so no speech model is part of these figures.
 
 ## Dependency audit
 

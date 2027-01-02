@@ -670,76 +670,39 @@
   }
  },
  {
-  "name": "web-singularity-resting",
-  "url": "quiet",
-  "steps": [],
-  "theme": "singularity",
-  "dsf": 4
- },
- {
-  "name": "web-singularity-mouse-on-it",
-  "url": "quiet",
-  "steps": [
-   {
-    "hover": ".pill",
-    "wait": 700
-   }
-  ],
-  "theme": "singularity",
-  "dsf": 4
- },
- {
-  "name": "web-singularity-listening",
-  "url": "state=recording&quiet",
-  "steps": [],
-  "theme": "singularity",
-  "dsf": 4
- },
- {
-  "name": "web-singularity-writing",
-  "url": "state=transcribing&quiet",
-  "steps": [],
-  "theme": "singularity",
-  "dsf": 4
- },
- {
-  "name": "web-singularity-finished",
-  "url": "state=result&quiet",
-  "steps": [],
-  "wait": 1700,
-  "theme": "singularity",
-  "dsf": 4,
-  "prefs": {
-   "wins": "soft"
-  }
- },
- {
-  "name": "web-singularity-no-words-heard",
-  "url": "state=unheard&quiet",
-  "steps": [],
-  "theme": "singularity",
-  "dsf": 4
- },
- {
-  "name": "web-singularity-opened",
+  "name": "open-metro",
   "url": "panel=voice&quiet&full",
   "steps": [],
-  "theme": "singularity",
-  "dsf": 4
+  "theme": "metro",
+  "dsf": 3
  },
  {
-  "name": "web-singularity-opened-timer",
-  "url": "panel=timer",
+  "name": "open-blueprint",
+  "url": "panel=voice&quiet&full",
   "steps": [],
-  "theme": "singularity",
-  "dsf": 4
+  "theme": "blueprint",
+  "dsf": 3
  },
  {
-  "name": "web-singularity-opened-alarms",
-  "url": "panel=alarms&full",
+  "name": "open-terminal",
+  "url": "panel=voice&quiet&full",
   "steps": [],
-  "theme": "singularity",
-  "dsf": 4
+  "theme": "terminal",
+  "dsf": 3
+ },
+ {
+  "name": "open-vinyl",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "vinyl",
+  "dsf": 3
+ },
+ {
+  "name": "open-deck",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "deck",
+  "dsf": 3
  },
  {
   "name": "web-rift-resting",
@@ -780,10 +743,7 @@
   "steps": [],
   "wait": 1700,
   "theme": "rift",
-  "dsf": 4,
-  "prefs": {
-   "wins": "soft"
-  }
+  "dsf": 4
  },
  {
   "name": "web-rift-no-words-heard",
@@ -814,38 +774,72 @@
   "dsf": 4
  },
  {
-  "name": "open-metro",
-  "url": "panel=voice&quiet&full",
+  "name": "web-singularity-resting",
+  "url": "quiet",
   "steps": [],
-  "theme": "metro",
-  "dsf": 3
+  "theme": "singularity",
+  "dsf": 4
  },
  {
-  "name": "open-blueprint",
-  "url": "panel=voice&quiet&full",
-  "steps": [],
-  "theme": "blueprint",
-  "dsf": 3
+  "name": "web-singularity-mouse-on-it",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "singularity",
+  "dsf": 4
  },
  {
-  "name": "open-terminal",
-  "url": "panel=voice&quiet&full",
+  "name": "web-singularity-listening",
+  "url": "state=recording&quiet",
   "steps": [],
-  "theme": "terminal",
-  "dsf": 3
+  "theme": "singularity",
+  "dsf": 4
  },
  {
-  "name": "open-vinyl",
-  "url": "panel=voice&quiet&full",
+  "name": "web-singularity-writing",
+  "url": "state=transcribing&quiet",
   "steps": [],
-  "theme": "vinyl",
-  "dsf": 3
+  "theme": "singularity",
+  "dsf": 4
  },
  {
-  "name": "open-deck",
+  "name": "web-singularity-finished",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-no-words-heard",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-opened",
   "url": "panel=voice&quiet&full",
   "steps": [],
-  "theme": "deck",
-  "dsf": 3
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-opened-timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-opened-alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
  }
 ]

@@ -128,15 +128,14 @@ export function Drop({ stage, away }: { stage: StageRef; away: boolean }) {
       const middle = (height / 2) * pixels;
       let glow = 0,
         reach = 48;
-      box.width = picture.width;
-      box.height = picture.height;
+      box.width = picture.whole.width;
+      box.height = picture.whole.height;
       const draw = () => {
         c.globalCompositeOperation = "copy";
-        c.drawImage(picture, 0, 0);
+        c.drawImage(picture.whole, 0, 0);
         if (glow > 0.01) {
           const grown = 1 + 0.07 * glow;
-          c.globalCompositeOperation = "lighter";
-          c.globalAlpha = 0.6 * glow;
+          c.globalCompositeOperation = "source-over";
           c.setTransform(
             grown,
             0,
@@ -145,7 +144,11 @@ export function Drop({ stage, away }: { stage: StageRef; away: boolean }) {
             middle * (1 - grown),
             middle * (1 - grown),
           );
-          c.drawImage(picture, 0, 0);
+          c.globalAlpha = glow;
+          c.drawImage(picture.whole, 0, 0);
+          c.globalCompositeOperation = "lighter";
+          c.globalAlpha = 0.6 * glow;
+          c.drawImage(picture.light, 0, 0);
           c.resetTransform();
           c.globalAlpha = 1;
         }

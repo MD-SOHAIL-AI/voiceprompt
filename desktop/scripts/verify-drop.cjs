@@ -52,14 +52,14 @@ async function compare(page, shot, id, scale, samples) {
 const softStrands = (canvas) => {
   const c = canvas.getContext("2d"),
     row = c.getImageData(0, Math.floor(canvas.height / 2), canvas.width, 1);
-  let soft = 0,
-    edges = 0;
+  const soft = [];
+  let edges = 0;
   for (let x = 1; x < canvas.width; x++) {
     const before = row.data[(x - 1) * 4 + 3],
       now = row.data[x * 4 + 3];
     if (!before === !now) {
       // Inside a strand every pixel is as strong as the next one.
-      if (now && Math.abs(now - before) > 12) soft++;
+      if (now && Math.abs(now - before) > 12) soft.push([x, before, now]);
     } else edges++;
   }
   return { soft, edges };
@@ -144,7 +144,7 @@ void withPage(1434, async ({ browser, artist, base }) => {
         .locator(".strands")
         .evaluate(softStrands);
       assert(edges > 8, `${name}: no voice line`);
-      assert.equal(soft, 0, `${name}: soft strands`);
+      assert.deepEqual(soft, [], `${name}: soft strands`);
     }
     assert.equal(
       await page.evaluate(() => window.scenes),

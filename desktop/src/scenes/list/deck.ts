@@ -3,6 +3,7 @@ import type { CanvasScene } from "../types";
 /** The segment meter of the recorder's display. Every cell is faintly printed. */
 const scene: CanvasScene = {
   kind: "canvas",
+  drop: [137, 23, 0.8],
   fit: "stretch",
   flow: "right",
   backdrop(c, w, h) {

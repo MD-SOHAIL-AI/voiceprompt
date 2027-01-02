@@ -3,6 +3,7 @@ import type { ShaderScene } from "../types";
 /** Paper lanterns rise over still water. Louder words light more of them. */
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [142, 13, 1.5],
   focus: { x: 860, y: 420, zoom: 1.1 },
   code: /* glsl */ `
 vec3 sky(float y){return ramp(y,hx(0x0f1030),hx(0x1d1a4a),hx(0x3a2560),hx(0x7a3a62),hx(0xc9684f));}

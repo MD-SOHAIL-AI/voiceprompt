@@ -63,6 +63,7 @@ let whole: ReturnType<typeof kolam> | undefined;
 
 const scene: CanvasScene = {
   kind: "canvas",
+  drop: [124, 23, 1.15],
   focus: { x: 826, y: 384, zoom: 0.28 },
   backdrop(c, w, h) {
     const floor = c.createRadialGradient(

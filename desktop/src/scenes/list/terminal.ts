@@ -2,6 +2,7 @@ import type { ShaderScene } from "../types";
 
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [139, 24, 0.8],
   // Fewer rows on a small window, so that the bars never reach the words.
   pose: ({ w, h }) => [
     44,

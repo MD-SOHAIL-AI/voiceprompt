@@ -8,7 +8,8 @@ import type {
 } from "./types";
 
 export const drawing = { w: 1180, h: 760 };
-export const pillSize = { w: 264, h: 46 };
+/** The floating window at rest: a round drop, as high as the line it opens into. */
+export const dropSize = 36;
 export const bars = 32;
 
 const tail = /* glsl */ `
@@ -36,15 +37,22 @@ export function frameFor(w: number, h: number): Frame {
 
 /** How a canvas scene sits in the window: scale, then distance from the left. */
 function placement(scene: CanvasScene, w: number, h: number, pill: boolean) {
-  const base = pill ? pillSize : drawing;
-  let sx = w / base.w,
-    sy = h / base.h,
+  // The camera alone places the small drawing.
+  if (pill) return { sx: 1, sy: 1, left: 0, top: 0 };
+  let sx = w / drawing.w,
+    sy = h / drawing.h,
     left = 0;
-  if (!pill && scene.fit !== "stretch") {
+  if (scene.fit !== "stretch") {
     sx = sy = Math.min(sx, sy);
-    left = (w - base.w * sx) / (scene.fit === "centre" ? 2 : 1);
+    left = (w - drawing.w * sx) / (scene.fit === "centre" ? 2 : 1);
   }
-  return { sx, sy, left, top: (h - base.h * sy) / 2 };
+  return { sx, sy, left, top: (h - drawing.h * sy) / 2 };
+}
+
+/** Puts the subject of the small drawing into the drop. */
+export function dropCamera({ drop = [134, 23, 0.8] }: SceneModule): number[] {
+  const [x, y, zoom] = drop;
+  return [dropSize / 2 - x * zoom, dropSize / 2 - y * zoom, zoom];
 }
 
 /** Moves the scene's subject into the strip that stays visible beside a page. */

@@ -30,20 +30,28 @@ pub struct Frame {
     pub height: f64,
 }
 
-/// The visible pill in logical pixels. styles.css draws the same sizes.
-pub fn size(mode: &str) -> Option<(f64, f64)> {
+/// A resting window is a drop this wide, and every line is this high.
+pub const DROP: f64 = 36.0;
+/// Opened, and the longest a line can get.
+pub const OPEN: (f64, f64) = (320.0, 112.0);
+
+/// The visible window in logical pixels. `island-state.ts` has the same sizes.
+/// A line is as long as its words, so the page measures it.
+pub fn size(mode: &str, width: Option<f64>) -> Option<(f64, f64)> {
     match mode {
-        "compact" => Some((156.0, 40.0)),
-        "live" => Some((264.0, 46.0)),
-        "peek" => Some((344.0, 108.0)),
-        "expanded" => Some((360.0, 460.0)),
+        "compact" => Some((DROP, DROP)),
+        "line" => {
+            let width = width.filter(|width| width.is_finite()).unwrap_or(DROP);
+            Some((width.clamp(DROP, OPEN.0), DROP))
+        }
+        "expanded" => Some(OPEN),
         _ => None,
     }
 }
 
-/// Corner diameter of the window. Small enough to leave the square corners of
-/// the pixel and terminal themes whole.
-pub const CORNER: f64 = 40.0;
+/// Corner diameter of the window: a full circle around the drop. Just small
+/// enough to leave the square corners of the pixel and terminal themes whole.
+pub const CORNER: f64 = DROP + 2.0 * MARGIN;
 
 /// Bottom centre, just above the taskbar.
 pub fn home(screen: &Screen) -> Point {
@@ -91,6 +99,45 @@ pub fn place(anchor: Point, (width, height): (f64, f64), screen: &Screen) -> Fra
         y: (y - margin).round(),
         width: (width + 2.0 * margin).round(),
         height: (height + 2.0 * margin).round(),
+    }
+}
+
+/// How far the anchor is from where the window put it: to the right of the
+/// window's centre, and above its bottom edge. Both are zero unless the edge of
+/// a screen is in the way. In logical pixels, for the page.
+pub fn lean(anchor: Point, frame: &Frame, scale: f64) -> (f64, f64) {
+    let bottom = frame.y + frame.height - MARGIN * scale;
+    let near = |value: f64| {
+        // Less than a pixel is rounding, not an edge.
+        if value.abs() < 1.0 {
+            0.0
+        } else {
+            value / scale
+        }
+    };
+    (
+        near(anchor.x - (frame.x + frame.width / 2.0)),
+        near(bottom - anchor.y),
+    )
+}
+
+/// Where a window belongs after it was dragged. Near the side of a screen it
+/// belongs to that side, so that the small drop can rest in a corner too.
+pub fn dropped(frame: &Frame, screen: &Screen) -> Point {
+    let margin = MARGIN * screen.scale;
+    let (left, right) = (frame.x + margin, frame.x + frame.width - margin);
+    let near = 20.0 * screen.scale;
+    let inset = (8.0 + DROP / 2.0) * screen.scale;
+    let x = if left < screen.left + near {
+        screen.left + inset
+    } else if right > screen.right - near {
+        screen.right - inset
+    } else {
+        (left + right) / 2.0
+    };
+    Point {
+        x,
+        y: frame.y + frame.height - margin,
     }
 }
 
@@ -147,8 +194,8 @@ mod tests {
     #[test]
     fn the_pill_grows_upwards_from_a_fixed_bottom_edge() {
         let anchor = home(&LAPTOP);
-        let compact = place(anchor, size("compact").unwrap(), &LAPTOP);
-        let live = place(anchor, size("live").unwrap(), &LAPTOP);
+        let compact = place(anchor, size("compact", None).unwrap(), &LAPTOP);
+        let live = place(anchor, size("line", Some(222.0)).unwrap(), &LAPTOP);
         let bottom = |f: &Frame| f.y + f.height;
         let centre = |f: &Frame| f.x + f.width / 2.0;
         assert!((bottom(&compact) - bottom(&live)).abs() <= 1.0);
@@ -165,7 +212,7 @@ mod tests {
         };
         let screen = screen_for(Some(dropped), &[LAPTOP, MONITOR]).unwrap();
         assert_eq!(screen, MONITOR);
-        let frame = place(dropped, size("expanded").unwrap(), &screen);
+        let frame = place(dropped, size("expanded", None).unwrap(), &screen);
         assert!(frame.x > 1920.0 && frame.y >= -200.0);
     }
 
@@ -176,19 +223,68 @@ mod tests {
             y: 400.0,
         };
         let screen = screen_for(Some(dropped), &[LAPTOP]).unwrap();
-        let frame = place(dropped, size("live").unwrap(), &screen);
+        let frame = place(dropped, size("line", Some(264.0)).unwrap(), &screen);
         assert!(frame.x >= 0.0 && frame.x + frame.width <= 1920.0);
     }
 
     #[test]
     fn a_panel_never_leaves_a_short_screen() {
         let short = Screen {
-            bottom: 400.0,
+            bottom: 90.0,
             scale: 1.0,
             ..LAPTOP
         };
-        let frame = place(home(&short), size("expanded").unwrap(), &short);
-        assert!(frame.y >= 0.0 && frame.y + frame.height <= 400.0);
+        let frame = place(home(&short), size("expanded", None).unwrap(), &short);
+        assert!(frame.y >= 0.0 && frame.y + frame.height <= 90.0);
+    }
+
+    #[test]
+    fn a_line_is_never_shorter_than_the_drop_or_longer_than_the_open_window() {
+        assert_eq!(size("line", Some(222.0)), Some((222.0, 36.0)));
+        assert_eq!(size("line", Some(4.0)), Some((36.0, 36.0)));
+        assert_eq!(size("line", Some(9000.0)), Some((320.0, 36.0)));
+        assert_eq!(size("line", Some(f64::NAN)), Some((36.0, 36.0)));
+        assert_eq!(size("panel", None), None);
+    }
+
+    #[test]
+    fn the_page_learns_where_the_drop_is_when_an_edge_moves_the_window() {
+        let middle = home(&LAPTOP);
+        let open = size("expanded", None).unwrap();
+        assert_eq!(
+            lean(middle, &place(middle, open, &LAPTOP), LAPTOP.scale),
+            (0.0, 0.0)
+        );
+        // A drop in the top right corner opens to the left and downwards.
+        let corner = Point {
+            x: LAPTOP.right - 26.0 * 1.25,
+            y: 44.0 * 1.25,
+        };
+        let frame = place(corner, open, &LAPTOP);
+        let (right, up) = lean(corner, &frame, LAPTOP.scale);
+        assert!((right - (160.0 - 18.0)).abs() <= 1.0, "{right}");
+        assert!((up - (112.0 - 36.0)).abs() <= 1.0, "{up}");
+    }
+
+    #[test]
+    fn a_drop_can_rest_in_a_corner_though_its_line_was_dragged_there() {
+        let line = size("line", Some(166.0)).unwrap();
+        let over_the_edge = Frame {
+            x: 1920.0 - 190.0,
+            y: 500.0,
+            width: (line.0 + 16.0) * 1.25,
+            height: (line.1 + 16.0) * 1.25,
+        };
+        let point = dropped(&over_the_edge, &LAPTOP);
+        let rest = place(point, size("compact", None).unwrap(), &LAPTOP);
+        let edge = rest.x + rest.width - MARGIN * 1.25;
+        assert!((edge - (1920.0 - 8.0 * 1.25)).abs() <= 1.0, "{edge}");
+        // Anywhere else it stays under the middle of the line.
+        let free = Frame {
+            x: 600.0,
+            ..over_the_edge
+        };
+        assert_eq!(dropped(&free, &LAPTOP).x, 600.0 + free.width / 2.0);
     }
 
     #[test]

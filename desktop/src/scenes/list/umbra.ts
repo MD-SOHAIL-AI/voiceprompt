@@ -3,6 +3,7 @@ import type { ShaderScene } from "../types";
 /** Black fire. The shadow itself rises, and only its edge gives light. */
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [134, 23, 0.9],
   code: /* glsl */ `
 vec3 scene(vec2 q) {
   float s=pill>.5?46.:760.;

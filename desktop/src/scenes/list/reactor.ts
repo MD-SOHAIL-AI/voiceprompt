@@ -2,6 +2,7 @@ import type { ShaderScene } from "../types";
 
 const scene: ShaderScene = {
   kind: "shader",
+  drop: [134, 23, 0.72],
   pose: ({ x, y, r }) => [x(800), y(470), r(38), 1.45],
   pillPose: [134, 23, 5.2, 1],
   focus: { x: 800, y: 470, zoom: 0.5 },

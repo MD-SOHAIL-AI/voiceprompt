@@ -632,14 +632,7 @@ function Next() {
   );
 }
 
-export function Recent({
-  count,
-  inPanel = false,
-}: {
-  count: number;
-  /** In the floating panel the newest text is already on show. */
-  inPanel?: boolean;
-}) {
+function Recent({ count }: { count: number }) {
   const [items, setItems] = useState<HistoryItem[]>([]),
     [copied, setCopied] = useState("");
   const action = useAction();
@@ -654,28 +647,21 @@ export function Recent({
     })
       .then((result) => {
         if (!alive) return;
-        const others = result.items.filter(
-          (item) => !inPanel || item.text !== newest,
-        );
-        setItems(others.slice(0, count));
+        setItems(result.items.slice(0, count));
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [newest, session, count, kept, inPanel]);
+  }, [newest, session, count, kept]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(""), 1400);
     return () => clearTimeout(timer);
   }, [copied]);
   const now = Date.now() / 1000;
-  if (inPanel && !items.length) return null;
   return (
-    <section
-      className={inPanel ? "panel-recent" : "home-recent"}
-      aria-labelledby="recent-title"
-    >
+    <section className="home-recent" aria-labelledby="recent-title">
       <h2 id="recent-title">Said lately</h2>
       {items.map((item) => {
         const at = Date.parse(item.created_at) / 1000;

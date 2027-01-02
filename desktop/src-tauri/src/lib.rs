@@ -1078,9 +1078,12 @@ fn remove_island_frame(window: &WebviewWindow) -> Result<(), String> {
 fn island_view(
     app: AppHandle,
     mode: &str,
+    width: Option<f64>,
     focus: bool,
     state: State<'_, DesktopState>,
-) -> Result<(), String> {
+) -> Result<Value, String> {
+    // A window that folds up keeps its size for a moment, but not the keyboard.
+    let typing = focus && mode == "expanded";
     let window = app
         .get_webview_window("overlay")
         .ok_or("Island unavailable.")?;
@@ -1096,7 +1099,7 @@ fn island_view(
                 *saved = foreground_before;
             }
         }
-        if mode != "expanded" && foreground_before == own {
+        if !typing && foreground_before == own {
             let previous = state.previous_focus.lock().map(|saved| *saved).unwrap_or(0);
             if previous != 0 && previous != own && IsWindow(previous as _) != 0 {
                 if SetForegroundWindow(previous as _) == 0 {
@@ -1113,22 +1116,20 @@ fn island_view(
         window.hide().map_err(|_| "Cannot hide the island.")?;
         #[cfg(windows)]
         remove_island_frame(&window)?;
-        return Ok(());
+        return Ok(Value::Null);
     }
-    let size = island::size(mode).ok_or("Unsupported island view.")?;
+    let size = island::size(mode, width).ok_or("Unsupported island view.")?;
     let screens = screens(&window);
     let mut anchor = state
         .anchor
         .lock()
         .map_err(|_| "Island position unavailable.")?;
     let screen = island::screen_for(*anchor, &screens).ok_or("Display information unavailable.")?;
-    let frame = island::place(
-        *anchor.get_or_insert_with(|| island::home(&screen)),
-        size,
-        &screen,
-    );
+    let point = *anchor.get_or_insert_with(|| island::home(&screen));
     drop(anchor);
-    let _ = window.set_focusable(focus && mode == "expanded");
+    let frame = island::place(point, size, &screen);
+    let (right, up) = island::lean(point, &frame, screen.scale);
+    let _ = window.set_focusable(typing);
     place_island(&window, &frame)?;
     #[cfg(windows)]
     unsafe {
@@ -1152,11 +1153,11 @@ fn island_view(
         }
     }
     window.show().map_err(|_| "Cannot show the island.")?;
-    if focus && mode == "expanded" {
+    if typing {
         let _ = window.set_focus();
     }
     #[cfg(windows)]
-    if mode != "expanded" {
+    if !typing {
         let own = window.hwnd().map(|handle| handle.0 as isize).unwrap_or(0);
         let previous = state.previous_focus.lock().map(|saved| *saved).unwrap_or(0);
         let main = app
@@ -1198,7 +1199,7 @@ fn island_view(
     }
     #[cfg(windows)]
     remove_island_frame(&window)?;
-    Ok(())
+    Ok(json!({"right": right, "up": up}))
 }
 
 #[tauri::command]
@@ -1208,6 +1209,14 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
         .ok_or("Island unavailable.")?;
     let reported = window.is_focused().unwrap_or(false);
     let visible = window.is_visible().unwrap_or(false);
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let size = window
+        .outer_size()
+        .map_err(|_| "Island size unavailable.")?;
+    let (width, height) = (
+        (size.width as f64 / scale).round(),
+        (size.height as f64 / scale).round(),
+    );
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -1226,7 +1235,8 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
         let frame = GetWindowLongPtrW(own, GWL_STYLE)
             & (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME) as isize;
         Ok(
-            json!({"visible":visible, "reportedFocused":reported, "foreground":GetForegroundWindow() == own,
+            json!({"visible":visible, "width":width, "height":height,
+            "reportedFocused":reported, "foreground":GetForegroundWindow() == own,
             "keyboardFocus":gui_available && (info.hwndFocus == own || IsChild(own, info.hwndFocus) != 0),
             "nonActivating":style & WS_EX_NOACTIVATE as isize != 0,
             "noRedirectionBitmap":style & WS_EX_NOREDIRECTIONBITMAP as isize != 0,
@@ -1239,7 +1249,7 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
     }
     #[cfg(not(windows))]
     Ok(
-        json!({"visible":visible, "reportedFocused":reported, "foreground":reported, "keyboardFocus":reported, "nonActivating":!reported}),
+        json!({"visible":visible, "width":width, "height":height, "reportedFocused":reported, "foreground":reported, "keyboardFocus":reported, "nonActivating":!reported}),
     )
 }
 
@@ -1322,9 +1332,9 @@ fn restore_island(
     Ok(())
 }
 
-/// Called after a drag: keep the pill where it was dropped.
+/// Called after a drag: keep the window where it was dropped.
 #[tauri::command]
-fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<(), String> {
+fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<Value, String> {
     let window = app
         .get_webview_window("overlay")
         .ok_or("Island unavailable.")?;
@@ -1335,12 +1345,27 @@ fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<(),
         .outer_size()
         .map_err(|_| "Island position unavailable.")?;
     let scale = window.scale_factor().unwrap_or(1.0);
-    let dropped = island::Point {
-        x: position.x as f64 + size.width as f64 / 2.0,
-        y: position.y as f64 + size.height as f64 - island::MARGIN * scale,
+    let frame = island::Frame {
+        x: position.x as f64,
+        y: position.y as f64,
+        width: size.width as f64,
+        height: size.height as f64,
     };
-    let screen = island::screen_for(Some(dropped), &screens(&window))
+    let middle = island::Point {
+        x: frame.x + frame.width / 2.0,
+        y: frame.y + frame.height,
+    };
+    let screen = island::screen_for(Some(middle), &screens(&window))
         .ok_or("Display information unavailable.")?;
+    let dropped = island::dropped(&frame, &screen);
+    let visible = |length: f64| length / scale - 2.0 * island::MARGIN;
+    let settled = island::place(
+        dropped,
+        (visible(frame.width), visible(frame.height)),
+        &screen,
+    );
+    place_island(&window, &settled)?;
+    let (right, up) = island::lean(dropped, &settled, screen.scale);
     *state
         .anchor
         .lock()
@@ -1350,7 +1375,7 @@ fn remember_island(app: AppHandle, state: State<'_, DesktopState>) -> Result<(),
     thread::spawn(move || {
         let _ = engine.request("island.position", json!({"x":x,"y":y}));
     });
-    Ok(())
+    Ok(json!({"right": right, "up": up}))
 }
 
 #[tauri::command]

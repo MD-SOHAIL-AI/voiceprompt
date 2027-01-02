@@ -325,7 +325,7 @@ function TaskEditor({
   );
 }
 
-export function TimerControls({ compact = false }: { compact?: boolean }) {
+export function TimerControls() {
   const timer = useApp((s) => s.planner?.timer);
   const action = useAction();
   const [ending, setEnding] = useState(false);
@@ -337,7 +337,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
     });
   return (
     <>
-      <div className={`button-row ${compact ? "timer-buttons-compact" : ""}`}>
+      <div className="button-row">
         <Button
           tone="primary"
           disabled={action.pending}
@@ -352,15 +352,13 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
           )}
           {timer.status === "running" ? "Pause" : "Resume"}
         </Button>
-        {!compact && (
-          <Button
-            disabled={action.pending}
-            onClick={() => void change("restart")}
-          >
-            <RotateCcw size={15} />
-            Restart
-          </Button>
-        )}
+        <Button
+          disabled={action.pending}
+          onClick={() => void change("restart")}
+        >
+          <RotateCcw size={15} />
+          Restart
+        </Button>
         <Button disabled={action.pending} onClick={() => setEnding(true)}>
           <Square size={14} />
           End session
@@ -389,7 +387,7 @@ export function TimerControls({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function TimerComposer({ compact = false }: { compact?: boolean }) {
+export function TimerComposer() {
   const focusTask = useApp((s) => s.focusTask),
     timer = useApp((s) => s.planner?.timer);
   const action = useAction();
@@ -399,7 +397,6 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
     [shortBreak, setShortBreak] = useState(5),
     [longBreak, setLongBreak] = useState(15),
     [rounds, setRounds] = useState(4),
-    [custom, setCustom] = useState(!compact),
     [replacement, setReplacement] = useState<Record<string, unknown> | null>(
       null,
     );
@@ -440,31 +437,13 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
   }
   return (
     <>
-      <div className={compact ? "quick-timer" : "timer-composer"}>
-        {compact && (
-          <>
-            <h3>Quick timer</h3>
-            <div className="preset-row">
-              <Button disabled={action.pending} onClick={() => void begin(25)}>
-                25 min
-              </Button>
-              <Button disabled={action.pending} onClick={() => void begin(50)}>
-                50 min
-              </Button>
-              <Button aria-expanded={custom} onClick={() => setCustom(!custom)}>
-                Custom
-              </Button>
-            </div>
-          </>
-        )}
-        {custom && (
+      <div className="timer-composer">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void begin();
             }}
           >
-            {!compact && (
               <div
                 className="preset-row"
                 role="group"
@@ -480,7 +459,6 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
                   </Button>
                 ))}
               </div>
-            )}
             <Field label="Session name">
               <input
                 required
@@ -500,7 +478,6 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
                   onChange={(e) => setMinutes(Number(e.target.value))}
                 />
               </Field>
-              {!compact && (
                 <Field label="Timer mode">
                   <select
                     value={mode}
@@ -510,9 +487,8 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
                     <option value="pomodoro">Pomodoro cycles</option>
                   </select>
                 </Field>
-              )}
             </div>
-            {!compact && mode === "pomodoro" && (
+            {mode === "pomodoro" && (
               <div className="form-grid three">
                 <Field label="Short break (min)">
                   <input
@@ -550,7 +526,6 @@ export function TimerComposer({ compact = false }: { compact?: boolean }) {
               Start focus session
             </Button>
           </form>
-        )}
       </div>
       <Modal
         open={!!replacement}

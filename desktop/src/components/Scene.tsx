@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SceneModule } from "../scenes/types";
 import { SceneRunner, type Place, type Voice } from "../scenes/runner";
 import { useMotion, usePreferences } from "../lib/preferences";
-import { stills } from "../lib/stills";
+import { dropStills, stills } from "../lib/stills";
 import { useApp } from "../store";
 import type { ThemeId } from "../themes";
 
@@ -25,6 +25,7 @@ export function Scene({
   voice,
   pill = false,
   sample,
+  onPicture,
 }: {
   theme: ThemeId;
   place?: Place;
@@ -32,17 +33,20 @@ export function Scene({
   pill?: boolean;
   /** Fixed readings for the preview. */
   sample?: number[];
+  /** Draws what moves beside the scene, in the same beat. */
+  onPicture?: (time: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     runner = useRef<SceneRunner>(null),
-    state = useRef({ place, voice, sample });
+    state = useRef({ place, voice, sample, onPicture });
   const [ready, setReady] = useState(false),
     [attempt, setAttempt] = useState(0);
   const motion = useMotion();
-  state.current = { place, voice, sample };
+  state.current = { place, voice, sample, onPicture };
   useEffect(() => {
     let closed = false,
-      retry: ReturnType<typeof setTimeout>;
+      retry: ReturnType<typeof setTimeout>,
+      beat: ReturnType<typeof setInterval>;
     setReady(false);
     void load(theme).then((scene) => {
       if (closed || !canvas.current) return;
@@ -57,15 +61,25 @@ export function Scene({
           if (attempt % 4 < 3)
             retry = setTimeout(() => setAttempt(attempt + 1), 800);
         },
+        onPicture: (time) => state.current.onPicture?.(time),
       });
       runner.current = next;
-      if (!next.working) return;
+      if (!next.working) {
+        // No graphics for the scene. The voice beside it still moves.
+        if (state.current.onPicture)
+          beat = setInterval(
+            () => state.current.onPicture?.(performance.now() / 1000),
+            motion ? 50 : 100,
+          );
+        return;
+      }
       next.show(state.current.place, state.current.voice);
       setReady(true);
     });
     return () => {
       closed = true;
       clearTimeout(retry);
+      clearInterval(beat);
       runner.current?.dispose();
       runner.current = null;
     };
@@ -93,7 +107,9 @@ export function Scene({
       className={`scene ${pill ? "for-pill" : ""} ${ready ? "ready" : ""}`}
       aria-hidden="true"
     >
-      {!pill && stills[theme] && <img src={stills[theme]} alt="" />}
+      {(pill ? dropStills : stills)[theme] && (
+        <img src={(pill ? dropStills : stills)[theme]} alt="" />
+      )}
       <canvas ref={canvas} key={`${theme} ${motion} ${attempt}`} />
     </div>
   );

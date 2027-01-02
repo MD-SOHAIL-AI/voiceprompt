@@ -245,6 +245,7 @@ export function Strands({
         const way =
           Math.min(1, 0.12 + 1.25 * Math.pow(t, 0.8)) *
           Math.min(1, (1 - t) * 6 + 0.35);
+        // The ends may lie between two pixels. Whole ones would make it tick.
         const long = Math.max(thick, 27 * pixels * level * way);
         c.globalAlpha = 1 - 0.45 * t * t;
         c.beginPath();

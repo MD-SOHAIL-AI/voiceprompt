@@ -266,7 +266,7 @@ export function Island() {
   const listening = useApp((s) => !!s.runtime && isListening(s.runtime)),
     writing = kind === "processing";
   const voice = listening ? "live" : writing ? "busy" : "rest";
-  const stage = useStage(visible ? voice : "rest", sample);
+  const stage = useStage(visible && connected ? voice : "rest", sample);
   const current = visible ? shown : last.current;
   const face = opened ? undefined : faces[current];
   const at = useRef({ w: 36, h: 36 });

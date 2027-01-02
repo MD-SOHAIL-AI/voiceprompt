@@ -1,8 +1,8 @@
 /** How many loudness readings the engine takes in a second. */
 export const pace = 30;
 /** How far the picture stays behind the newest reading, in readings. They come
- *  in pairs and never on time, and this much patience hides it. */
-export const patience = 5;
+ *  in clumps and never on time, and this much patience hides it. */
+export const patience = 5.5;
 const kept = 128;
 
 /**
@@ -12,6 +12,12 @@ const kept = 128;
  */
 export class Level {
   private top = 0.3;
+
+  /** Another recording. A quiet microphone is still quiet, but what was loud
+   *  may have been another one, or a shout. */
+  again() {
+    this.top = Math.min(this.top, 0.3);
+  }
 
   of(value: number) {
     this.top = Math.max(value, this.top * 0.995, 0.1);
@@ -58,6 +64,7 @@ export class Wave {
     this.count = 0;
     this.head = -patience;
     this.behind = this.last = 0;
+    this.level?.again();
   }
 
   /** Stands still on these readings, for a picture of it. */
@@ -81,7 +88,7 @@ export class Wave {
     }
     // A clump of readings is no reason to hurry. Only a lasting gap is.
     this.behind += (gap - this.behind) * Math.min(1, step * 2);
-    const hurry = Math.max(-0.35, Math.min(0.5, this.behind * 0.12));
+    const hurry = Math.max(-0.35, Math.min(0.5, this.behind * 0.08));
     // With nothing new to show it slows down first, and never just stops.
     const left = Math.max(0, this.count - 1 - this.head);
     const speed = pace * (1 + hurry) * Math.min(1, left / 2);

@@ -84,7 +84,8 @@ folds back after. Sizes are shared by `desktop/src/lib/island-state.ts` and
   due, `danger-button` for a problem.
 - **Your voice runs into the drop**, and the drop lights up when it arrives. `Voice.tsx` has
   one clock for both. `lib/wave.ts` plays the engine's readings at an even speed, because they
-  arrive late and in clumps.
+  arrive late and in clumps, and lets the loudest of the last seconds fill the line, because
+  laptop microphones are quiet.
 - **No scene runs in this window.** The speech model may need the whole graphics card while you
   talk. The drop is a picture drawn ahead of time with 64 samples for each pixel, and
   `lib/drop.ts` fits it to the pixels of the screen. At this size one sample turns a thin ring

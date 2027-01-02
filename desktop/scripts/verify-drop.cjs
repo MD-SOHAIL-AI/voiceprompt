@@ -66,6 +66,15 @@ const softStrands = (canvas) => {
 };
 
 void withPage(1434, async ({ browser, artist, base }) => {
+  // Once round the app, so that the server knows every package and reloads no
+  // page while it is being looked at.
+  const first = await browser.newPage();
+  for (let i = 0; i < 2; i++) {
+    await first.goto(`${base}?preview=1&surface=island&state=recording`);
+    await first.locator(".drop-art").waitFor();
+    await first.waitForTimeout(2500);
+  }
+  await first.close();
   const ids = await artist.evaluate(() => window.drops);
   assert.equal(ids.length, 36);
   // The deck shows a round cut-out of its drop, in a frame of its own.

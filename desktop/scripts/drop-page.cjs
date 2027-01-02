@@ -39,9 +39,9 @@ module.exports = async function withPage(port, work) {
       ],
     });
     const artist = await browser.newPage();
-    await artist.goto(`${base}?preview=1&surface=island`);
-    // The server reloads its pages once, when it has met every package.
-    await artist.waitForTimeout(4000);
+    // The server reloads its pages when it has met another package. That would
+    // stop a drawing halfway, and this page needs none of them.
+    await artist.route("**/@vite/client", (route) => route.abort());
     await artist.goto(`${base}scripts/drops.html`);
     await artist.waitForFunction(() => window.drops, null, { timeout: 60000 });
     return await work({ browser, artist, base });

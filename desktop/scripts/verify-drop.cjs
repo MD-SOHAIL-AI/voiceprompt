@@ -48,21 +48,21 @@ async function compare(page, shot, id, scale, samples) {
   );
 }
 
-/** In the page: the strands of the voice line that have a soft side. */
-const softStrands = (canvas) => {
+/** In the page: how wide every strand of the voice line is, and its two sides. */
+const strandsOf = (canvas) => {
   const c = canvas.getContext("2d"),
     row = c.getImageData(0, Math.floor(canvas.height / 2), canvas.width, 1);
-  const soft = [];
-  let edges = 0;
-  for (let x = 1; x < canvas.width; x++) {
-    const before = row.data[(x - 1) * 4 + 3],
-      now = row.data[x * 4 + 3];
-    if (!before === !now) {
-      // Inside a strand every pixel is as strong as the next one.
-      if (now && Math.abs(now - before) > 12) soft.push([x, before, now]);
-    } else edges++;
+  const strands = [];
+  for (let x = 0; x < canvas.width; x++) {
+    const now = row.data[x * 4 + 3];
+    if (!now) continue;
+    if (x && row.data[(x - 1) * 4 + 3]) {
+      const strand = strands.at(-1);
+      strand.width++;
+      strand.right = now;
+    } else strands.push({ width: 1, left: now, right: now });
   }
-  return { soft, edges };
+  return strands;
 };
 
 void withPage(1434, async ({ browser, artist, base }) => {
@@ -140,11 +140,13 @@ void withPage(1434, async ({ browser, artist, base }) => {
     const far = await compare(artist, shot.toString("base64"), theme, scale, 8);
     found.push([far, name]);
     if (state !== "ready") {
-      const { soft, edges } = await page
-        .locator(".strands")
-        .evaluate(softStrands);
-      assert(edges > 8, `${name}: no voice line`);
-      assert.deepEqual(soft, [], `${name}: soft strands`);
+      const strands = await page.locator(".strands").evaluate(strandsOf);
+      assert(strands.length > 8, `${name}: no voice line`);
+      for (const { width, left, right } of strands)
+        assert(
+          width === strands[0].width && Math.abs(left - right) < 13,
+          `${name}: a strand lies between two pixels`,
+        );
     }
     assert.equal(
       await page.evaluate(() => window.scenes),

@@ -46,8 +46,8 @@ when its theme is chosen. It gets 32 voice levels, a clock, and a pose: where it
 subject stands on Home, while you talk, or on the strip beside a page.
 `scenes/runner.ts` decides when to draw:
 
-- 60 frames a second only while someone talks to the large window, 30 in the
-  floating window and while the scene drifts.
+- 60 frames a second only while someone talks to the large window, 30 while the scene
+  drifts.
 - After 25 seconds without a pointer or key, or when the window loses focus, the
   scene comes to rest and the drawing loop ends. A window that is hidden or in the
   tray draws nothing.
@@ -82,8 +82,15 @@ folds back after. Sizes are shared by `desktop/src/lib/island-state.ts` and
 - **The drop says what happened, the line says what to do.** The theme's picture is in the
   drop. When something happened, it turns into one plain sign: `primary` for done, `amber` for
   due, `danger-button` for a problem.
-- **Your voice runs into the drop.** `Strands.tsx` draws it in the same beat as the scene. At
-  rest there is a still picture and no graphics at all.
+- **Your voice runs into the drop**, and the drop lights up when it arrives. `Voice.tsx` has
+  one clock for both. `lib/wave.ts` plays the engine's readings at an even speed, because they
+  arrive late and in clumps.
+- **No scene runs in this window.** The speech model may need the whole graphics card while you
+  talk. The drop is a picture drawn ahead of time with 64 samples for each pixel, and
+  `lib/drop.ts` fits it to the pixels of the screen. At this size one sample turns a thin ring
+  into dots.
+- **Whole pixels.** The line, its strands and its canvases start and end on a pixel of the
+  screen at every scale. `scripts/verify-drop.cjs` checks this and the drop.
 - **One act in `primary`** on a line, and its neighbour quiet. A line never wraps.
 - **Opened is always one size** and always solid. Two rows fit, a third shows that there is
   more, and there is no scrollbar. Forms replace the rows instead of covering them.
@@ -93,8 +100,8 @@ folds back after. Sizes are shared by `desktop/src/lib/island-state.ts` and
   from the app that is about to receive the text.
 
 A theme gives its small drawing (264 × 46, `pillPose`) and `drop`: the point of it that the
-drop looks at, and how close. `assets/drops` has the drop at rest, `assets/pills` the line for
-the theme picker.
+drop looks at, and how close. `scripts/draw-drops.cjs` draws `assets/drops` from that.
+`assets/pills` has the line for the theme picker.
 
 ## Motion
 

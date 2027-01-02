@@ -28,7 +28,24 @@ and [release assets](https://github.com/MD-SOHAIL-AI/voiceprompt/releases/tag/v2
 - `wave.test.ts` plays readings the way the engine sends them and checks that the line moves
   evenly, and that a quiet microphone fills it while a silent room leaves it flat. `drop.test.ts` checks that a thin ring stays whole.
 
-MEASURED
+## Measured
+
+Both versions on GitHub Windows runners without a graphics card, 1920 × 1080 at 125%, in the
+Singularity theme. The voice is a recorded one at the level of a quiet laptop microphone, sent at
+the engine's own irregular times. A speech model was recognising on the processor next to it.
+
+| While you speak | 2.1.3 | 2.1.4 |
+| --- | --- | --- |
+| New pictures of the line, each second | 12 | 64 |
+| Longest pause between two of them | 188 ms | 19 ms |
+| Processor, of one core, without the speech model | 14% (12% to 17%) | 14% (13% to 15%) |
+| Memory | 180 to 186 MB | 176 to 182 MB |
+
+2.1.3 drew its scene with the processor here, because there is no graphics card. On a computer
+with one it was faster than this, by how much is not known.
+
+At rest the drop was photographed on Windows at 100, 125, 150 and 175%, and it is the smooth
+drawing, pixel by pixel.
 
 ## Dependency audit
 

@@ -3265,7 +3265,7 @@ details.settings-section > * + * {
 .kind-recording .pill-actions {
   margin-left: 0;
 }
-.island-frame .due {
+.island-frame svg.due {
   flex: none;
   color: var(--amber);
 }
@@ -3456,10 +3456,11 @@ details.settings-section > * + * {
   display: grid;
   gap: 3px;
 }
-.sheet-problem {
+.island-sheet > .sheet-problem {
   display: grid;
-  gap: 8px;
+  gap: 7px;
   align-content: center;
+  padding: 6px 8px 0 16px;
 }
 .sheet-problem p {
   display: -webkit-box;
@@ -3467,7 +3468,7 @@ details.settings-section > * + * {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 17px;
   overflow-wrap: anywhere;
 }
 .sheet-timer {
@@ -3554,8 +3555,12 @@ details.settings-section > * + * {
   flex: 1;
   font-size: 14px;
 }
+.sheet-form .act {
+  padding: 0 10px;
+}
 .island-sheet .own input[type="number"] {
-  width: 52px;
+  width: 46px;
+  padding: 0 4px;
   appearance: textfield;
   text-align: center;
 }

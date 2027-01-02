@@ -8,14 +8,17 @@ import type {
 } from "./types";
 
 export const drawing = { w: 1180, h: 760 };
+/** The small drawing of every scene, for the floating window. */
+const pillDrawing = { w: 264, h: 46 };
 /** The floating window at rest: a round drop, as high as the line it opens into. */
 export const dropSize = 36;
 export const bars = 32;
 
 const tail = /* glsl */ `
 uniform vec3 cam;
+uniform float H;
 void main() {
-  vec2 q = vec2(gl_FragCoord.x, R.y * px - gl_FragCoord.y) / px;
+  vec2 q = vec2(gl_FragCoord.x, H * px - gl_FragCoord.y) / px;
   vec3 c = scene((q - cam.xy) / cam.z);
   c += (h2(gl_FragCoord.xy) - .5) / 255. * 1.5;
   o = vec4(c, 1);
@@ -257,7 +260,7 @@ function shaderPainter(
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const at = Object.fromEntries(
-    ["R", "px", "T", "pill", "g", "L", "cam"].map((name) => [
+    ["R", "H", "px", "T", "pill", "g", "L", "cam"].map((name) => [
       name,
       gl.getUniformLocation(program, name),
     ]),
@@ -274,7 +277,10 @@ function shaderPainter(
         watch.mean.reset();
       resize(canvas, width, height);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(at.R, w, h);
+      // A scene knows its own drawing, and the camera looks at a part of it.
+      if (pill) gl.uniform2f(at.R, pillDrawing.w, pillDrawing.h);
+      else gl.uniform2f(at.R, w, h);
+      gl.uniform1f(at.H, h);
       gl.uniform1f(at.px, density);
       gl.uniform1f(at.T, time);
       gl.uniform1f(at.pill, pill ? 1 : 0);

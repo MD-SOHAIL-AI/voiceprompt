@@ -37,7 +37,7 @@ function lines(
 
 const scene: CanvasScene = {
   kind: "canvas",
-  drop: [134, 29, 0.8],
+  drop: [134, 26, 0.8],
   fit: "stretch",
   backdrop(c, w, h) {
     c.fillStyle = "#fff";

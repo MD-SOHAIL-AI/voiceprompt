@@ -280,7 +280,7 @@ export function TimerSheet() {
     return (
       <div className="sheet-problem">
         <p>
-          <b>End this session?</b> Your task and alarms stay.
+          <b>End this session?</b> Your task stays.
         </p>
         <div className="acts">
           <Act

@@ -275,6 +275,12 @@ if (state === "failed") {
   value.runtime.error =
     "RuntimeError: The speech model stopped before it finished. Your recording is kept.";
 }
+if (state === "unheard") {
+  value.runtime.failedAudio = true;
+  value.runtime.detail =
+    "No speech recognized. Retry the recording, or check your microphone and noise suppression.";
+}
+if (state === "preparing") value.runtime.status = "loading model";
 if (state === "sleeping") {
   value.runtime.status = "idle";
   value.runtime.ready = false;

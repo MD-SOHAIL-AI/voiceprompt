@@ -1234,8 +1234,7 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
         let style = GetWindowLongPtrW(own, GWL_EXSTYLE);
         let frame = GetWindowLongPtrW(own, GWL_STYLE)
             & (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME) as isize;
-        Ok(
-            json!({"visible":visible, "width":width, "height":height,
+        Ok(json!({"visible":visible, "width":width, "height":height,
             "reportedFocused":reported, "foreground":GetForegroundWindow() == own,
             "keyboardFocus":gui_available && (info.hwndFocus == own || IsChild(own, info.hwndFocus) != 0),
             "nonActivating":style & WS_EX_NOACTIVATE as isize != 0,
@@ -1244,8 +1243,7 @@ fn island_status(app: AppHandle) -> Result<Value, String> {
             "minimizable":window.is_minimizable().unwrap_or(true),
             "maximizable":window.is_maximizable().unwrap_or(true),
             "closable":window.is_closable().unwrap_or(true),
-            "guiAvailable":gui_available}),
-        )
+            "guiAvailable":gui_available}))
     }
     #[cfg(not(windows))]
     Ok(

@@ -274,10 +274,10 @@ export function Island() {
       style={
         { "--right": `${lean.right}px`, "--up": `${lean.up}px` } as CSSProperties
       }
-      {...near}
     >
       <section
         className={`pill kind-${current} ${opened ? "opened" : ""}`}
+        {...near}
         style={
           {
             "--w": `${at.current.w}px`,

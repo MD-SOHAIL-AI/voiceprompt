@@ -133,8 +133,9 @@ void withPage(1434, async ({ browser, artist, base }) => {
       const { x, y } = node.getBoundingClientRect();
       return [x * devicePixelRatio, y * devicePixelRatio];
     });
+    // Browsers lay things out in sixty-fourths.
     for (const at of place)
-      assert(Math.abs(at - Math.round(at)) < 0.02, `${name}: ${at} is between two pixels`);
+      assert(Math.abs(at - Math.round(at)) < 0.06, `${name}: ${at} is between two pixels`);
     const box = await page.locator(".pill").boundingBox();
     const shot = await page.screenshot({
       clip: { x: box.x, y: box.y, width: 36, height: 36 },

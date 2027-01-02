@@ -2,10 +2,10 @@
 const fs=require("node:fs"),path=require("node:path");
 process.chdir(path.resolve(__dirname,"../desktop"));
 const withPage=require("../desktop/scripts/drop-page.cjs");
-withPage(1439,async({browser,artist,base})=>{
+withPage(1439,async({launch,artist,base})=>{const browser=await launch(1.25);
  fs.mkdirSync(path.resolve(__dirname,"out/pairs"),{recursive:true});
  for(const id of ["cymatic","holo","helix","circuit","culture","singularity"]){
-  const ctx=await browser.newContext({viewport:{width:336,height:128},deviceScaleFactor:1.25,reducedMotion:"reduce"});
+  const ctx=await browser.newContext({viewport:null,reducedMotion:"reduce"});
   await ctx.addInitScript((theme)=>localStorage.setItem("voiceprompt.preferences.v2",JSON.stringify({version:2,theme,followWindows:false,dayTheme:"metro",islandTheme:"same",motion:"full",islandEnabled:true,islandPinned:true,islandTransparency:0})),id);
   const page=await ctx.newPage();
   await page.goto(`${base}?preview=1&surface=island&quiet&state=ready`);await page.locator(".drop-art").waitFor();await page.waitForTimeout(1500);

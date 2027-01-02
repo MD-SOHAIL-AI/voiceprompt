@@ -3222,8 +3222,9 @@ details.settings-section > * + * {
 }
 .pill-text {
   max-width: 168px;
+  margin: -5px 0;
+  padding: 5px 0;
   overflow: hidden;
-  line-height: 1.35;
   text-overflow: ellipsis;
 }
 .kind-success .pill-text {
@@ -3602,7 +3603,7 @@ details.settings-section > * + * {
 }
 /* A third row shows that there is more by reaching into view. */
 .sheet-list:has(li:nth-child(3)) {
-  mask: linear-gradient(#000 58px, transparent);
+  mask: linear-gradient(#000 69px, transparent);
 }
 .sheet-list li {
   display: flex;

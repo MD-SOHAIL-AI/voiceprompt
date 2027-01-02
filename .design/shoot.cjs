@@ -9,7 +9,7 @@ const base="http://127.0.0.1:1431/",log=[];
  const c=await b.newContext({viewport:{width:376,height:476},deviceScaleFactor:2,colorScheme:"dark",timezoneId:"Asia/Kolkata"});
  const p=await c.newPage();p.on("pageerror",e=>log.push("old "+e.message));
  await p.addInitScript(()=>localStorage.setItem("voiceprompt.preferences.v2",JSON.stringify({version:2,theme:"singularity",followWindows:false,dayTheme:"metro",islandTheme:"same",motion:"full",islandEnabled:true,islandPinned:true,islandTransparency:0})));
- await p.addInitScript(()=>{const G=WebGL2RenderingContext,real=G.prototype.getParameter;G.prototype.getParameter=function(n){const v=real.call(this,n);return typeof v==="string"&&/swiftshader|llvmpipe|software|basic/i.test(v)?"Test card":v}});
+ await p.addInitScript(()=>{const G=WebGL2RenderingContext,real=G.prototype.getParameter;G.prototype.getParameter=function(n){const v=real.call(this,n);return typeof v==="string"&&/swiftshader|llvmpipe|software|basic/i.test(v)?"Test card":v};Object.defineProperty(ResizeObserverEntry.prototype,"devicePixelContentBoxSize",{get:()=>undefined})});
  await p.goto(base+"?preview=1&surface=island&panel=voice&state=failed&engine=nemotron&quiet&full");
  await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(3000);
  await p.screenshot({path:out+"/old.png",omitBackground:true});

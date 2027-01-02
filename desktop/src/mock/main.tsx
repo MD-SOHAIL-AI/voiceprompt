@@ -1,5 +1,5 @@
 /* Temporary: a drawing of the new floating window for review. Never shipped. */
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   AlarmClock, ArrowUpRight, Bell, Check, ClipboardPaste, Code2, Copy, Flame,
@@ -44,15 +44,16 @@ function Art({ theme, w, mood }: { theme: ThemeId; w: number; mood: Mood }) {
 }
 /** The voice, drawn into the drop. */
 function Strands({ n = 30, mood = "live" }: { n?: number; mood?: Mood }) {
+  const id = useId().replace(/\W/g, "");
   return (
     <svg className="strands" width={n * 3.5} height="36" viewBox={`0 0 ${n * 3.5} 36`}>
-      <linearGradient id="run" gradientUnits="userSpaceOnUse" x1="0" x2={n * 3.5} y1="0" y2="0"><stop offset=".1" stopColor="var(--primary)" /><stop offset=".75" stopColor="var(--island-ink)" /></linearGradient>
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2={n * 3.5} y1="0" y2="0"><stop offset=".1" stopColor="var(--primary)" /><stop offset=".75" stopColor="var(--island-ink)" /></linearGradient>
       {Array.from({ length: n }, (_, i) => {
         const t = i / (n - 1);
         const level = mood === "busy" ? 0.05 + 0.95 * Math.exp(-(((t - 0.35) / 0.16) ** 2)) * (0.7 + 0.3 * voice[i % 32]) : Math.pow(voice[(i * 7 + 9) % 32], 0.9);
         const squeeze = Math.min(1, 0.12 + 1.25 * Math.pow(t, 0.8)) * Math.min(1, (1 - t) * 6 + 0.35);
         const h = Math.max(2, 27 * level * squeeze);
-        return <rect key={i} x={i * 3.5} y={18 - h / 2} width="2" height={h} rx="1" fill="url(#run)" opacity={1 - 0.45 * t * t} />;
+        return <rect key={i} x={i * 3.5} y={18 - h / 2} width="2" height={h} rx="1" fill={`url(#${id})`} opacity={1 - 0.45 * t * t} />;
       })}
     </svg>
   );
@@ -163,7 +164,7 @@ function Page() {
       </section>
       <h2>Your theme lives in the drop</h2>
       <section className="grid themes">
-        {(["rift", "eclipse", "aurora", "sunset", "ember", "bloom", "ink", "vinyl"] as ThemeId[]).map((id) => (
+        {(["sunset", "eclipse", "aurora", "rift", "ember", "bloom", "ink", "vinyl"] as ThemeId[]).map((id) => (
           <div key={id} className="pair"><Bar theme={id} /><Listening theme={id} /><small>{themes[id].name}</small></div>
         ))}
       </section>

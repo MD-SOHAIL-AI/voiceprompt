@@ -80,7 +80,7 @@ export function useStage(voice: Voice, sample?: number[]): StageRef {
     const wanted = !motion ? 100 : light ? 32 : 0;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      const since = last ? now - last : 16;
+      const since = last ? now - last : 1000;
       // A little early is on time: screens don't count in whole milliseconds.
       if (since < wanted - 4) return;
       last = now;

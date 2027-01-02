@@ -3091,9 +3091,18 @@ details.settings-section > * + * {
   mask: linear-gradient(90deg, #000 32px, transparent 112px);
   animation: fade 0.2s;
 }
-.opened .pill-art,
 .pill-art.still {
   mask: linear-gradient(90deg, #000 30px, transparent 48px);
+}
+/* Opened, it is a round drop again, not a tile with a cut edge. */
+.opened .pill-art {
+  width: 36px;
+  overflow: hidden;
+  mask: none;
+  border-radius: 18px;
+}
+[data-square] .opened .pill-art {
+  border-radius: 0;
 }
 .pill-art .scene {
   inset: 0;

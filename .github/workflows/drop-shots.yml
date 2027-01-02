@@ -1,0 +1,37 @@
+# Temporary: looks at the floating window. Never merged.
+name: Drop shots
+on:
+  push:
+    branches: ['design/drop-shots']
+permissions:
+  contents: write
+concurrency:
+  group: drop-shots
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci && npx playwright install --with-deps chromium-headless-shell
+        working-directory: desktop
+      - run: |
+          mkdir -p ../.design/out
+          (npx tsc -b; echo "tsc $?") > ../.design/out/tsc.txt 2>&1 &
+          (npx vitest run; echo "vitest $?") > ../.design/out/vitest.txt 2>&1 &
+          cp -r src /tmp/fmt && (npx prettier --write src scripts > /dev/null; git diff > ../.design/out/prettier.diff; git checkout -q src scripts)
+          wait
+          node scripts/draw-drops.cjs > ../.design/out/draw.txt 2>&1; echo "draw $?" >> ../.design/out/draw.txt
+          mkdir -p ../.design/out/webp && cp src/assets/drops/*.webp ../.design/out/webp/
+          (node scripts/verify-drop.cjs; echo "verify $?") > ../.design/out/verify.txt 2>&1
+          node ../.design/shoot.cjs
+        working-directory: desktop
+      - if: always()
+        run: |
+          cd .design/out && echo "$GITHUB_SHA" > SHA && git init -q -b design/drop-out && git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A && git commit -qm shots && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" design/drop-out

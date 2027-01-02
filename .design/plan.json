@@ -1,0 +1,851 @@
+[
+ {
+  "name": "singularity-01rest",
+  "url": "quiet",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-02hover",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-03listen",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-04write",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-05done",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-06paste",
+  "url": "state=delivery&quiet",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-07missed",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-08notice",
+  "url": "x=1",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-09timer",
+  "url": "x=1",
+  "steps": [
+   {
+    "click": "^Stretch break",
+    "wait": 500
+   },
+   {
+    "key": "Escape",
+    "wait": 600
+   }
+  ],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-10win",
+  "url": "quiet&win=streak",
+  "steps": [],
+  "wait": 3200,
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-11voice",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-12problem",
+  "url": "panel=voice&quiet&full&state=failed",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-13timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-14start",
+  "url": "panel=timer&quiet",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-15alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-16add",
+  "url": "panel=alarms&full",
+  "steps": [
+   {
+    "click": "^Add alarm"
+   }
+  ],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-17remind",
+  "url": "panel=reminders&full",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "rift-01rest",
+  "url": "quiet",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-02hover",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-03listen",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-04write",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-05done",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "rift"
+ },
+ {
+  "name": "rift-06paste",
+  "url": "state=delivery&quiet",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-07missed",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-08notice",
+  "url": "x=1",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-09timer",
+  "url": "x=1",
+  "steps": [
+   {
+    "click": "^Stretch break",
+    "wait": 500
+   },
+   {
+    "key": "Escape",
+    "wait": 600
+   }
+  ],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-10win",
+  "url": "quiet&win=streak",
+  "steps": [],
+  "wait": 3200,
+  "theme": "rift"
+ },
+ {
+  "name": "rift-11voice",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-12problem",
+  "url": "panel=voice&quiet&full&state=failed",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-13timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-14start",
+  "url": "panel=timer&quiet",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-15alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-16add",
+  "url": "panel=alarms&full",
+  "steps": [
+   {
+    "click": "^Add alarm"
+   }
+  ],
+  "theme": "rift"
+ },
+ {
+  "name": "rift-17remind",
+  "url": "panel=reminders&full",
+  "steps": [],
+  "theme": "rift"
+ },
+ {
+  "name": "vinyl-01rest",
+  "url": "quiet",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-02hover",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-03listen",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-04write",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-05done",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-06paste",
+  "url": "state=delivery&quiet",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-07missed",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-08notice",
+  "url": "x=1",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-09timer",
+  "url": "x=1",
+  "steps": [
+   {
+    "click": "^Stretch break",
+    "wait": 500
+   },
+   {
+    "key": "Escape",
+    "wait": 600
+   }
+  ],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-10win",
+  "url": "quiet&win=streak",
+  "steps": [],
+  "wait": 3200,
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-11voice",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-12problem",
+  "url": "panel=voice&quiet&full&state=failed",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-13timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-14start",
+  "url": "panel=timer&quiet",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-15alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-16add",
+  "url": "panel=alarms&full",
+  "steps": [
+   {
+    "click": "^Add alarm"
+   }
+  ],
+  "theme": "vinyl"
+ },
+ {
+  "name": "vinyl-17remind",
+  "url": "panel=reminders&full",
+  "steps": [],
+  "theme": "vinyl"
+ },
+ {
+  "name": "terminal-01rest",
+  "url": "quiet",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-02hover",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-03listen",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-04write",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-05done",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-06paste",
+  "url": "state=delivery&quiet",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-07missed",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-08notice",
+  "url": "x=1",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-09timer",
+  "url": "x=1",
+  "steps": [
+   {
+    "click": "^Stretch break",
+    "wait": 500
+   },
+   {
+    "key": "Escape",
+    "wait": 600
+   }
+  ],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-10win",
+  "url": "quiet&win=streak",
+  "steps": [],
+  "wait": 3200,
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-11voice",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-12problem",
+  "url": "panel=voice&quiet&full&state=failed",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-13timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-14start",
+  "url": "panel=timer&quiet",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-15alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-16add",
+  "url": "panel=alarms&full",
+  "steps": [
+   {
+    "click": "^Add alarm"
+   }
+  ],
+  "theme": "terminal"
+ },
+ {
+  "name": "terminal-17remind",
+  "url": "panel=reminders&full",
+  "steps": [],
+  "theme": "terminal"
+ },
+ {
+  "name": "deck-01rest",
+  "url": "quiet",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-02hover",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-03listen",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-04write",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-05done",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "deck"
+ },
+ {
+  "name": "deck-06paste",
+  "url": "state=delivery&quiet",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-07missed",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-08notice",
+  "url": "x=1",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-09timer",
+  "url": "x=1",
+  "steps": [
+   {
+    "click": "^Stretch break",
+    "wait": 500
+   },
+   {
+    "key": "Escape",
+    "wait": 600
+   }
+  ],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-10win",
+  "url": "quiet&win=streak",
+  "steps": [],
+  "wait": 3200,
+  "theme": "deck"
+ },
+ {
+  "name": "deck-11voice",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-12problem",
+  "url": "panel=voice&quiet&full&state=failed",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-13timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-14start",
+  "url": "panel=timer&quiet",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-15alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-16add",
+  "url": "panel=alarms&full",
+  "steps": [
+   {
+    "click": "^Add alarm"
+   }
+  ],
+  "theme": "deck"
+ },
+ {
+  "name": "deck-17remind",
+  "url": "panel=reminders&full",
+  "steps": [],
+  "theme": "deck"
+ },
+ {
+  "name": "x-command",
+  "url": "state=command&quiet",
+  "steps": [],
+  "wait": 1700
+ },
+ {
+  "name": "x-older",
+  "url": "panel=voice&quiet&full",
+  "steps": [
+   {
+    "hover": ".sheet-said",
+    "wait": 100
+   },
+   {
+    "wheel": 100,
+    "wait": 500
+   }
+  ]
+ },
+ {
+  "name": "x-none",
+  "url": "panel=voice&quiet&state=sleeping",
+  "steps": []
+ },
+ {
+  "name": "x-end",
+  "url": "panel=timer",
+  "steps": [
+   {
+    "click": "^End session"
+   }
+  ]
+ },
+ {
+  "name": "x-noremind",
+  "url": "panel=reminders&quiet",
+  "steps": []
+ },
+ {
+  "name": "singularity-12unheard",
+  "url": "panel=voice&quiet&full&state=unheard",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "singularity-18prep",
+  "url": "quiet&state=preparing",
+  "steps": [],
+  "theme": "singularity"
+ },
+ {
+  "name": "x-glass",
+  "url": "state=delivery&quiet",
+  "steps": [],
+  "theme": "singularity",
+  "prefs": {
+   "islandTransparency": 25
+  }
+ },
+ {
+  "name": "web-singularity-resting",
+  "url": "quiet",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-mouse-on-it",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-listening",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-writing",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-finished",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "singularity",
+  "dsf": 4,
+  "prefs": {
+   "wins": "soft"
+  }
+ },
+ {
+  "name": "web-singularity-no-words-heard",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-opened",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-opened-timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-singularity-opened-alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "singularity",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-resting",
+  "url": "quiet",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-mouse-on-it",
+  "url": "quiet",
+  "steps": [
+   {
+    "hover": ".pill",
+    "wait": 700
+   }
+  ],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-listening",
+  "url": "state=recording&quiet",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-writing",
+  "url": "state=transcribing&quiet",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-finished",
+  "url": "state=result&quiet",
+  "steps": [],
+  "wait": 1700,
+  "theme": "rift",
+  "dsf": 4,
+  "prefs": {
+   "wins": "soft"
+  }
+ },
+ {
+  "name": "web-rift-no-words-heard",
+  "url": "state=unheard&quiet",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-opened",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-opened-timer",
+  "url": "panel=timer",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "web-rift-opened-alarms",
+  "url": "panel=alarms&full",
+  "steps": [],
+  "theme": "rift",
+  "dsf": 4
+ },
+ {
+  "name": "open-metro",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "metro",
+  "dsf": 3
+ },
+ {
+  "name": "open-blueprint",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "blueprint",
+  "dsf": 3
+ },
+ {
+  "name": "open-terminal",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "terminal",
+  "dsf": 3
+ },
+ {
+  "name": "open-vinyl",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "vinyl",
+  "dsf": 3
+ },
+ {
+  "name": "open-deck",
+  "url": "panel=voice&quiet&full",
+  "steps": [],
+  "theme": "deck",
+  "dsf": 3
+ }
+]
